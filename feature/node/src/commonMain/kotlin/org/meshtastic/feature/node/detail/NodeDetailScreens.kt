@@ -54,6 +54,7 @@ import org.meshtastic.feature.node.compass.CompassViewModel
 import org.meshtastic.feature.node.component.CompassSheetContent
 import org.meshtastic.feature.node.component.DeviceModelDialog
 import org.meshtastic.feature.node.component.FirmwareReleaseSheetContent
+import org.meshtastic.feature.node.component.NexusCommandsMenu
 import org.meshtastic.feature.node.component.NodeMenuAction
 import org.meshtastic.feature.node.model.NodeDetailAction
 
@@ -65,17 +66,19 @@ private sealed interface NodeDetailOverlay {
     data class Compass(val nodeNum: Int, val displayUnits: MeasurementSystem) : NodeDetailOverlay
 }
 
+@Suppress("ViewModelForwarding")
 @Composable
 fun NodeDetailScreen(
     nodeId: Int,
-    modifier: Modifier = Modifier,
     viewModel: NodeDetailViewModel,
+    modifier: Modifier = Modifier,
     navigateToMessages: (String) -> Unit = {},
     onNavigate: (Route) -> Unit = {},
     onNavigateUp: () -> Unit = {},
     compassViewModel: CompassViewModel? = null,
     openCompass: Boolean = false,
     liveUpdateViewModel: NodeLiveUpdateViewModel? = null,
+    trafficStats: org.meshtastic.feature.node.domain.usecase.NodeTrafficStats? = null,
 ) {
     SideEffect(nodeId) { viewModel.start(nodeId) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -100,6 +103,7 @@ fun NodeDetailScreen(
         openCompass = openCompass,
         trackedInLiveUpdate = trackedInLiveUpdate,
         onTrackInLiveUpdate = onTrackInLiveUpdate,
+        trafficStats = trafficStats,
     )
 }
 
@@ -131,6 +135,7 @@ private fun NodeDetailScaffold(
     openCompass: Boolean = false,
     trackedInLiveUpdate: Boolean? = null,
     onTrackInLiveUpdate: (nodeNum: Int, track: Boolean) -> Unit = { _, _ -> },
+    trafficStats: org.meshtastic.feature.node.domain.usecase.NodeTrafficStats? = null,
 ) {
     var activeOverlay by remember { mutableStateOf<NodeDetailOverlay?>(null) }
     // Saved, unlike the overlays: a rotation must not close the model, which the user may be turning the phone for.
@@ -153,7 +158,12 @@ private fun NodeDetailScaffold(
                 showNodeChip = false,
                 canNavigateUp = true,
                 onNavigateUp = onNavigateUp,
-                actions = {},
+                actions = {
+                    val target = uiState.node
+                    if (target != null && target.num != uiState.ourNode?.num && !target.isIgnored) {
+                        NexusCommandsMenu(onCommand = { command -> viewModel.sendNexusCommand(target.num, command) })
+                    }
+                },
                 onClickChip = {},
             )
         },
@@ -162,6 +172,7 @@ private fun NodeDetailScaffold(
             uiState = uiState,
             listState = listState,
             trackedInLiveUpdate = trackedInLiveUpdate,
+            trafficStats = trafficStats,
             onAction = { action ->
                 when (action) {
                     is NodeDetailAction.ShareContact -> activeOverlay = NodeDetailOverlay.SharedContact

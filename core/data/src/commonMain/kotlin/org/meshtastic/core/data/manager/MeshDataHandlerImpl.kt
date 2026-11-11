@@ -27,12 +27,14 @@ import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.nowSeconds
+import org.meshtastic.core.model.AckInfo
 import org.meshtastic.core.model.Channel
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.MeshBeaconOffer
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.model.PacketDiagnostics
 import org.meshtastic.core.model.Reaction
 import org.meshtastic.core.model.destination
 import org.meshtastic.core.model.geofence.activeWaypointPackets
@@ -126,8 +128,14 @@ class MeshDataHandlerImpl(
         session: RadioSessionContext,
         logUuid: String?,
         logInsertJob: Job?,
+        diagnostics: PacketDiagnostics?,
     ) {
         val dataPacket = dataMapper.toDataPacket(packet) ?: return
+        dataPacket.frequencyError = diagnostics?.frequencyError
+        dataPacket.codingRate = diagnostics?.codingRate
+        dataPacket.jenCoreFlags = diagnostics?.jenCoreFlags
+        dataPacket.jenCoreRelayNode = diagnostics?.jenCoreRelayNode
+        dataPacket.jenCorePath = diagnostics?.jenCorePath
         val fromUs = myNodeNum == packet.from
         dataPacket.status = MessageStatus.RECEIVED
 
@@ -178,7 +186,16 @@ class MeshDataHandlerImpl(
         val decoded = packet.decoded ?: return
         when (decoded.portnum) {
             PortNum.TRACEROUTE_APP -> {
-                tracerouteHandler.handleTraceroute(packet, logUuid, logInsertJob, session)
+                tracerouteHandler.handleTraceroute(
+                    packet = packet,
+                    logUuid = logUuid,
+                    logInsertJob = logInsertJob,
+                    session = session,
+                    rssi = dataPacket.rssi,
+                    snr = dataPacket.snr,
+                    frequencyError = dataPacket.frequencyError,
+                    codingRate = dataPacket.codingRate,
+                )
             }
 
             PortNum.ROUTING_APP -> {
@@ -388,11 +405,19 @@ class MeshDataHandlerImpl(
             }
         }
         handleAckNak(
-            packet.decoded?.request_id ?: 0,
-            nodeManager.toNodeID(packet.from),
-            r.error_reason?.value ?: 0,
-            dataPacket.relayNode,
-            session,
+            requestId = packet.decoded?.request_id ?: 0,
+            fromId = nodeManager.toNodeID(packet.from),
+            routingError = r.error_reason?.value ?: 0,
+            ackInfo =
+            AckInfo(
+                relayNode = dataPacket.relayNode?.takeIf { it != 0 },
+                rssi = dataPacket.rssi,
+                snr = dataPacket.snr,
+                frequencyError = dataPacket.frequencyError,
+                codingRate = dataPacket.codingRate,
+                hopsUsed = dataPacket.hopsAway,
+            ),
+            session = session,
             ackProofStatus = packet.ack_proof_status.value,
         )
     }
@@ -402,7 +427,7 @@ class MeshDataHandlerImpl(
         requestId: Int,
         fromId: String,
         routingError: Int,
-        relayNode: Int?,
+        ackInfo: AckInfo,
         session: RadioSessionContext,
         ackProofStatus: Int = MeshPacket.AckProofStatus.ACK_PROOF_ABSENT.value,
     ) {
@@ -431,11 +456,13 @@ class MeshDataHandlerImpl(
                     else -> MessageStatus.ERROR
                 }
             if (p != null && p.status != MessageStatus.RECEIVED) {
+                val updatedAcks = if (isAck) p.acks + ackInfo else p.acks
                 val updatedPacket =
                     p.copy(
                         status = m,
-                        relays = if (isAck) p.relays + 1 else p.relays,
-                        relayNode = relayNode,
+                        relays = updatedAcks.size,
+                        relayNode = ackInfo.relayNode,
+                        acks = updatedAcks,
                         // Several acks can close out one packet, and only the addressed node's carries a proof. An
                         // unproven later ack must not erase the verdict an earlier one established.
                         ackProofStatus = ackProofStatus.takeIf { it != absentAckProof } ?: p.ackProofStatus,
@@ -458,7 +485,7 @@ class MeshDataHandlerImpl(
                     reaction.copy(
                         status = m,
                         routingError = routingError,
-                        relayNode = relayNode,
+                        relayNode = ackInfo.relayNode,
                         ackProofStatus = ackProofStatus.takeIf { it != absentAckProof } ?: reaction.ackProofStatus,
                     )
                 if (isAck) {

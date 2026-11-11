@@ -120,6 +120,7 @@ class SettingsViewModelTest {
                 radioConfigRepository = radioConfigRepository,
                 radioController = radioController,
                 nodeRepository = nodeRepository,
+                nodeManager = mock(MockMode.autofill),
                 uiPrefs = uiPrefs,
                 buildConfigProvider = buildConfigProvider,
                 databaseManager = databaseManager,

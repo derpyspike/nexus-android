@@ -24,12 +24,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import org.meshtastic.core.navigation.ContactsRoute
 import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.ui.component.MeshtasticAppShell
 import org.meshtastic.core.ui.component.MeshtasticNavDisplay
 import org.meshtastic.core.ui.component.MeshtasticNavigationSuite
 import org.meshtastic.core.ui.viewmodel.UIViewModel
 import org.meshtastic.desktop.navigation.desktopNavGraph
+import org.meshtastic.feature.messaging.games.chess.ChessInvitationHost
+import org.meshtastic.feature.messaging.games.fleet.FleetInvitationHost
+import org.meshtastic.feature.messaging.games.mines.MinesInvitationHost
 import org.meshtastic.feature.settings.navigation.rememberSettingsRadioConfigViewModelProvider
 
 /**
@@ -48,6 +52,9 @@ fun DesktopMainScreen(uiViewModel: UIViewModel, multiBackstack: MultiBackstack, 
             uiViewModel = uiViewModel,
             hostModifier = Modifier.padding(bottom = 24.dp),
         ) {
+            ChessInvitationHost { gameId -> backStack.add(ContactsRoute.ChessGame(gameId)) }
+            MinesInvitationHost { gameId -> backStack.add(ContactsRoute.MinesGame(gameId)) }
+            FleetInvitationHost { gameId -> backStack.add(ContactsRoute.FleetGame(gameId)) }
             MeshtasticNavigationSuite(
                 multiBackstack = multiBackstack,
                 uiViewModel = uiViewModel,

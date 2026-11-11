@@ -58,6 +58,18 @@ data class MeshLog(
     @ColumnInfo(name = "port_num", defaultValue = "0") val portNum: Int = 0,
     @ColumnInfo(name = "from_radio", typeAffinity = ColumnInfo.BLOB, defaultValue = "x''")
     val fromRadio: FromRadio = FromRadio.Builder().build(),
+    @ColumnInfo(name = "frequency_error") val frequencyError: Float? = null,
+    @ColumnInfo(name = "coding_rate") val codingRate: Int? = null,
+    @ColumnInfo(name = "rssi") val rssi: Int? = null,
+    @ColumnInfo(name = "snr") val snr: Float? = null,
+    @ColumnInfo(name = "jencore_flags") val jenCoreFlags: Int? = null,
+    @ColumnInfo(name = "jencore_relay_node") val jenCoreRelayNode: Int? = null,
+    /** Hex of the JenCore path tail (tag 67); kept as text so the debug panel can show it without a converter. */
+    @ColumnInfo(name = "jencore_path") val jenCorePath: String? = null,
+    /** Packet channel index when decrypted, or the channel hash (0-255) when encrypted. */
+    @ColumnInfo(name = "channel", defaultValue = "0") val channel: Int = 0,
+    /** True when the app received this packet without being able to decrypt it. */
+    @ColumnInfo(name = "encrypted", defaultValue = "0") val encrypted: Boolean = false,
 ) {
 
     @Ignore
@@ -105,6 +117,15 @@ fun MeshLog.asExternalModel() = ExternalMeshLog(
     fromNum = fromNum,
     portNum = portNum,
     fromRadio = fromRadio,
+    frequencyError = frequencyError,
+    codingRate = codingRate,
+    rssi = rssi,
+    snr = snr,
+    jenCoreFlags = jenCoreFlags,
+    jenCoreRelayNode = jenCoreRelayNode,
+    jenCorePath = jenCorePath,
+    channel = channel,
+    encrypted = encrypted,
 )
 
 fun ExternalMeshLog.asEntity() = MeshLog(
@@ -115,4 +136,13 @@ fun ExternalMeshLog.asEntity() = MeshLog(
     fromNum = fromNum,
     portNum = portNum,
     fromRadio = fromRadio,
+    frequencyError = frequencyError,
+    codingRate = codingRate,
+    rssi = rssi,
+    snr = snr,
+    jenCoreFlags = jenCoreFlags,
+    jenCoreRelayNode = jenCoreRelayNode,
+    jenCorePath = jenCorePath,
+    channel = channel,
+    encrypted = encrypted,
 )

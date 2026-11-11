@@ -31,6 +31,19 @@ interface TracerouteHandler {
      * @param logUuid Optional UUID for the associated log entry.
      * @param logInsertJob Optional job for the log entry insertion, to ensure ordering.
      * @param session The immutable transport session that admitted [packet].
+     * @param rssi The response packet's received signal strength, when reported.
+     * @param snr The response packet's signal-to-noise ratio, when reported.
+     * @param frequencyError The Nexus receiver frequency offset, when reported.
+     * @param codingRate The Nexus LoRa coding rate, when reported.
      */
-    fun handleTraceroute(packet: MeshPacket, logUuid: String?, logInsertJob: Job?, session: RadioSessionContext)
+    fun handleTraceroute(
+        packet: MeshPacket,
+        logUuid: String?,
+        logInsertJob: Job?,
+        session: RadioSessionContext,
+        rssi: Int? = null,
+        snr: Float? = null,
+        frequencyError: Float? = null,
+        codingRate: Int? = null,
+    )
 }

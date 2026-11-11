@@ -24,7 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
 // ─── Brand Colors (Design Standards v1.3) ───
-val MeshtasticGreen = Color(0xFF67EA94) // Green 500 — Brand Accent
+val MeshtasticGreen = Color(0xFFC9A7FF) // Lavender 300 — Brand Accent
 val MeshtasticAlt = Color(0xFF2C2D3C) // Neutral 800 — Brand Primary
 
 // ─── Neutral Scale ───
@@ -109,8 +109,8 @@ object SemanticColors {
     val WarningLight = Color(0xFFFFF3E0)
     val Error = Color(0xFFE05252) // Error 500 — non-text indicators only
     val ErrorLight = Color(0xFFFDEAEA) // Error 100
-    val Success = Color(0xFF3FB86D) // Green 600
-    val SuccessLight = Color(0xFFE5FCEE) // Green 100
+    val Success = Color(0xFF7A5CB8) // Lavender 600
+    val SuccessLight = Color(0xFFEDE4FF) // Lavender 100
 }
 
 /**
@@ -183,9 +183,20 @@ object StatusColors {
         @ReadOnlyComposable
         get() =
             if (isSystemInDarkTheme()) {
-                Color(0xFF3FB86D) // Green 600
+                Color(0xFFC9B3F5) // Lavender 300
             } else {
-                Color(0xFF3FB86D) // Green 600 (Success)
+                Color(0xFF7A5CB8) // Lavender 600 (Success)
+            }
+
+    /** Pastel pink used for directly received messages, so zero-hop packets stand out from relayed ones. */
+    val ColorScheme.DirectSignalPink: Color
+        @Composable
+        @ReadOnlyComposable
+        get() =
+            if (isSystemInDarkTheme()) {
+                Color(0xFFF2A7C3)
+            } else {
+                Color(0xFFD96C96)
             }
 
     val ColorScheme.StatusYellow: Color

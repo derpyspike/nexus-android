@@ -17,6 +17,7 @@
 package org.meshtastic.feature.map.component
 
 import androidx.compose.runtime.Stable
+import org.meshtastic.core.model.NodeKindFilter
 import org.meshtastic.feature.map.BaseMapViewModel
 import org.meshtastic.feature.map.LastHeardFilter
 import org.meshtastic.proto.Config
@@ -43,6 +44,7 @@ class MapFilterActions(
     val onToggleExcludeMqtt: () -> Unit,
     val onToggleShowIgnored: () -> Unit,
     val onToggleIncludeUnknown: () -> Unit,
+    val onSelectNodeKind: (NodeKindFilter) -> Unit = {},
 )
 
 /**
@@ -66,4 +68,5 @@ fun BaseMapViewModel.mapFilterActions(): MapFilterActions = MapFilterActions(
     onToggleExcludeMqtt = ::toggleExcludeMqtt,
     onToggleShowIgnored = ::toggleShowIgnored,
     onToggleIncludeUnknown = ::toggleIncludeUnknown,
+    onSelectNodeKind = ::setNodeKind,
 )

@@ -151,13 +151,22 @@ internal val TRACEROUTE_INFO_DATA =
  * Responses from a node, among [results], that answer none of [requests]: a trace started on the radio's own screen,
  * another client on the radio, or a request whose row is gone. Firmware hands the phone only packets addressed to us,
  * so these are traces from our node to the responder.
+ *
+ * [excludedLogUuids] drops responses that belong to a zero-hop broadcast batch, which has its own grouped view.
  */
-internal fun observedTracerouteResponses(requests: List<MeshLog>, results: List<MeshLog>): List<MeshLog> {
+internal fun observedTracerouteResponses(
+    requests: List<MeshLog>,
+    results: List<MeshLog>,
+    excludedLogUuids: Set<String> = emptySet(),
+): List<MeshLog> {
     val requestedIds = requests.mapNotNull { it.fromRadio.packet?.id }.toSet()
     return results.filter { log ->
         val packet = log.fromRadio.packet ?: return@filter false
         val requestId = packet.decoded?.request_id ?: 0
-        requestId !in requestedIds && packet.to != NodeAddress.NODENUM_BROADCAST && packet.fullRouteDiscovery != null
+        log.uuid !in excludedLogUuids &&
+            requestId !in requestedIds &&
+            packet.to != NodeAddress.NODENUM_BROADCAST &&
+            packet.fullRouteDiscovery != null
     }
 }
 

@@ -57,6 +57,19 @@ data class DataPacket(
     var rssi: Int? = null,
     var replyId: Int? = null, // If this is a reply to a previous message, this is the ID of that message
     var relayNode: Int? = null,
+    /** Nexus-only receiver diagnostics; null when the packet did not carry them. */
+    var frequencyError: Float? = null,
+    var codingRate: Int? = null,
+    /** Nexus/JenCore packed flags (tag 65), or null for an ordinary Meshtastic packet. */
+    var jenCoreFlags: Int? = null,
+    /** Resolved low 16 bits of the last JenCore repeater (tag 66), or null when unresolved/absent. */
+    var jenCoreRelayNode: Int? = null,
+    /** Tail of the JenCore path (tag 67), whole public-key prefixes. */
+    @Serializable(with = ByteStringSerializer::class) var jenCorePath: ByteString? = null,
+    /** `Data.bitfield` bit 0: the sender marked this packet OK to forward over MQTT. Null on older firmware. */
+    var okToMqtt: Boolean? = null,
+    /** Every ACK received for this outgoing packet, in arrival order. */
+    var acks: List<AckInfo> = emptyList(),
     var relays: Int = 0,
     var viaMqtt: Boolean = false, // True if this packet passed via MQTT somewhere along its path
     var emoji: Int = 0,
@@ -71,6 +84,10 @@ data class DataPacket(
      */
     var ackProofStatus: Int = 0,
 ) {
+
+    /** Parsed JenCore metadata, or null for an ordinary Meshtastic packet. */
+    val jenCoreMetadata: JenCoreMetadata?
+        get() = jenCoreMetadata(jenCoreFlags, jenCoreRelayNode, jenCorePath)
 
     /** If there was an error with this message, this string describes what was wrong. */
     var errorMessage: String? = null

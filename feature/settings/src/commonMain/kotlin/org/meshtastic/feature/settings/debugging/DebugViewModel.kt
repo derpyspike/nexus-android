@@ -46,6 +46,7 @@ import org.meshtastic.core.model.util.toReadableString
 import org.meshtastic.core.repository.MeshLogPrefs
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeRepository
+import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.debug_clear
 import org.meshtastic.core.resources.debug_clear_logs_confirm
@@ -213,6 +214,9 @@ class LogFilterManager {
  * just a GC-thrash guard.
  */
 private const val LOG_DECODE_DEBOUNCE_MS = 200L
+private const val HEX_RADIX = 16
+private const val JENCORE_HEX_WIDTH = 4
+private const val RELAY_HEX_WIDTH = 4
 
 @KoinViewModel
 @Suppress("TooManyFunctions")
@@ -223,6 +227,7 @@ class DebugViewModel(
     private val setMeshLogSettingsUseCase: SetMeshLogSettingsUseCase,
     private val alertManager: AlertManager,
     private val dispatchers: org.meshtastic.core.di.CoroutineDispatchers,
+    private val uiPrefs: UiPrefs,
 ) : ViewModel() {
 
     @OptIn(FlowPreview::class)
@@ -244,6 +249,9 @@ class DebugViewModel(
 
     private val _loggingEnabled = MutableStateFlow(meshLogPrefs.loggingEnabled.value)
     val loggingEnabled: StateFlow<Boolean> = _loggingEnabled.asStateFlow()
+
+    /** Meshview instance used by the per-packet lookup action on the Packets tab. */
+    val meshviewBaseUrl: StateFlow<String> = uiPrefs.meshviewBaseUrl
 
     // --- Managers ---
     val searchManager = LogSearchManager()
@@ -282,6 +290,10 @@ class DebugViewModel(
         _loggingEnabled.value = enabled
     }
 
+    fun setMeshviewBaseUrl(url: String) {
+        uiPrefs.setMeshviewBaseUrl(url)
+    }
+
     suspend fun loadLogsForExport(): ImmutableList<UiMeshLog> = withContext(ioDispatcher) {
         val unbounded = meshLogRepository.getAllLogsUnbounded().first()
         val logs = if (unbounded.isEmpty()) meshLogRepository.getAllLogs().first() else unbounded
@@ -315,12 +327,25 @@ class DebugViewModel(
         val myNodeNum = nodeRepository.myNodeInfo.value?.myNodeNum
         return databaseLogs
             .map {
+                val annotated = annotateMeshLogMessage(it, nodeList, myNodeNum)
+                val jenCore =
+                    it.jenCoreFlags?.let { flags ->
+                        buildString {
+                            append("JenCore: flags=0x")
+                                .append(flags.toString(HEX_RADIX).padStart(JENCORE_HEX_WIDTH, '0'))
+                            it.jenCoreRelayNode?.let { relay ->
+                                append(" relay=0x").append(relay.toString(HEX_RADIX).padStart(RELAY_HEX_WIDTH, '0'))
+                            }
+                            it.jenCorePath?.let { path -> append(" path=").append(path) }
+                        }
+                    }
                 UiMeshLog(
                     uuid = it.uuid,
                     messageType = it.message_type,
                     formattedReceivedDate = DateFormatter.formatDateTime(it.received_date),
-                    logMessage = annotateMeshLogMessage(it, nodeList, myNodeNum),
+                    logMessage = if (jenCore == null) annotated else "$annotated\n$jenCore",
                     decodedPayload = decodePayloadFromMeshLog(it),
+                    packetId = it.meshPacket?.id,
                 )
             }
             .toImmutableList()
@@ -434,6 +459,8 @@ class DebugViewModel(
         val formattedReceivedDate: String,
         val logMessage: String,
         val decodedPayload: String? = null,
+        /** Mesh packet id for a `Packet` row, or null for logs that do not carry one. */
+        val packetId: Int? = null,
     )
 
     val presetFilters: List<String>

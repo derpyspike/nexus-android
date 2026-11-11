@@ -157,6 +157,20 @@ class UiPrefsImplTest {
     }
 
     @Test
+    fun `meshview base url defaults to the public instance`() = testScope.runTest {
+        assertEquals("https://meshview.meshtastic.es", prefs.meshviewBaseUrl.value)
+    }
+
+    @Test
+    fun `meshview base url persists trimmed`() = testScope.runTest {
+        prefs.setMeshviewBaseUrl("  https://meshview.example  ")
+
+        val stored = dataStore.data.first { it[UiPrefsImpl.KEY_MESHVVIEW_BASE_URL] != null }
+        assertEquals("https://meshview.example", prefs.meshviewBaseUrl.value)
+        assertEquals("https://meshview.example", stored[UiPrefsImpl.KEY_MESHVVIEW_BASE_URL])
+    }
+
+    @Test
     fun `chirpy hop best score keeps the highest score recorded`() = testScope.runTest {
         assertEquals(0, prefs.chirpyHopBestScore.value)
 

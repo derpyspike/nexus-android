@@ -707,13 +707,16 @@ fun MessageStatusDialog(
     onResend: () -> Unit,
     onDismiss: () -> Unit,
     isDirectMessage: Boolean = false,
+    ackSummary: String? = null,
 ) {
     val (title, text) = message.getStatusStringRes(isDirectMessage)
     DeliveryInfo(
         title = title,
         resendOption = resendOption,
-        text = text,
+        text = text.takeIf { message.acks.isEmpty() },
         detail = message.getStatusDetailRes(),
+        ackCount = message.acks.size,
+        ackSummary = ackSummary,
         relays = message.relays,
         onConfirm = onResend,
         onDismiss = onDismiss,

@@ -1,10 +1,12 @@
 [Desktop Entry]
-Name=Meshtastic
+Name=Jentastic Desktop
 GenericName=Mesh Network Communicator
 Comment=Communicate off-grid with Meshtastic mesh radio devices
-Exec=meshtastic-desktop
-Icon=org.meshtastic.MeshtasticDesktop
+Exec=jentastic-desktop
+Icon=jentastic-desktop
 Type=Application
 Categories=Network;Chat;HamRadio;
 Keywords=mesh;LoRa;radio;off-grid;
 StartupNotify=true
+StartupWMClass=org-meshtastic-desktop-MainKt
+X-GNOME-UsesNotifications=true

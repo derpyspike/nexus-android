@@ -272,6 +272,17 @@ class TracerouteChartTest {
     }
 
     @Test
+    fun zeroHopReply_isExcludedFromObserved() {
+        val requests = listOf(makeRequest(id = 1, receivedDateMillis = 1000L * MS_PER_SEC))
+        val zeroHopReply = makeResult(requestId = 77, receivedDateMillis = 2000L * MS_PER_SEC)
+
+        val observed =
+            observedTracerouteResponses(requests, listOf(zeroHopReply), excludedLogUuids = setOf(zeroHopReply.uuid))
+
+        assertEquals(emptyList(), observed)
+    }
+
+    @Test
     fun responseToARequestWeSent_isNotObserved() {
         val requests = listOf(makeRequest(id = 5, receivedDateMillis = 1000L * MS_PER_SEC))
         val results = listOf(makeResult(requestId = 5, receivedDateMillis = 1002L * MS_PER_SEC))

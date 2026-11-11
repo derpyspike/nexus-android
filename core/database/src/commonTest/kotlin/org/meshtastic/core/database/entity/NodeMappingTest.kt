@@ -77,6 +77,11 @@ internal fun fullyPopulatedNode(): Node {
         channel = 2,
         viaMqtt = true,
         hopsAway = 3,
+        hopStart = 7,
+        relayNode = 0x1A,
+        frequencyError = -123f,
+        codingRate = 3,
+        okToMqtt = true,
         isFavorite = true,
         isIgnored = true,
         isMuted = true,
@@ -95,6 +100,10 @@ internal fun fullyPopulatedNode(): Node {
         lastTransport = 1,
         keyMatch = false,
         newPublicKey = refusedKey,
+        packetCount = 42,
+        packetWindowStart = 1_700_000_000,
+        packetWindowCount = 7,
+        isJenCore = true,
     )
 }
 

@@ -41,6 +41,7 @@ import org.meshtastic.core.testing.FakeApplicationCoroutineScope
 import org.meshtastic.core.testing.FakeMeshLogPrefs
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeUiPrefs
 import org.meshtastic.core.ui.util.AlertManager
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -84,6 +85,7 @@ class DebugViewModelTest {
                 ),
                 alertManager = alertManager,
                 dispatchers = dispatchers,
+                uiPrefs = FakeUiPrefs(),
             )
     }
 
@@ -297,6 +299,28 @@ class DebugViewModelTest {
         logs.size shouldBe 1
         logs[0].logMessage shouldContain "(!deadbeef)"
         logs[0].logMessage shouldContain "(!ffffffff)"
+    }
+
+    @Test
+    fun `packet log exposes the packet id for meshview`() = runTest {
+        val packet =
+            org.meshtastic.core.testing.TestDataFactory.createTestPacket()
+                .newBuilder()
+                .also { wb ->
+                    wb.id = 424242
+                }
+                .build()
+        meshLogRepository.insert(
+            org.meshtastic.core.model.MeshLog(
+                uuid = "meshview-id",
+                message_type = "Packet",
+                received_date = 1L,
+                raw_message = "",
+                fromRadio = org.meshtastic.proto.FromRadio.Builder().also { wb -> wb.packet = packet }.build(),
+            ),
+        )
+
+        viewModel.loadLogsForExport().single().packetId shouldBe 424242
     }
 
     @Test

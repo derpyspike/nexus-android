@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.model
 
+import okio.ByteString
 import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.error
@@ -301,10 +302,25 @@ data class Message(
     /** Received signal strength, or null when the radio did not report one. 0 dBm is a valid reading. */
     val rssi: Int?,
     val hopsAway: Int,
+    /** Hop limit the sender started with, so the UI can show used/start. 0 when unknown. */
+    val hopStart: Int = 0,
     val replyId: Int?,
     val originalMessage: Message? = null,
     val viaMqtt: Boolean = false,
     val relayNode: Int? = null,
+    /** Nexus-only receiver diagnostics; null on firmware that does not send them. */
+    val frequencyError: Float? = null,
+    val codingRate: Int? = null,
+    /** Nexus/JenCore packed flags (tag 65), or null for an ordinary Meshtastic packet. */
+    val jenCoreFlags: Int? = null,
+    /** Resolved low 16 bits of the last JenCore repeater (tag 66), or null when unresolved/absent. */
+    val jenCoreRelayNode: Int? = null,
+    /** Tail of the JenCore path (tag 67), whole public-key prefixes. */
+    val jenCorePath: ByteString? = null,
+    /** `Data.bitfield` bit 0: sender marked the packet OK to MQTT; null on older firmware. */
+    val okToMqtt: Boolean? = null,
+    /** Every ACK received for this outgoing message, in arrival order. */
+    val acks: List<AckInfo> = emptyList(),
     val relays: Int = 0,
     val filtered: Boolean = false,
     /** The transport mechanism this packet arrived over (see [MeshPacket.TransportMechanism]). */
@@ -325,6 +341,10 @@ data class Message(
      */
     val displayTime: Long
         get() = meshTime.takeIf { it > 0 } ?: receivedTime
+
+    /** Parsed JenCore metadata, or null for an ordinary Meshtastic packet. */
+    val jenCoreMetadata: JenCoreMetadata?
+        get() = org.meshtastic.core.model.jenCoreMetadata(jenCoreFlags, jenCoreRelayNode, jenCorePath)
 
     /**
      * The text the UI displays (and copies): the persisted translation when [showTranslated] is set, except while

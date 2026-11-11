@@ -40,6 +40,9 @@ interface QueryController {
     /** Initiates a traceroute request to a remote node. */
     suspend fun requestTraceroute(requestId: Int, destNum: Int)
 
+    /** Broadcasts a zero-hop traceroute so only directly heard nodes answer. */
+    suspend fun requestZeroHopTraceroute(requestId: Int)
+
     /** Requests telemetry data from a remote node. */
     suspend fun requestTelemetry(requestId: Int, destNum: Int, typeValue: Int)
 

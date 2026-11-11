@@ -29,13 +29,18 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.theme.AppTheme
 
 @Composable
-fun HopsInfo(hops: Int, modifier: Modifier = Modifier, contentColor: Color = MaterialTheme.colorScheme.onSurface) {
+fun HopsInfo(
+    hops: Int,
+    modifier: Modifier = Modifier,
+    hopStart: Int = 0,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+) {
     IconInfo(
         modifier = modifier,
         icon = MeshtasticIcons.HopCount,
         contentDescription = stringResource(Res.string.hops_away),
         label = stringResource(Res.string.hops_away),
-        text = hops.toString(),
+        text = if (hopStart > 0) "$hops/$hopStart" else hops.toString(),
         contentColor = contentColor,
     )
 }

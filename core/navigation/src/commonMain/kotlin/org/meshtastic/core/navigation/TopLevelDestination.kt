@@ -21,6 +21,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.bottom_nav_settings
 import org.meshtastic.core.resources.connect
+import org.meshtastic.core.resources.jencore
 import org.meshtastic.core.resources.map
 import org.meshtastic.core.resources.messages
 import org.meshtastic.core.resources.nodes
@@ -34,13 +35,15 @@ import org.meshtastic.core.resources.nodes
 enum class TopLevelDestination(val label: StringResource, val route: Route) {
     Messages(Res.string.messages, ContactsRoute.Contacts),
     Nodes(Res.string.nodes, NodesRoute.Nodes),
+    JenCore(Res.string.jencore, JenCoreRoute.JenCore),
     Map(Res.string.map, MapRoute.Map()),
     Settings(Res.string.bottom_nav_settings, SettingsRoute.Settings()),
     Connect(Res.string.connect, ConnectionsRoute.Connections()),
     ;
 
     companion object {
-        fun fromNavKey(key: NavKey?): TopLevelDestination? =
-            entries.find { dest -> key?.let { it::class == dest.route::class } == true }
+        fun fromNavKey(key: NavKey?): TopLevelDestination? = entries.find { dest ->
+            key?.let { it::class == dest.route::class } == true
+        }
     }
 }

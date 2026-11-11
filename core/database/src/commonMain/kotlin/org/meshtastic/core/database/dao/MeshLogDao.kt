@@ -25,6 +25,9 @@ import kotlinx.coroutines.flow.Flow
 import org.meshtastic.core.database.DatabaseConstants.SQLITE_MAX_BIND_PARAMETERS
 import org.meshtastic.core.database.entity.MeshLog
 import org.meshtastic.core.database.entity.MeshLogRow
+import org.meshtastic.core.model.ChannelTraffic
+import org.meshtastic.core.model.PortTraffic
+import org.meshtastic.core.model.PortTrafficByNode
 
 @Dao
 @Suppress("TooManyFunctions")
@@ -42,6 +45,10 @@ interface MeshLogDao {
 
     @Query("SELECT * FROM log ORDER BY received_date DESC LIMIT :maxItem")
     fun getAllLogs(maxItem: Int): Flow<List<MeshLog>>
+
+    /** Returns up to [maxItem] logs for [portNum] across all senders, newest first. */
+    @Query("SELECT * FROM log WHERE port_num = :portNum ORDER BY received_date DESC LIMIT :maxItem")
+    fun getLogsByPort(portNum: Int, maxItem: Int): Flow<List<MeshLog>>
 
     /**
      * Returns up to [pageSize] logs after ([afterReceivedDate], [afterRowId]), oldest first. Equal received dates stay
@@ -65,6 +72,39 @@ interface MeshLogDao {
      */
     @Query(LOGS_FROM_QUERY)
     fun getLogsFrom(fromNum: Int, portNum: Int, maxItem: Int): Flow<List<MeshLog>>
+
+    @Query("SELECT * FROM log WHERE jencore_flags IS NOT NULL ORDER BY received_date DESC LIMIT :limit")
+    fun getJenCoreLogs(limit: Int): Flow<List<MeshLog>>
+
+    @Query(
+        """
+        SELECT channel, encrypted, from_num AS nodeNum, COUNT(*) AS count
+        FROM log WHERE type = 'Packet'
+        GROUP BY channel, encrypted, from_num
+        ORDER BY count DESC
+        """,
+    )
+    fun getChannelTraffic(): Flow<List<ChannelTraffic>>
+
+    @Query(
+        """
+        SELECT port_num AS portNum, COUNT(*) AS count
+        FROM log WHERE type = 'Packet' AND encrypted = 0 AND from_num = :nodeNum
+        GROUP BY port_num
+        ORDER BY count DESC
+        """,
+    )
+    fun getPortTraffic(nodeNum: Int): Flow<List<PortTraffic>>
+
+    @Query(
+        """
+        SELECT port_num AS portNum, from_num AS nodeNum, COUNT(*) AS count
+        FROM log WHERE type = 'Packet' AND encrypted = 0
+        GROUP BY port_num, from_num
+        ORDER BY count DESC
+        """,
+    )
+    fun getAllPortTraffic(): Flow<List<PortTrafficByNode>>
 
     @Insert suspend fun insert(log: MeshLog)
 

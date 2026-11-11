@@ -71,6 +71,18 @@ class DbusMenuExportTest {
     }
 
     @Test
+    fun `a disabled row is reported as disabled and ignores clicks`() {
+        menu = listOf(TrayMenuItem("Status", enabled = false), item("Quit"))
+        val export = export()
+
+        val properties = export.GetGroupProperties(listOf(ROOT_ID + 1), emptyList())
+        assertEquals(false, properties.single().properties.getValue("enabled").value)
+
+        export.Event(ROOT_ID + 1, "clicked", Variant(""), UInt32(0L))
+        assertTrue(clicked.isEmpty())
+    }
+
+    @Test
     fun `a non-click event does not activate anything`() {
         menu = listOf(item("Quit"))
 

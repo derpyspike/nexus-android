@@ -48,15 +48,21 @@ import org.meshtastic.core.repository.QueryController
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.connect_radio_for_remote_admin
+import org.meshtastic.core.resources.nexus_channel_missing
+import org.meshtastic.core.resources.nexus_command_refused
+import org.meshtastic.core.resources.nexus_command_sent
 import org.meshtastic.core.resources.remote_admin_unreachable
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 import org.meshtastic.feature.node.component.NodeMenuAction
 import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
+import org.meshtastic.feature.node.domain.usecase.NexusCommandSendResult
+import org.meshtastic.feature.node.domain.usecase.SendNexusCommandUseCase
 import org.meshtastic.feature.node.metrics.EnvironmentMetricsState
 import org.meshtastic.feature.node.model.LogsType
 import org.meshtastic.feature.node.model.MetricsState
+import org.meshtastic.feature.node.model.NexusCommand
 
 private const val QUEUE_REJECTION_LOG_MESSAGE = "Node-detail request rejected by outbound packet queue"
 private const val LOCAL_NODE_UNAVAILABLE_LOG_MESSAGE =
@@ -98,6 +104,7 @@ class NodeDetailViewModel(
     private val nodeManagementActions: NodeManagementActions,
     private val nodeRequestActions: NodeRequestActions,
     private val queryController: QueryController,
+    private val sendNexusCommandUseCase: SendNexusCommandUseCase,
     private val getNodeDetailsUseCase: GetNodeDetailsUseCase,
     private val packetRepository: PacketRepository,
     private val ensureRemoteAdminSession: EnsureRemoteAdminSessionUseCase,
@@ -267,6 +274,20 @@ class NodeDetailViewModel(
 
     fun setNodeNotes(nodeNum: Int, notes: String) {
         safeLaunch(tag = "setNodeNotes") { nodeManagementActions.setNodeNotes(nodeNum, notes) }
+    }
+
+    /**
+     * Sends a targeted Nexus command as a broadcast on the first channel named "Jenny", or "Nexus" when no Jenny
+     * channel exists. The firmware's targeted dispatch only runs the command on the node whose ID is in the payload.
+     */
+    fun sendNexusCommand(nodeNum: Int, command: NexusCommand) = safeLaunch(tag = "sendNexusCommand") {
+        val text =
+            when (sendNexusCommandUseCase(command.format(nodeNum))) {
+                NexusCommandSendResult.SENT -> Res.string.nexus_command_sent
+                NexusCommandSendResult.REFUSED -> Res.string.nexus_command_refused
+                NexusCommandSendResult.CHANNEL_MISSING -> Res.string.nexus_channel_missing
+            }
+        snackbarManager.showSnackbar(resolveUiText(UiText.Resource(text)))
     }
 
     /** Returns the type-safe navigation route for a direct message to this node. */

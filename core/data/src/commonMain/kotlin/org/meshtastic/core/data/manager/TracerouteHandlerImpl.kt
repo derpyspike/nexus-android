@@ -70,6 +70,10 @@ class TracerouteHandlerImpl(
         logUuid: String?,
         logInsertJob: Job?,
         session: RadioSessionContext,
+        rssi: Int?,
+        snr: Float?,
+        frequencyError: Float?,
+        codingRate: Int?,
     ) {
         // Decode the route discovery once — avoids triple protobuf decode.
         val routeDiscovery = packet.fullRouteDiscovery ?: return
@@ -111,6 +115,10 @@ class TracerouteHandlerImpl(
                     forwardRoute = forwardRoute,
                     returnRoute = returnRoute,
                     logUuid = logUuid,
+                    rssi = rssi,
+                    snr = snr,
+                    frequencyError = frequencyError,
+                    codingRate = codingRate,
                 ),
             )
         }

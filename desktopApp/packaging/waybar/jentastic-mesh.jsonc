@@ -1,0 +1,14 @@
+// Waybar module for the Jentastic Desktop status bridge.
+//
+// Add this to your Waybar config (either merge the block into config.jsonc or
+// include it) and put "custom/jentastic" in a modules-* array. Requires
+// `jentastic-ctl` on PATH.
+{
+  "custom/jentastic": {
+    "exec": "jentastic-ctl waybar",
+    "return-type": "json",
+    "interval": 3,
+    "tooltip": true,
+    "on-click": "jentastic-ctl open"
+  }
+}

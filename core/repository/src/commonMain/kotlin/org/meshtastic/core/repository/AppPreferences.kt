@@ -141,6 +141,11 @@ interface UiPrefs {
 
     fun setEventThemeEnabled(enabled: Boolean)
 
+    /** Root URL of the Meshview instance used for packet lookups; the app appends `/packet/<id>`. */
+    val meshviewBaseUrl: StateFlow<String>
+
+    fun setMeshviewBaseUrl(url: String)
+
     /** Whether BLE scanning should auto-start when the Connections screen is opened. */
     val bleAutoScan: StateFlow<Boolean>
 

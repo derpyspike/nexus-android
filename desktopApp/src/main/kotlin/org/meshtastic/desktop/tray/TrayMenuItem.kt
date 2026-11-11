@@ -22,7 +22,12 @@ package org.meshtastic.desktop.tray
  * The same model drives Compose's AWT-backed `Tray` on macOS and Windows and the StatusNotifierItem menu on Linux, so
  * the labels and their order cannot drift apart between platforms.
  */
-internal data class TrayMenuItem(val label: String, val onClick: () -> Unit)
+internal data class TrayMenuItem(
+    val label: String,
+    /** False for informational rows such as the connection summary; hosts grey them out and ignore clicks. */
+    val enabled: Boolean = true,
+    val onClick: () -> Unit = {},
+)
 
 /**
  * The menu as the tray backends consume it: an ordered list whose position is the item's identity.

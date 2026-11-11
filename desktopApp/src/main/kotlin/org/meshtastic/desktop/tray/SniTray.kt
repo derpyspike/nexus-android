@@ -49,9 +49,11 @@ private const val OBJECT_PATH_SIGNATURE = "o"
 internal class SniTrayItem(
     private val appId: String,
     private val title: String,
-    private val tooltip: String,
+    /** Read on every property fetch so the tooltip can track connection state without re-registering the item. */
+    private val tooltip: () -> String,
     private val iconRasters: List<TrayIconRaster>,
     private val onActivate: () -> Unit,
+    private val onShow: () -> Unit,
 ) : StatusNotifierItem,
     Properties {
 
@@ -59,13 +61,23 @@ internal class SniTrayItem(
 
     override fun isRemote(): Boolean = false
 
-    override fun Activate(x: Int, y: Int) = onActivate()
+    /** Left click and SecondaryActivate (middle click / bar helpers) both reveal the window. */
+    override fun Activate(x: Int, y: Int) {
+        Logger.d { "SNI Activate ($x, $y)" }
+        onActivate()
+    }
 
-    override fun SecondaryActivate(x: Int, y: Int) = onActivate()
+    override fun SecondaryActivate(x: Int, y: Int) {
+        Logger.d { "SNI SecondaryActivate ($x, $y)" }
+        onShow()
+    }
 
     override fun ContextMenu(x: Int, y: Int) {
-        // Nothing to do: the host renders the menu at the `Menu` object path itself. Hosts differ in whether
-        // they call this at all, which is why the menu must not depend on it.
+        // Hosts normally render the menu at the `Menu` object path themselves. Some hosts (and Noctalia under
+        // niri for inline tray icons) only call this method; treat it as a user request to surface the app so
+        // the click is not a no-op, and log it while diagnosing the host's click path.
+        Logger.d { "SNI ContextMenu ($x, $y)" }
+        onShow()
     }
 
     override fun Scroll(delta: Int, orientation: String) {
@@ -95,7 +107,7 @@ internal class SniTrayItem(
             "Status" to Variant("Active"),
             "IconName" to Variant(""),
             "IconPixmap" to Variant(pixmaps, PIXMAP_ARRAY_SIGNATURE),
-            "ToolTip" to Variant(SniToolTip("", pixmaps, title, tooltip), TOOLTIP_SIGNATURE),
+            "ToolTip" to Variant(SniToolTip("", pixmaps, title, tooltip()), TOOLTIP_SIGNATURE),
             // ItemIsMenu=false plus a real Menu path is what makes a host open our dbusmenu on right-click
             // while still delivering left-click to Activate.
             "ItemIsMenu" to Variant(false),
@@ -159,10 +171,11 @@ private constructor(
         fun install(
             appId: String,
             title: String,
-            tooltip: String,
+            tooltip: () -> String,
             iconRasters: List<TrayIconRaster>,
             menuProvider: () -> List<TrayMenuItem>,
             onActivate: () -> Unit,
+            onShow: () -> Unit,
             onItemClicked: (TrayMenuItem) -> Unit,
             onRegistrationChange: (Boolean) -> Unit,
         ): SniTray? {
@@ -176,7 +189,7 @@ private constructor(
                 connection = opened
                 val ownedBusName = requestItemBusName(opened)
                 val busName = ownedBusName ?: opened.uniqueName
-                opened.exportObject(ITEM_PATH, SniTrayItem(appId, title, tooltip, iconRasters, onActivate))
+                opened.exportObject(ITEM_PATH, SniTrayItem(appId, title, tooltip, iconRasters, onActivate, onShow))
                 opened.exportObject(MENU_PATH, DbusMenuExport(MENU_PATH, menuProvider, onItemClicked))
 
                 val executor = Executors.newSingleThreadExecutor { runnable ->

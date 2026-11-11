@@ -144,18 +144,17 @@ class RecentAddressesDataSourceTest {
     }
 
     @Test
-    fun `add enforces CACHE_CAPACITY of 3 evicting oldest entry`() = testScope.runTest {
-        dataSource.setRecentAddresses(
-            listOf(RecentAddress("1.1.1.1", "A"), RecentAddress("2.2.2.2", "B"), RecentAddress("3.3.3.3", "C")),
-        )
-        dataSource.add(RecentAddress("4.4.4.4", "D"))
+    fun `add enforces CACHE_CAPACITY of 8 evicting oldest entry`() = testScope.runTest {
+        val existing = (1..8).map { RecentAddress("10.0.0.$it", "Node $it") }
+        dataSource.setRecentAddresses(existing)
+        dataSource.add(RecentAddress("10.0.0.9", "Newest"))
 
         val result = dataSource.recentAddresses.first()
-        assertEquals(3, result.size)
-        assertEquals("4.4.4.4", result[0].address)
-        assertEquals("1.1.1.1", result[1].address)
-        assertEquals("2.2.2.2", result[2].address)
-        assertFalse(result.any { it.address == "3.3.3.3" })
+        assertEquals(8, result.size)
+        assertEquals("10.0.0.9", result[0].address)
+        assertEquals("10.0.0.1", result[1].address)
+        assertEquals("10.0.0.7", result[7].address)
+        assertFalse(result.any { it.address == "10.0.0.8" })
     }
 
     @Test
@@ -221,9 +220,9 @@ class RecentAddressesDataSourceTest {
 
         assertEquals(2, result.size)
         assertEquals("192.168.1.50", result[0].address)
-        assertEquals("Meshtastic", result[0].name)
+        assertEquals("Jentastic", result[0].name)
         assertEquals("10.0.0.2", result[1].address)
-        assertEquals("Meshtastic", result[1].name)
+        assertEquals("Jentastic", result[1].name)
     }
 
     @Test
@@ -282,7 +281,7 @@ class RecentAddressesDataSourceTest {
 
         assertEquals(2, result.size)
         assertEquals("10.0.0.1", result[0].address)
-        assertEquals("Meshtastic", result[0].name)
+        assertEquals("Jentastic", result[0].name)
         assertEquals("10.0.0.2", result[1].address)
         logs.assertNotLogged("10.0.0.1", "10.0.0.2", "BadEntryName", "10.9.9.9")
     }

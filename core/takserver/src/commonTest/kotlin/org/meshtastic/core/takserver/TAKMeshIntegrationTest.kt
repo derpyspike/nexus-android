@@ -112,6 +112,8 @@ class TAKMeshIntegrationTest {
 
         override suspend fun getNodeDbSnapshot(): Map<Int, Node> = nodeDBbyNum.value
 
+        override suspend fun resetPacketCounters() = Unit
+
         override val onlineNodeCount: Flow<Int> = MutableStateFlow(0)
         override val totalNodeCount: Flow<Int> = MutableStateFlow(0)
 

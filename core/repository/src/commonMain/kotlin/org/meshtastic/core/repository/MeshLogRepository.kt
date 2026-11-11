@@ -17,7 +17,10 @@
 package org.meshtastic.core.repository
 
 import kotlinx.coroutines.flow.Flow
+import org.meshtastic.core.model.ChannelTraffic
 import org.meshtastic.core.model.MeshLog
+import org.meshtastic.core.model.PortTraffic
+import org.meshtastic.core.model.PortTrafficByNode
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.MyNodeInfo
 import org.meshtastic.proto.PortNum
@@ -47,6 +50,23 @@ interface MeshLogRepository {
 
     /** Retrieves all [MeshLog]s associated with a specific [nodeNum] and [portNum]. */
     fun getLogsFrom(nodeNum: Int, portNum: Int): Flow<List<MeshLog>>
+
+    /** Retrieves up to [maxItem] logs for [portNum] across all senders, newest first. */
+    fun getLogsByPort(portNum: PortNum, maxItem: Int = DEFAULT_MAX_LOGS): Flow<List<MeshLog>>
+
+    /** Packet counts per sender, channel index/hash and encrypted flag. */
+    fun getChannelTraffic(): Flow<List<ChannelTraffic>>
+
+    /** Packet counts per port for one sender. */
+    fun getPortTraffic(nodeNum: Int): Flow<List<PortTraffic>>
+
+    /**
+     * Packet counts per port and sender across all nodes. Encrypted packets are excluded because their port is unknown.
+     */
+    fun getPortTraffic(): Flow<List<PortTrafficByNode>>
+
+    /** Converted-to-Meshtastic JenCore packets, newest first. */
+    fun getJenCoreLogs(limit: Int = DEFAULT_MAX_LOGS): Flow<List<MeshLog>>
 
     /** Retrieves all [MeshLog]s containing [MeshPacket]s for a specific [nodeNum]. */
     fun getMeshPacketsFrom(nodeNum: Int, portNum: Int = -1): Flow<List<MeshPacket>>

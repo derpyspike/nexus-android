@@ -37,8 +37,12 @@ import kotlin.test.assertTrue
  */
 class NodeChipKeyTest {
 
-    private fun chipNode(num: Int, shortName: String, isIgnored: Boolean = false) =
-        Node(num = num, user = User.Builder().also { wb -> wb.short_name = shortName }.build(), isIgnored = isIgnored)
+    private fun chipNode(num: Int, shortName: String, isIgnored: Boolean = false, isJenCore: Boolean = false) = Node(
+        num = num,
+        user = User.Builder().also { wb -> wb.short_name = shortName }.build(),
+        isIgnored = isIgnored,
+        isJenCore = isJenCore,
+    )
 
     @Test
     fun `two nodes with the same name and different colours get different keys`() {
@@ -65,6 +69,14 @@ class NodeChipKeyTest {
         val ignored = chipNode(num = 3, shortName = "DATI", isIgnored = true)
 
         assertNotEquals(plain.toNodeChip().featureValue(), ignored.toNodeChip().featureValue())
+    }
+
+    @Test
+    fun `a JenCore node is a different chip from the same Meshtastic node`() {
+        val meshtastic = chipNode(num = 8, shortName = "JCOR", isJenCore = false)
+        val jenCore = chipNode(num = 8, shortName = "JCOR", isJenCore = true)
+
+        assertNotEquals(meshtastic.toNodeChip().featureValue(), jenCore.toNodeChip().featureValue())
     }
 
     @Test

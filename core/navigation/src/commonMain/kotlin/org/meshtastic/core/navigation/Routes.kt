@@ -50,6 +50,24 @@ sealed interface ContactsRoute : Route {
     @Serializable data class Share(val message: String) : ContactsRoute
 
     @Serializable data object QuickChat : ContactsRoute
+
+    /** Dialect and transport picker for a new chess game with the node [nodeId]. */
+    @Serializable data class GameSelection(val nodeId: String) : ContactsRoute
+
+    /** An active or pending chess game. */
+    @Serializable data class ChessGame(val gameId: String) : ContactsRoute
+
+    /** Dialect and transport picker for a new mines duel with the node [nodeId]. */
+    @Serializable data class MinesGameSelection(val nodeId: String) : ContactsRoute
+
+    /** An active or pending mines duel. */
+    @Serializable data class MinesGame(val gameId: String) : ContactsRoute
+
+    /** Dialect and transport picker for a new battleship game with the node [nodeId]. */
+    @Serializable data class FleetGameSelection(val nodeId: String) : ContactsRoute
+
+    /** An active or pending battleship game. */
+    @Serializable data class FleetGame(val gameId: String) : ContactsRoute
 }
 
 @Serializable
@@ -72,11 +90,23 @@ sealed interface MapRoute : Route {
 }
 
 @Serializable
+sealed interface JenCoreRoute : Route {
+    /** Local JenCore command console and trace/ping shortcuts. */
+    @Serializable data object JenCore : JenCoreRoute, Graph
+}
+
+@Serializable
 sealed interface NodesRoute : Route {
     @Serializable data object Nodes : NodesRoute, Graph
 
     /** [openCompass] opens the compass sheet on arrival, for entry points that offer the compass directly. */
     @Serializable data class NodeDetail(val destNum: Int? = null, val openCompass: Boolean = false) : NodesRoute
+
+    /** Replies to zero-hop broadcast traceroutes, grouped per request. */
+    @Serializable data object ZeroHopTraceroute : NodesRoute
+
+    /** Packet traffic grouped by channel index/hash or by port. */
+    @Serializable data object TrafficStats : NodesRoute
 }
 
 @Serializable

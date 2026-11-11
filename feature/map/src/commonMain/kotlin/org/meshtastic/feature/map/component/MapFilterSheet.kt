@@ -41,9 +41,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.model.NodeKindFilter
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.map_filter_all_nodes
 import org.meshtastic.core.resources.map_filter_all_roles
 import org.meshtastic.core.resources.map_filter_display_title
+import org.meshtastic.core.resources.map_filter_jencore
+import org.meshtastic.core.resources.map_filter_meshtastic
 import org.meshtastic.core.resources.map_filter_nodes_title
 import org.meshtastic.core.resources.map_filter_roles_title
 import org.meshtastic.core.resources.map_filter_show_ignored
@@ -132,6 +136,7 @@ internal fun MapFilterSheetContent(filterState: BaseMapViewModel.MapFilterState,
         HorizontalDivider()
 
         SectionTitle(stringResource(Res.string.map_filter_nodes_title))
+        NodeKindChips(selected = filterState.nodeKind, onSelect = actions.onSelectNodeKind)
         NodeFilterToggles(filterState = filterState, actions = actions)
     }
 }
@@ -179,6 +184,31 @@ private fun NodeFilterToggles(filterState: BaseMapViewModel.MapFilterState, acti
         checked = filterState.includeUnknown,
         onToggle = actions.onToggleIncludeUnknown,
     )
+}
+
+/** All / Meshtastic / JenCore, strictly one at a time. */
+@Composable
+private fun NodeKindChips(selected: NodeKindFilter, onSelect: (NodeKindFilter) -> Unit) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(
+            selected = selected == NodeKindFilter.ALL,
+            onClick = { onSelect(NodeKindFilter.ALL) },
+            label = { Text(stringResource(Res.string.map_filter_all_nodes)) },
+        )
+        FilterChip(
+            selected = selected == NodeKindFilter.MESHTASTIC,
+            onClick = { onSelect(NodeKindFilter.MESHTASTIC) },
+            label = { Text(stringResource(Res.string.map_filter_meshtastic)) },
+        )
+        FilterChip(
+            selected = selected == NodeKindFilter.JENCORE,
+            onClick = { onSelect(NodeKindFilter.JENCORE) },
+            label = { Text(stringResource(Res.string.map_filter_jencore)) },
+        )
+    }
 }
 
 /**

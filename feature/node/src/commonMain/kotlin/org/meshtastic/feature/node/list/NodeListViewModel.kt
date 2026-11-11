@@ -51,7 +51,7 @@ import org.meshtastic.feature.node.domain.usecase.GetFilteredNodesUseCase
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.Config
 
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "TooManyFunctions")
 @KoinViewModel
 class NodeListViewModel(
     private val savedStateHandle: SavedStateHandle,
@@ -118,7 +118,7 @@ class NodeListViewModel(
             NodeFilterState(
                 filterText = text,
                 includeUnknown = prefs.includeUnknown,
-                excludeInfrastructure = prefs.excludeInfrastructure,
+                onlyInfrastructure = prefs.onlyInfrastructure,
                 onlyOnline = prefs.onlyOnline,
                 onlyDirect = prefs.onlyDirect,
                 showIgnored = prefs.showIgnored,
@@ -126,6 +126,8 @@ class NodeListViewModel(
                 onlyEncrypted = prefs.onlyEncrypted,
                 excludeMqtt = prefs.excludeMqtt,
                 excludeUnheard = prefs.excludeUnheard && unheardAllowed,
+                onlyJenCore = prefs.onlyJenCore,
+                excludedRoles = prefs.excludedRoles,
             )
         }
 
@@ -263,6 +265,11 @@ class NodeListViewModel(
         safeLaunch(tag = "requestTraceroute") { nodeRequestActions.requestTraceroute(node.num, node.user.long_name) }
     }
 
+    /** Broadcasts a zero-hop traceroute so only directly heard nodes answer. */
+    fun broadcastTraceroute() {
+        safeLaunch(tag = "requestZeroHopTraceroute") { nodeRequestActions.requestZeroHopTraceroute("") }
+    }
+
     companion object {
         private const val KEY_FILTER_TEXT = "filter_text"
         private const val FLASHER_DEVICE_IMAGE_BASE_URL = "https://flasher.meshtastic.org/img/devices/"
@@ -282,7 +289,7 @@ data class NodesUiState(
 data class NodeFilterState(
     val filterText: String = "",
     val includeUnknown: Boolean = true,
-    val excludeInfrastructure: Boolean = false,
+    val onlyInfrastructure: Boolean = false,
     val onlyOnline: Boolean = false,
     val onlyDirect: Boolean = false,
     val showIgnored: Boolean = false,
@@ -290,17 +297,21 @@ data class NodeFilterState(
     val onlyEncrypted: Boolean = false,
     val excludeMqtt: Boolean = false,
     val excludeUnheard: Boolean = false,
+    val onlyJenCore: Boolean = false,
+    val excludedRoles: Set<String> = emptySet(),
 ) {
     /** True if any user-applied filter is narrowing the visible node set. Unknown nodes are shown unless opted out. */
     val isActive: Boolean
         get() =
             !includeUnknown ||
                 filterText.isNotEmpty() ||
-                excludeInfrastructure ||
+                onlyInfrastructure ||
                 onlyOnline ||
                 onlyDirect ||
                 onlySigned ||
                 onlyEncrypted ||
                 excludeMqtt ||
-                excludeUnheard
+                excludeUnheard ||
+                onlyJenCore ||
+                excludedRoles.isNotEmpty()
 }

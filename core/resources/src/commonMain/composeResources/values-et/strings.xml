@@ -201,9 +201,9 @@
     <string name="chirpy_error_unknown">Ups! Esines tugev paketi kadu või signaalihäire! 📡 Saadan päringu uuesti ja vaatan, kas saan läbi.</string>
     <string name="chirpy_error_unsupported_flavor">Kasutan seda rakenduse versiooni piiratud sagedusega! 🔌 Proovi versiooni, millel on täielik AI Core'i integratsioon.</string>
     <string name="chirpy_error_unsupported_platform">Oh ei! Mu antenn ei suuda sellel platvormil ühendust luua. 📡 Palun kontrolli oma riistvara ühilduvust!</string>
-    <string name="chirpy_intro">Tere! 📡 Mina olen Chirpy, sinu seadmesisene Meshtasticu assistent! Saan aidata seadistamise, konfigureerimise, tõrkeotsingu ja kärgvõrgu võrkude näpunäidetega. Millega saan sind aidata?</string>
+    <string name="chirpy_intro">Tere! 📡 Mina olen Chirpy, sinu seadmesisene Jentasticu assistent! Saan aidata seadistamise, konfigureerimise, tõrkeotsingu ja kärgvõrgu võrkude näpunäidetega. Millega saan sind aidata?</string>
     <string name="chirpy_ready">Küsi Chirpy</string>
-    <string name="chirpy_search_placeholder">Küsi Meshtastic kohta…</string>
+    <string name="chirpy_search_placeholder">Küsi Jentastic kohta…</string>
     <string name="chirpy_suggested_pages_help">Siin on mõned abimaterjalid, mis võivad abiks olla:</string>
     <string name="chirpy_thinking">Chirpy marsruutib läbi kärgvõrgu… 📡</string>
     <string name="choose_contrast">Kontrastsuse tase</string>
@@ -279,7 +279,6 @@
     <string name="contrast_standard">Standard</string>
     <string name="conversations">Vestlused</string>
     <string name="copy">Kopeeri</string>
-    <string name="copyright_notice">Meshtastic® Copyright Meshtastic LLC</string>
     <string name="create_your_own_networks">Loo oma võrk</string>
     <string name="critical_alert">Häiresõnum!</string>
     <string name="critical_alerts">Häiresõnumid</string>
@@ -346,11 +345,11 @@
     <string name="desc_node_filter_clear">eemalda sõlmefilter</string>
     <string name="description">Kirjeldus</string>
     <!-- DESKTOP -->
-    <string name="desktop_notification_title">Kärgvõrgustik</string>
+    <string name="desktop_notification_title">Jentastic</string>
     <string name="desktop_tray_quit">Sule</string>
-    <string name="desktop_tray_show">Näita Meshtastic</string>
-    <string name="desktop_tray_tooltip">Meshtastic töölaud</string>
-    <string name="desktop_update_available_message">Meshtastic töölaud %1$s on allalaadimiseks valmis.</string>
+    <string name="desktop_tray_show">Näita Jentastic</string>
+    <string name="desktop_tray_tooltip">Jentastic töölaud</string>
+    <string name="desktop_update_available_message">Jentastic töölaud %1$s on allalaadimiseks valmis.</string>
     <string name="desktop_update_available_title">Rakenduse värskendus on saadaval</string>
     <string name="desktop_update_download">Lae alla värskendus %1$s</string>
     <string name="details">Üksikasjad</string>
@@ -844,7 +843,7 @@
     <!-- LOCAL -->
     <string name="local_mbtiles_file">Kohalik MB-paani fail</string>
     <string name="local_network_permission">Kohaliku võrgu load</string>
-    <string name="local_network_permission_denied_hint">Meshtasticu jaoks on kohtvõrguühendus välja lülitatud. Kui see raadio on kohtvõrgus, siis ühendus katkeb seni, kuni lubad süsteemiseadetes kohtvõrguühenduse.</string>
+    <string name="local_network_permission_denied_hint">Jentasticu jaoks on kohtvõrguühendus välja lülitatud. Kui see raadio on kohtvõrgus, siis ühendus katkeb seni, kuni lubad süsteemiseadetes kohtvõrguühenduse.</string>
     <string name="local_stats_bad">Paha %1$d</string>
     <string name="local_stats_battery">Aku: %1$d%</string>
     <string name="local_stats_diagnostics_prefix">Diagnostika: %1$s</string>
@@ -993,9 +992,9 @@
     <string name="mesh_map_location">Meshtastic kaardi asukoht</string>
     <string name="mesh_map_location_description">Lubab telefoni asukoha kuvamine sinisena kärgvõrgu kaardil.</string>
     <!-- MESHTASTIC -->
-    <string name="meshtastic">Kärgvõrgustik</string>
+    <string name="meshtastic">Jentastic</string>
     <string name="meshtastic_alerts_notifications">Märguteated</string>
-    <string name="meshtastic_app_name">Kärgvõrgustik</string>
+    <string name="meshtastic_app_name">Jentastic</string>
     <string name="meshtastic_broadcast_notifications">Ringhäälingusõnumi teated</string>
     <string name="meshtastic_low_battery_notifications">Madala akupinge hoiatus</string>
     <string name="meshtastic_low_battery_temporary_remote_notifications">Madala akupinge teated (lemmik sõlmed)</string>
@@ -1105,7 +1104,7 @@
     <string name="navigate_into_label">Mine asukohta</string>
     <string name="nearby_devices_permission">Lähedal olevate seadmete load</string>
     <string name="need_hardware">Vajad raudvara?</string>
-    <string name="need_hardware_description">Meshtastic vajab ühilduvat seadet. Meie toetajad ja partnerid pakuvad kasutusvalmis riistvara. Siin on mõned populaarseimad valikud.</string>
+    <string name="need_hardware_description">Jentastic requires a compatible Meshtastic® device. Ready-to-use hardware is available from Meshtastic's backers and partners. Here are some of the most popular options.</string>
     <string name="neighbor_info">Naabruse teave</string>
     <string name="neighbor_info_config">Naabruskonna teabe sätted</string>
     <string name="network">Võrk</string>
@@ -1201,7 +1200,7 @@
     <string name="notes">Sõnumid</string>
     <!-- NOTIFICATION -->
     <string name="notification_group_mesh">Kärgvõrk</string>
-    <string name="notification_permissions_description">Meshtastic kasutab märguandeid, et hoida teid kursis uute sõnumite ja muude oluliste sündmustega. Saate oma märguannete õigusi igal ajal seadetes muuta.</string>
+    <string name="notification_permissions_description">Jentastic kasutab märguandeid, et hoida teid kursis uute sõnumite ja muude oluliste sündmustega. Saate oma märguannete õigusi igal ajal seadetes muuta.</string>
     <!-- NOTIFICATIONS -->
     <string name="notifications_for_channel_and_direct_messages">Kanali märguanded ja otsesõnumid.</string>
     <string name="notifications_for_low_battery_alerts">Ühendatud seadme madala akutaseme märguanded.</string>
@@ -1224,7 +1223,7 @@
     <string name="open_bluetooth_settings">Ava sinihamba ​​seaded</string>
     <string name="open_compass">Ava kompass</string>
     <string name="open_settings">Ava seaded</string>
-    <string name="open_source_description">Meshtastic on loodud avatud lähtekoodiga teekidest. Litsentsi vaatamiseks vali teek.</string>
+    <string name="open_source_description">Jentastic on loodud avatud lähtekoodiga teekidest. Litsentsi vaatamiseks vali teek.</string>
     <string name="open_source_libraries">Avatud lähtekoodiga teegid</string>
     <string name="open_wifi_settings">Ava WiFi ​​seaded</string>
     <string name="options">Valikud</string>
@@ -1257,7 +1256,7 @@
     <string name="periodic_position_broadcast">Perioodiline asukoha jagamine</string>
     <!-- PERMISSION -->
     <string name="permission_local_network_summary">Leia raadiod sinu WiFi võrgust</string>
-    <string name="permission_missing_31">Meshtastic vajab seadmete leidmiseks ja nendega sinihamba ​​kaudu ühenduse loomiseks „Lähi-seadmed” luba. Saate selle keelata, kui seda ei kasutata.</string>
+    <string name="permission_missing_31">Jentastic vajab seadmete leidmiseks ja nendega sinihamba ​​kaudu ühenduse loomiseks „Lähi-seadmed” luba. Saate selle keelata, kui seda ei kasutata.</string>
     <string name="permission_state_allowed">Lubatud</string>
     <string name="permission_state_blocked">Blokeeritud - klõpsi süsteemi sätete avamiseks</string>
     <string name="permission_state_denied">Keelatud - klõpsi lubamiseks</string>
@@ -1273,7 +1272,7 @@
     <string name="permissions_nothing_needed">Midagi ei vaja su tähelepanu</string>
     <string name="permissions_show">Näita lubasid</string>
     <string name="phone_location">Telefoni asukoht</string>
-    <string name="phone_location_description">Meshtastic kasutab teie telefoni asukohta mitmete funktsioonide lubamiseks. Saate oma asukohalubasid igal ajal seadetes muuta.</string>
+    <string name="phone_location_description">Jentastic kasutab teie telefoni asukohta mitmete funktsioonide lubamiseks. Saate oma asukohalubasid igal ajal seadetes muuta.</string>
     <string name="pin_selected">Klemm</string>
     <string name="play">Mängi ette</string>
     <plurals name="plurals_hours">
@@ -1590,7 +1589,7 @@
     <string name="tak_server_status_not_running">TAK server ei tööta</string>
     <string name="tak_server_status_off">Väljas</string>
     <string name="tak_server_status_starting">Käivitan TAK serveri</string>
-    <string name="tak_server_status_unavailable">Kohalik TAK server on Meshtasticus Androidi jaoks saadaval</string>
+    <string name="tak_server_status_unavailable">Kohalik TAK server on Jentasticus Androidi jaoks saadaval</string>
     <string name="tak_server_status_waiting">Kuulan 127.0.0.1:8089 — ootan ATAK</string>
     <string name="tak_server_test_card_title">TAK kärgvõrgu test (arendaja)</string>
     <string name="tak_server_test_idle">Saada kõik %1$d testkinnitust kärgvõrku</string>
@@ -1732,7 +1731,7 @@
     <string name="waypoint_received">Vastuvõetud teekonnapunkt %1$s</string>
     <string name="website">Veebisait</string>
     <string name="weight">Kaal</string>
-    <string name="what_is_meshtastic">Mis on Meshtastic?</string>
+    <string name="what_is_meshtastic">Mis on Jentastic?</string>
     <string name="what_is_meshtastic_description">Avatud lähtekoodiga, võrgust sõltumatu, detsentraliseeritud kärgvõrk, mis töötab taskukohaste ja väikese energiatarbega raadioside abil.</string>
     <!-- WIFI -->
     <string name="wifi_config">Wi-Fi valikud</string>

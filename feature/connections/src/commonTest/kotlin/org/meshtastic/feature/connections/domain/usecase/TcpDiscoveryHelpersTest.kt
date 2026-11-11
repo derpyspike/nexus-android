@@ -57,10 +57,10 @@ class TcpDiscoveryHelpersTest {
         val services =
             listOf(DiscoveredService(name = "TestDevice", hostAddress = "10.0.0.1", port = 4403, txt = emptyMap()))
 
-        val result = processTcpServices(services, emptyList(), defaultShortName = "Meshtastic")
+        val result = processTcpServices(services, emptyList(), defaultShortName = "Jentastic")
 
         result.size shouldBe 1
-        result[0].name shouldBe "Meshtastic"
+        result[0].name shouldBe "Jentastic"
     }
 
     @Test

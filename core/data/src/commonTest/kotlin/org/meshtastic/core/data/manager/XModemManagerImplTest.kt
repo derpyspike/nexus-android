@@ -20,6 +20,7 @@ import app.cash.turbine.test
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
+import dev.mokkery.matcher.matches
 import dev.mokkery.mock
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode.Companion.exactly
@@ -50,6 +51,21 @@ class XModemManagerImplTest {
             repeat(8) { crc = if (crc and 0x8000 != 0) (crc shl 1) xor 0x1021 else crc shl 1 }
         }
         return crc and 0xFFFF
+    }
+
+    @Test
+    fun `requestFile sends an STX init packet carrying the path`() {
+        xmodemManager.requestFile("/nexus.bin")
+
+        verify {
+            packetHandler.sendToRadio(
+                matches<ToRadio> { toRadio ->
+                    toRadio.xmodemPacket?.let { packet ->
+                        packet.control == XModem.Control.STX && packet.seq == 0 && packet.buffer.utf8() == "/nexus.bin"
+                    } == true
+                },
+            )
+        }
     }
 
     @Test

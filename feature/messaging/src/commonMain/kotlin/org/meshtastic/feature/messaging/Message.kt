@@ -91,6 +91,7 @@ import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.HomoglyphCharacterStringTransformer
+import org.meshtastic.core.common.util.meshviewPacketUrl
 import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.MENTION_TOKEN_REGEX
@@ -112,6 +113,7 @@ import org.meshtastic.core.ui.icon.Send
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.util.createClipEntry
 import org.meshtastic.core.ui.util.isFromSoftKeyboard
+import org.meshtastic.core.ui.util.rememberOpenUrl
 import org.meshtastic.feature.messaging.component.ActionModeTopBar
 import org.meshtastic.feature.messaging.component.DeleteMessageDialog
 import org.meshtastic.feature.messaging.component.FormattingToolbar
@@ -155,6 +157,9 @@ fun MessageScreen(
     navigateToQuickChatOptions: () -> Unit,
     navigateToFilterSettings: () -> Unit,
     onNavigateBack: () -> Unit,
+    onOpenGames: ((String) -> Unit)? = null,
+    onOpenMines: ((String) -> Unit)? = null,
+    onOpenFleet: ((String) -> Unit)? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboard.current
@@ -195,6 +200,9 @@ fun MessageScreen(
     val currentSearchResult by viewModel.currentSearchResult.collectAsStateWithLifecycle()
     val translationAvailable by viewModel.translationAvailable.collectAsStateWithLifecycle()
     val translationDialogState by viewModel.translationDialogState.collectAsStateWithLifecycle()
+    val meshviewBaseUrl by viewModel.meshviewBaseUrl.collectAsStateWithLifecycle()
+    val openUrl = rememberOpenUrl()
+    val meshviewEnabled = remember(meshviewBaseUrl) { meshviewPacketUrl(meshviewBaseUrl, 1) != null }
 
     // Read the stored draft before wiring the composer up, so its initial empty value cannot erase one.
     LaunchedEffect(contactKey) { viewModel.loadDraft(contactKey) }
@@ -225,6 +233,29 @@ fun MessageScreen(
 
     // Derived state, memoized for performance
     val isRetiredChannel = remember(contactKey) { ContactKey(contactKey).isRetired }
+    // Games are only meaningful in a direct conversation; a channel has many possible opponents.
+    val gamesNodeId =
+        remember(contactKey) {
+            ContactKey(contactKey).addressString.takeIf { !isRetiredChannel && it.startsWith("!") }
+        }
+    val openGames: (() -> Unit)? =
+        if (onOpenGames != null && gamesNodeId != null) {
+            { onOpenGames(gamesNodeId) }
+        } else {
+            null
+        }
+    val openMines: (() -> Unit)? =
+        if (onOpenMines != null && gamesNodeId != null) {
+            { onOpenMines(gamesNodeId) }
+        } else {
+            null
+        }
+    val openFleet: (() -> Unit)? =
+        if (onOpenFleet != null && gamesNodeId != null) {
+            { onOpenFleet(gamesNodeId) }
+        } else {
+            null
+        }
     val channelInfo =
         remember(contactKey, channels) {
             val parsedKey = ContactKey(contactKey)
@@ -337,7 +368,7 @@ fun MessageScreen(
         }
 
     val onEvent: (MessageScreenEvent) -> Unit =
-        remember(viewModel, contactKey, messageInputState, ourNode) {
+        remember(viewModel, contactKey, messageInputState, ourNode, meshviewBaseUrl, openUrl) {
             fun handle(event: MessageScreenEvent) {
                 when (event) {
                     is MessageScreenEvent.SendMessage -> {
@@ -375,6 +406,9 @@ fun MessageScreen(
                     is MessageScreenEvent.TranslateMessage -> viewModel.translateMessage(event.message)
 
                     is MessageScreenEvent.ToggleShowTranslated -> viewModel.toggleShowTranslated(event.message)
+
+                    is MessageScreenEvent.ViewOnMeshview ->
+                        meshviewPacketUrl(meshviewBaseUrl, event.packetId)?.let(openUrl)
                 }
             }
 
@@ -558,6 +592,15 @@ fun MessageScreen(
                         viewModel.resendMessage(message.uuid, contactKey)
                     },
                     onReply = { message -> if (!isRetiredChannel) replyingToPacketId = message?.packetId },
+                    onViewOnMeshview =
+                    if (meshviewEnabled) {
+                        { packetId -> onEvent(MessageScreenEvent.ViewOnMeshview(packetId)) }
+                    } else {
+                        null
+                    },
+                    onOpenGames = openGames,
+                    onOpenMines = openMines,
+                    onOpenFleet = openFleet,
                     onTranslate = { onEvent(MessageScreenEvent.TranslateMessage(it)) },
                     onToggleTranslation = { onEvent(MessageScreenEvent.ToggleShowTranslated(it)) },
                 ),

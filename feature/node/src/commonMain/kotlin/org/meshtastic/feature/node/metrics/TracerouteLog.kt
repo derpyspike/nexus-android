@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.DateFormatter
+import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.common.util.formatString
 import org.meshtastic.core.model.MeshLog
@@ -65,7 +66,12 @@ import org.meshtastic.core.model.fullRouteDiscovery
 import org.meshtastic.core.model.getTracerouteResponse
 import org.meshtastic.core.model.tracerouteHopName
 import org.meshtastic.core.model.util.TimeConstants.MS_PER_SEC
+import org.meshtastic.core.model.util.snrOrNull
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.coding_rate
+import org.meshtastic.core.resources.frequency_error
+import org.meshtastic.core.resources.rssi
+import org.meshtastic.core.resources.snr
 import org.meshtastic.core.resources.traceroute
 import org.meshtastic.core.resources.traceroute_diff
 import org.meshtastic.core.resources.traceroute_direct
@@ -98,6 +104,9 @@ import org.meshtastic.core.ui.util.annotateTraceroute
 import org.meshtastic.feature.node.component.CooldownIconButton
 import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import org.meshtastic.proto.RouteDiscovery
+
+/** Nexus reports the raw LoRa header rate; the display denominator is that value + 4. */
+private const val CODING_RATE_DISPLAY_OFFSET = 4
 
 /**
  * Full-screen traceroute log with chart and card list, built on [BaseMetricScreen]. Shows forward/return hops and
@@ -188,6 +197,22 @@ fun TracerouteLogScreen(
         listPart = { listModifier, selectedX, lazyListState, onCardClick ->
             LazyColumn(modifier = listModifier.fillMaxSize(), state = lazyListState) {
                 itemsIndexed(points, key = { _, point -> point.log.uuid }) { _, point ->
+                    val signalSummary = buildList {
+                        (point.result?.rssi ?: point.result?.fromRadio?.packet?.rx_rssi)?.let {
+                            add("${stringResource(Res.string.rssi)} ${MetricFormatter.rssi(it)}")
+                        }
+                        (point.result?.snr ?: point.result?.fromRadio?.packet?.snrOrNull())?.let {
+                            add("${stringResource(Res.string.snr)} ${MetricFormatter.snr(it)}")
+                        }
+                        point.result?.frequencyError?.let {
+                            add(stringResource(Res.string.frequency_error, MetricFormatter.frequencyError(it)))
+                        }
+                        point.result?.codingRate?.let {
+                            add(stringResource(Res.string.coding_rate, it + CODING_RATE_DISPLAY_OFFSET))
+                        }
+                    }
+                        .takeIf { it.isNotEmpty() }
+                        ?.joinToString(" · ")
                     TracerouteCard(
                         point = point,
                         getUsername = ::getUsername,
@@ -224,6 +249,7 @@ fun TracerouteLogScreen(
                                     statusOrange = statusOrange,
                                     statusRed = statusRed,
                                     modemPreset = modemPreset,
+                                    signalSummary = signalSummary,
                                     onViewOnMap = onViewOnMap,
                                 )
                             }
@@ -327,15 +353,30 @@ private fun TracerouteCardContent(
     }
 }
 
-/** Compact coloured metric indicators (forward hops / return hops / RTT) shown at the bottom of a card. */
+/** Compact coloured metric indicators (hops, RTT, and the response packet's signal diagnostics). */
+@Suppress("LongMethod")
 @Composable
 private fun TracerouteCardMetrics(point: TraceroutePoint) {
-    if (point.forwardHops == null && point.returnHops == null && point.roundTripSeconds == null) return
-    Spacer(modifier = Modifier.height(4.dp))
-    // FlowRow so the three metric labels wrap onto additional lines when they don't fit the card width
-    // (e.g. long translated strings), rather than the last item being crushed and wrapped per character (#5743).
+    val packet = point.result?.fromRadio?.packet
+    val snr = point.result?.snr ?: packet?.snrOrNull()
+    val rssi = point.result?.rssi ?: packet?.rx_rssi
+    val frequencyError = point.result?.frequencyError
+    val codingRate = point.result?.codingRate
+    val hasAnyMetric =
+        listOf(
+            point.forwardHops,
+            point.returnHops,
+            point.roundTripSeconds,
+            snr,
+            rssi,
+            frequencyError,
+            codingRate,
+        )
+            .any { it != null }
+    if (!hasAnyMetric) return
+    // FlowRow so the metric labels wrap onto additional lines when they don't fit the card width.
     FlowRow(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -368,6 +409,32 @@ private fun TracerouteCardMetrics(point: TraceroutePoint) {
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
+        }
+        // These are properties of the response packet's final hop into this radio, not per-hop values. They are
+        // absent on firmware that does not send Nexus diagnostics.
+        rssi?.let {
+            Text(
+                text = formatString("%s: %s", stringResource(Res.string.rssi), MetricFormatter.rssi(it)),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        snr?.let {
+            Text(
+                text = formatString("%s: %s", stringResource(Res.string.snr), MetricFormatter.snr(it)),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        frequencyError?.let {
+            Text(
+                text = stringResource(Res.string.frequency_error, MetricFormatter.frequencyError(it)),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        codingRate?.let {
+            Text(
+                text = stringResource(Res.string.coding_rate, it + CODING_RATE_DISPLAY_OFFSET),
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
 }
@@ -414,6 +481,7 @@ private fun showTracerouteDetail(
     statusOrange: Color,
     statusRed: Color,
     modemPreset: ModemPreset?,
+    signalSummary: String?,
     onViewOnMap: (requestId: Int, responseLogUuid: String) -> Unit,
 ) {
     val result = point.result ?: return
@@ -459,8 +527,19 @@ private fun showTracerouteDetail(
         )
     }
 
+    val annotatedWithSignal =
+        if (signalSummary == null) {
+            annotated
+        } else {
+            buildAnnotatedString {
+                append(annotated)
+                append("\n\n")
+                append(signalSummary)
+            }
+        }
+
     viewModel.showTracerouteDetail(
-        annotatedMessage = annotated,
+        annotatedMessage = annotatedWithSignal,
         requestId = point.requestId,
         responseLogUuid = result.uuid,
         overlay = overlay,

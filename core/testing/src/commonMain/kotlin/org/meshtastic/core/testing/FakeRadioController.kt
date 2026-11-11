@@ -426,6 +426,8 @@ class FakeRadioController :
 
     override suspend fun requestTraceroute(requestId: Int, destNum: Int) {}
 
+    override suspend fun requestZeroHopTraceroute(requestId: Int) {}
+
     override suspend fun requestTelemetry(requestId: Int, destNum: Int, typeValue: Int) {}
 
     override suspend fun requestNeighborInfo(requestId: Int, destNum: Int) {

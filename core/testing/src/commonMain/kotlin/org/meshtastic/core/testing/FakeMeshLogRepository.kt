@@ -21,7 +21,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import org.meshtastic.core.common.util.nowMillis
+import org.meshtastic.core.model.ChannelTraffic
 import org.meshtastic.core.model.MeshLog
+import org.meshtastic.core.model.PortTraffic
+import org.meshtastic.core.model.PortTrafficByNode
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.MeshLogRetention
 import org.meshtastic.proto.MeshPacket
@@ -73,6 +76,18 @@ class FakeMeshLogRepository :
     override fun getLogsFrom(nodeNum: Int, portNum: Int): Flow<List<MeshLog>> = logsFlow.map {
         it.filter { log -> log.fromNum == nodeNum && log.portNum == portNum }
     }
+
+    override fun getLogsByPort(portNum: PortNum, maxItem: Int): Flow<List<MeshLog>> = logsFlow.map {
+        it.filter { log -> log.portNum == portNum.value }.take(maxItem)
+    }
+
+    override fun getChannelTraffic(): Flow<List<ChannelTraffic>> = MutableStateFlow(emptyList())
+
+    override fun getPortTraffic(nodeNum: Int): Flow<List<PortTraffic>> = MutableStateFlow(emptyList())
+
+    override fun getPortTraffic(): Flow<List<PortTrafficByNode>> = MutableStateFlow(emptyList())
+
+    override fun getJenCoreLogs(limit: Int): Flow<List<MeshLog>> = MutableStateFlow(emptyList())
 
     override fun getMeshPacketsFrom(nodeNum: Int, portNum: Int): Flow<List<MeshPacket>> = MutableStateFlow(emptyList())
 

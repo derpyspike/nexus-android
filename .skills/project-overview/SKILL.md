@@ -70,6 +70,12 @@ Module directory, namespacing conventions, environment setup, and troubleshootin
 ## Workspace Bootstrap (MUST run before any build)
 Agents **MUST** perform these steps automatically at the start of every session before running any Gradle task. Do not wait for the user to tell you.
 
+0. **Nix (preferred on this fork):** if `flake.nix` is present and `nix` is
+   available, run every Gradle command inside `nix develop`. It exports
+   `JAVA_HOME`, `ANDROID_HOME`, `GRADLE_USER_HOME`, and the NixOS `aapt2`
+   override. See `docs/en/developer/nix-devshell.md`. The steps below remain the
+   manual fallback.
+
 1. **Android SDK:** `ANDROID_HOME` may not be set in agent workspaces. Detect and export it:
    ```bash
    # Check common macOS/Linux locations in order of preference

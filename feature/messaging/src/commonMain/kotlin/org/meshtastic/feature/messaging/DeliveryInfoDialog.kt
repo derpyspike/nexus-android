@@ -32,6 +32,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
 import org.meshtastic.core.resources.relays
+import org.meshtastic.core.resources.repeated_by
 import org.meshtastic.core.resources.resend
 import org.meshtastic.core.ui.component.MeshtasticDialog
 
@@ -41,6 +42,8 @@ fun DeliveryInfo(
     resendOption: Boolean,
     text: StringResource? = null,
     detail: StringResource? = null,
+    ackCount: Int = 0,
+    ackSummary: String? = null,
     relays: Int = 0,
     onConfirm: (() -> Unit) = {},
     onDismiss: () -> Unit = {},
@@ -67,7 +70,20 @@ fun DeliveryInfo(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            if (relays != 0) {
+            if (ackCount > 0 && ackSummary != null) {
+                Text(
+                    text = stringResource(Res.string.repeated_by, ackCount),
+                    modifier = Modifier.padding(top = 8.dp),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = ackSummary,
+                    modifier = Modifier.padding(top = 4.dp),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else if (relays != 0) {
                 Text(
                     text = pluralStringResource(Res.plurals.relays, relays, relays),
                     modifier = Modifier.padding(top = 8.dp),

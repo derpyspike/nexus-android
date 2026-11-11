@@ -19,6 +19,13 @@ package org.meshtastic.core.model
 import org.meshtastic.core.model.util.ONLINE_WINDOW_SECONDS
 import org.meshtastic.proto.Config
 
+/** Which mesh a map shows: everything, plain Meshtastic nodes, or JenCore nodes. */
+enum class NodeKindFilter {
+    ALL,
+    MESHTASTIC,
+    JENCORE,
+}
+
 /**
  * The node-level map filters, shared by every view that draws nodes over a place: both map renderers and the camera
  * mesh view. [lastHeardSeconds] of 0 means no limit.
@@ -35,6 +42,7 @@ data class NodeMapFilter(
     val lastHeardSeconds: Long = 0,
     val onlySigned: Boolean = false,
     val onlyEncrypted: Boolean = false,
+    val nodeKind: NodeKindFilter = NodeKindFilter.ALL,
 )
 
 /**
@@ -52,7 +60,8 @@ fun Node.passesMapFilter(filter: NodeMapFilter, nowSeconds: Long): Boolean {
     val secondsSinceHeard = nowSeconds - lastHeard
     return passesIdentityFilters(filter) &&
         passesSecurityFilters(filter) &&
-        passesReachabilityFilters(filter, secondsSinceHeard)
+        passesReachabilityFilters(filter, secondsSinceHeard) &&
+        passesNodeKindFilter(filter)
 }
 
 /**
@@ -86,3 +95,9 @@ private fun Node.passesReachabilityFilters(filter: NodeMapFilter, secondsSinceHe
  */
 private fun Node.passesSecurityFilters(filter: NodeMapFilter): Boolean =
     (!filter.onlySigned || signsPackets) && (!filter.onlyEncrypted || (hasPKC && !mismatchKey))
+
+private fun Node.passesNodeKindFilter(filter: NodeMapFilter): Boolean = when (filter.nodeKind) {
+    NodeKindFilter.ALL -> true
+    NodeKindFilter.MESHTASTIC -> !isJenCore
+    NodeKindFilter.JENCORE -> isJenCore
+}

@@ -49,6 +49,9 @@ import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.QueryController
 import org.meshtastic.feature.node.component.NodeMenuAction
 import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
+import org.meshtastic.feature.node.domain.usecase.NexusCommandSendResult
+import org.meshtastic.feature.node.domain.usecase.SendNexusCommandUseCase
+import org.meshtastic.feature.node.model.NexusCommand
 import org.meshtastic.proto.User
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -64,6 +67,7 @@ class NodeDetailViewModelTest {
     private val nodeManagementActions: NodeManagementActions = mock()
     private val nodeRequestActions: NodeRequestActions = mock()
     private val queryController: QueryController = mock()
+    private val sendNexusCommandUseCase: SendNexusCommandUseCase = mock()
     private val getNodeDetailsUseCase: GetNodeDetailsUseCase = mock()
     private val packetRepository: PacketRepository = mock()
     private val ensureRemoteAdminSession: EnsureRemoteAdminSessionUseCase = mock()
@@ -86,6 +90,7 @@ class NodeDetailViewModelTest {
         nodeManagementActions = nodeManagementActions,
         nodeRequestActions = nodeRequestActions,
         queryController = queryController,
+        sendNexusCommandUseCase = sendNexusCommandUseCase,
         getNodeDetailsUseCase = getNodeDetailsUseCase,
         packetRepository = packetRepository,
         ensureRemoteAdminSession = ensureRemoteAdminSession,
@@ -224,5 +229,15 @@ class NodeDetailViewModelTest {
 
         assertEquals(listOf(NODE_REQUEST_SEND_FAILED_TEXT, NODE_REQUEST_SEND_FAILED_TEXT), snackbarManager.messages)
         verifySuspend(exactly(2)) { ensureRemoteAdminSession(1234) }
+    }
+
+    @Test
+    fun `sendNexusCommand sends the targeted command through the shared sender`() = runTest(testDispatcher) {
+        everySuspend { sendNexusCommandUseCase.invoke(any()) } returns NexusCommandSendResult.SENT
+
+        viewModel.sendNexusCommand(1234, NexusCommand.RSSI)
+        runCurrent()
+
+        verifySuspend { sendNexusCommandUseCase.invoke("/nexus-device !000004d2 rssi") }
     }
 }

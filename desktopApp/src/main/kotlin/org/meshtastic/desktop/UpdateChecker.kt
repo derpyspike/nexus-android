@@ -55,6 +55,8 @@ class UpdateChecker(private val httpClient: HttpClient) {
         }
 
     companion object {
+        // Fork TODO: point these at the Jentastic release feed before enabling the check
+        // (it is opt-in via JENTASTIC_UPDATE_CHECK in Main.kt). Upstream URLs would offer a non-Jentastic build.
         private const val LATEST_RELEASE_URL =
             "https://api.github.com/repos/meshtastic/Meshtastic-Android/releases/latest"
         private const val RELEASES_PAGE_URL = "https://github.com/meshtastic/Meshtastic-Android/releases"

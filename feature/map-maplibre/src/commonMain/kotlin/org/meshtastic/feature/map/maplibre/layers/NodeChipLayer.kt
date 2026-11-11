@@ -227,7 +227,13 @@ private fun MapChipKey.rasterize(
             layout?.let { maxOf(MIN_WIDTH_DP.dp, it.size.width.toDp() + HORIZONTAL_PADDING_DP.dp * 2) } ?: HEIGHT_DP.dp
         }
     val cornerRadiusPx = with(density) { CORNER_RADIUS_DP.dp.toPx() }
-    val borderPx = if (outlined) with(density) { BORDER_DP.dp.toPx() } else 0f
+    val borderPx =
+        if (outlined || jenCore) {
+            with(density) { (if (jenCore) JENCORE_BORDER_DP else BORDER_DP).dp.toPx() }
+        } else {
+            0f
+        }
+    val borderColor = if (jenCore) JENCORE_BORDER else Color.White
 
     return ChipImage(
         painter =
@@ -236,6 +242,7 @@ private fun MapChipKey.rasterize(
             layout = layout,
             cornerRadiusPx = cornerRadiusPx,
             borderPx = borderPx,
+            borderColor = borderColor,
             glyphPainter = glyph?.let(glyphs::get),
             glyphSizePx = with(density) { GLYPH_DP.dp.toPx() },
         ),
@@ -249,6 +256,7 @@ private class ChipPainter(
     private val layout: TextLayoutResult?,
     private val cornerRadiusPx: Float,
     private val borderPx: Float,
+    private val borderColor: Color,
     private val glyphPainter: Painter?,
     private val glyphSizePx: Float,
 ) : Painter() {
@@ -260,7 +268,7 @@ private class ChipPainter(
         if (borderPx > 0f) {
             // Inset by half the stroke: a centred stroke on the sprite's own edge would be clipped to half width.
             drawRoundRect(
-                color = Color.White,
+                color = borderColor,
                 topLeft = Offset(borderPx / 2f, borderPx / 2f),
                 size = Size(size.width - borderPx, size.height - borderPx),
                 cornerRadius = CornerRadius(cornerRadiusPx),
@@ -303,6 +311,10 @@ private const val HORIZONTAL_PADDING_DP = 8
 
 /** Border width for an outlined chip, matching the discovery map's own 1dp. */
 private const val BORDER_DP = 1
+
+/** JenCore chips get a stronger brand-green border, visible without changing the node's identity colour. */
+private const val JENCORE_BORDER_DP = 2
+private val JENCORE_BORDER = Color(0xFF67EA94)
 
 /** Icon size inside a glyph chip, matching the discovery marker's own 16dp. */
 private const val GLYPH_DP = 16

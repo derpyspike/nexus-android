@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""jentastic-ctl - read the Jentastic Desktop status bridge.
+
+The desktop app writes a small JSON snapshot while it runs (see
+DesktopStatusExporter.kt). This helper reads that file, decides whether it is
+still fresh, and prints either the snapshot, a human summary, or Waybar module
+JSON. No network, no D-Bus, no third-party modules.
+
+Usage:
+  jentastic-ctl status          human-readable summary
+  jentastic-ctl status --json   snapshot as JSON (adds running/stale/ageSeconds)
+  jentastic-ctl waybar          Waybar custom-module output
+  jentastic-ctl open            raise the running window, or start the app
+
+Environment:
+  JENTASTIC_STATUS_FILE   override the snapshot path
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from xml.sax.saxutils import escape
+
+SCHEMA_VERSION = 1
+# The app refreshes every 5 s. Three missed heartbeats means it is gone or wedged.
+STALE_SECONDS = 16.0
+FILE_NAME = "status.json"
+
+
+def status_path() -> str:
+    override = os.environ.get("JENTASTIC_STATUS_FILE")
+    if override:
+        return override
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime_dir:
+        return os.path.join(runtime_dir, "jentastic", FILE_NAME)
+    return os.path.expanduser(os.path.join("~", ".meshtastic", "run", FILE_NAME))
+
+
+def pid_alive(pid) -> bool:
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def load_status() -> dict:
+    path = status_path()
+    data = {}
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+        if not isinstance(data, dict):
+            data = {}
+    except (OSError, ValueError):
+        data = {}
+
+    updated_at = data.get("updatedAt")
+    try:
+        age = max(0.0, time.time() - float(updated_at) / 1000.0)
+    except (TypeError, ValueError):
+        age = float("inf")
+
+    has_snapshot = bool(data)
+    stale = has_snapshot and age > STALE_SECONDS
+    running = has_snapshot and not stale and pid_alive(data.get("pid"))
+    data.setdefault("schema", SCHEMA_VERSION)
+    data["ageSeconds"] = None if age == float("inf") else round(age, 1)
+    data["stale"] = stale
+    data["running"] = running
+    if not running:
+        data["lastConnectionState"] = data.get("connectionState")
+        data["connected"] = False
+        data["connectionState"] = "off"
+    return data
+
+
+def node_label(data: dict) -> str:
+    node = data.get("node") or {}
+    return node.get("shortName") or node.get("longName") or node.get("id") or "mesh"
+
+
+def battery(data: dict):
+    node = data.get("node") or {}
+    value = node.get("batteryLevel")
+    return value if isinstance(value, int) and 1 <= value <= 100 else None
+
+
+def waybar(data: dict) -> dict:
+    state = data.get("connectionState") or "disconnected"
+    if not data.get("running"):
+        state = "off" if not data.get("stale") else "stale"
+
+    parts = ["\u2b21"]  # hexagon: mesh
+    if state == "connected":
+        parts.append(node_label(data))
+        level = battery(data)
+        if level is not None:
+            parts.append(f"{level}%")
+    elif state == "connecting":
+        parts.append("linking")
+    elif state == "sleeping":
+        parts.append("asleep")
+    elif state in ("off", "stale"):
+        parts.append("off")
+    else:
+        parts.append("down")
+
+    unread = data.get("unread") or 0
+    if isinstance(unread, int) and unread > 0 and state == "connected":
+        parts.append(f"\u2022{unread}")
+
+    classes = [state]
+    if data.get("running") and isinstance(unread, int) and unread > 0:
+        classes.append("unread")
+
+    lines = []
+    if state == "connected":
+        node = data.get("node") or {}
+        name = node.get("longName") or node.get("shortName") or "Connected node"
+        lines.append(f"Jentastic Desktop \u2014 connected to {name}")
+        detail = []
+        if node.get("id"):
+            detail.append(str(node["id"]))
+        level = battery(data)
+        if level is not None:
+            detail.append(f"battery {level}%")
+        voltage = node.get("voltage")
+        if isinstance(voltage, (int, float)) and voltage > 0:
+            detail.append(f"{voltage:.2f} V")
+        if detail:
+            lines.append(" \u00b7 ".join(detail))
+        nodes = data.get("nodes") or {}
+        if isinstance(nodes.get("online"), int) and isinstance(nodes.get("total"), int):
+            lines.append(f"nodes {nodes['online']}/{nodes['total']} online")
+        if node.get("firmwareVersion"):
+            lines.append(f"firmware {node['firmwareVersion']}")
+        if isinstance(unread, int) and unread > 0:
+            lines.append(f"{unread} unread message{'s' if unread != 1 else ''}")
+        channels = data.get("channels") or []
+        if channels:
+            latest = channels[0]
+            lines.append(f"{latest.get('name', '?')}: {latest.get('text', '')}")
+    elif state == "stale":
+        lines.append(
+            "Jentastic Desktop \u2014 no recent heartbeat (last state: %s, %ss ago)"
+            % (data.get("lastConnectionState") or "?", data.get("ageSeconds"))
+        )
+    elif not data.get("running") and not data.get("stale"):
+        lines.append("Jentastic Desktop is not running")
+        lines.append("Start it with: jentastic-desktop")
+    else:
+        lines.append(f"Jentastic Desktop \u2014 {state}")
+
+    if data.get("running"):
+        lines.append(f"updated {data.get('ageSeconds')}s ago")
+    if data.get("version"):
+        lines.append(f"version {data['version']}")
+
+    result = {
+        "text": " ".join(parts),
+        "alt": "jentastic",
+        "class": classes,
+        "tooltip": escape("\n".join(lines)),
+    }
+    level = battery(data)
+    if data.get("running") and level is not None:
+        result["percentage"] = level
+    return result
+
+
+def human(data: dict) -> str:
+    state = data.get("connectionState") or "disconnected"
+    if not data.get("running"):
+        state = "stale" if data.get("stale") else "not running"
+    lines = [f"state: {state}"]
+    node = data.get("node") or {}
+    if node:
+        name = node.get("longName") or node.get("shortName") or "?"
+        lines.append(f"node: {name} {node.get('id') or ''}".rstrip())
+        level = battery(data)
+        if level is not None:
+            lines.append(f"battery: {level}%")
+        if node.get("voltage"):
+            lines.append(f"voltage: {node['voltage']:.2f} V")
+        if node.get("firmwareVersion"):
+            lines.append(f"firmware: {node['firmwareVersion']}")
+    nodes = data.get("nodes") or {}
+    if nodes:
+        lines.append(f"nodes: {nodes.get('online', 0)}/{nodes.get('total', 0)} online")
+    lines.append(f"unread: {data.get('unread', 0)}")
+    for channel in data.get("channels") or []:
+        if not isinstance(channel, dict):
+            continue
+        name = channel.get("name") or "?"
+        sender = channel.get("sender") or "?"
+        text = channel.get("text") or ""
+        lines.append(f"{name}: {sender}: {text}")
+    if data.get("ageSeconds") is not None:
+        lines.append(f"updated: {data['ageSeconds']}s ago")
+    if data.get("version"):
+        lines.append(f"version: {data['version']}")
+    return "\n".join(lines)
+
+
+def activate(pid: int) -> bool:
+    """Ask the running app's StatusNotifierItem to raise its window."""
+    if not shutil.which("busctl"):
+        return False
+    command = [
+        "busctl",
+        "--user",
+        "call",
+        f"org.kde.StatusNotifierItem-{pid}-1",
+        "/StatusNotifierItem",
+        "org.kde.StatusNotifierItem",
+        # SecondaryActivate is the explicit "show"; left-click Activate toggles the window.
+        "SecondaryActivate",
+        "ii",
+        "0",
+        "0",
+    ]
+    try:
+        return subprocess.run(command, capture_output=True, timeout=3).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def open_app(data: dict) -> int:
+    """Raise the running window, or start the app when it is not running."""
+    pid = data.get("pid")
+    if data.get("running") and isinstance(pid, int):
+        if activate(pid):
+            return 0
+        print("Jentastic Desktop is running but did not answer its tray item", file=sys.stderr)
+        return 0
+    try:
+        subprocess.Popen(
+            ["jentastic-desktop"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError as exc:
+        print(f"Could not launch jentastic-desktop: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="jentastic-ctl", description="Read the Jentastic Desktop status bridge.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    status = sub.add_parser("status", help="print the current status")
+    status.add_argument("--json", action="store_true", help="emit JSON instead of text")
+    sub.add_parser("waybar", help="emit Waybar custom-module JSON")
+    sub.add_parser("open", help="raise the running window, or start the app")
+
+    args = parser.parse_args(argv)
+    data = load_status()
+    if args.command == "open":
+        return open_app(data)
+    if args.command == "waybar":
+        print(json.dumps(waybar(data), ensure_ascii=False))
+    elif args.json:
+        print(json.dumps(data, ensure_ascii=False))
+    else:
+        print(human(data))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

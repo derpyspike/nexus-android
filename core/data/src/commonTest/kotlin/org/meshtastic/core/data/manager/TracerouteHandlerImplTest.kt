@@ -76,8 +76,23 @@ class TracerouteHandlerImplTest {
     )
         .apply { renderResponse = { "route" } }
 
-    private suspend fun TracerouteHandlerImpl.handleAndSettle(packet: MeshPacket) {
-        handleTraceroute(packet, logUuid = "response-log", logInsertJob = null, session = session)
+    private suspend fun TracerouteHandlerImpl.handleAndSettle(
+        packet: MeshPacket,
+        rssi: Int? = null,
+        snr: Float? = null,
+        frequencyError: Float? = null,
+        codingRate: Int? = null,
+    ) {
+        handleTraceroute(
+            packet = packet,
+            logUuid = "response-log",
+            logInsertJob = null,
+            session = session,
+            rssi = rssi,
+            snr = snr,
+            frequencyError = frequencyError,
+            codingRate = codingRate,
+        )
         withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { job.children.toList().joinAll() } }
     }
 
@@ -146,6 +161,26 @@ class TracerouteHandlerImplTest {
 
         val alert = assertNotNull(serviceRepository.tracerouteResponse.value)
         assertEquals(REQUEST_ID, alert.requestId)
+    }
+
+    @Test
+    fun `a response carries the receiver diagnostics into the alert`() = runTest {
+        val handler = newHandler()
+        handler.recordStartTime(REQUEST_ID, REMOTE)
+
+        handler.handleAndSettle(
+            response(REQUEST_ID),
+            rssi = -101,
+            snr = 8.5f,
+            frequencyError = -123f,
+            codingRate = 3,
+        )
+
+        val alert = assertNotNull(serviceRepository.tracerouteResponse.value)
+        assertEquals(-101, alert.rssi)
+        assertEquals(8.5f, alert.snr)
+        assertEquals(-123f, alert.frequencyError)
+        assertEquals(3, alert.codingRate)
     }
 
     @Test

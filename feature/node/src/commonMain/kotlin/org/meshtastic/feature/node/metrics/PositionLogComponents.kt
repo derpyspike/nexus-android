@@ -47,6 +47,11 @@ import org.meshtastic.core.resources.alt
 import org.meshtastic.core.resources.heading
 import org.meshtastic.core.resources.latitude
 import org.meshtastic.core.resources.longitude
+import org.meshtastic.core.resources.position_source
+import org.meshtastic.core.resources.position_source_external
+import org.meshtastic.core.resources.position_source_internal
+import org.meshtastic.core.resources.position_source_manual
+import org.meshtastic.core.resources.position_source_unset
 import org.meshtastic.core.resources.sats
 import org.meshtastic.core.resources.speed_kmh
 import org.meshtastic.core.resources.speed_mph
@@ -71,6 +76,27 @@ fun PositionCard(position: Position, displayUnits: MeasurementSystem, isSelected
                 text = DateFormatter.formatDateTime(time),
                 style = MaterialTheme.typography.titleMediumEmphasized,
                 fontWeight = FontWeight.Bold,
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text =
+                "${stringResource(Res.string.position_source)}: " +
+                    stringResource(
+                        when (position.location_source) {
+                            org.meshtastic.proto.Position.LocSource.LOC_MANUAL -> Res.string.position_source_manual
+
+                            org.meshtastic.proto.Position.LocSource.LOC_INTERNAL ->
+                                Res.string.position_source_internal
+
+                            org.meshtastic.proto.Position.LocSource.LOC_EXTERNAL ->
+                                Res.string.position_source_external
+
+                            else -> Res.string.position_source_unset
+                        },
+                    ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(modifier = Modifier.height(8.dp))

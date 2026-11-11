@@ -23,6 +23,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.Single
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.NodeKindFilter
 import org.meshtastic.core.prefs.di.MapDataStore
 import org.meshtastic.core.repository.MapCameraPosition
 import org.meshtastic.core.repository.MapFilterPrefs
@@ -78,6 +80,9 @@ class MapPrefsImpl(private val dataStore: MapDataStore, dispatchers: CoroutineDi
             lastHeardSeconds = this[KEY_LAST_HEARD_FILTER_PREF] ?: defaults.lastHeardSeconds,
             lastHeardTrackSeconds = this[KEY_LAST_HEARD_TRACK_FILTER_PREF] ?: defaults.lastHeardTrackSeconds,
             excludedRoles = this[KEY_EXCLUDED_ROLES_PREF] ?: defaults.excludedRoles,
+            nodeKind =
+            this[KEY_NODE_KIND_PREF]?.let { name -> NodeKindFilter.entries.firstOrNull { it.name == name } }
+                ?: defaults.nodeKind,
         )
     }
 
@@ -95,6 +100,7 @@ class MapPrefsImpl(private val dataStore: MapDataStore, dispatchers: CoroutineDi
         this[KEY_LAST_HEARD_FILTER_PREF] = prefs.lastHeardSeconds
         this[KEY_LAST_HEARD_TRACK_FILTER_PREF] = prefs.lastHeardTrackSeconds
         this[KEY_EXCLUDED_ROLES_PREF] = prefs.excludedRoles
+        this[KEY_NODE_KIND_PREF] = prefs.nodeKind.name
     }
 
     override val hiddenLayerUrls: StateFlow<Set<String>> =
@@ -186,6 +192,7 @@ class MapPrefsImpl(private val dataStore: MapDataStore, dispatchers: CoroutineDi
         val KEY_SHOW_IGNORED_PREF = booleanPreferencesKey("map_show_ignored")
         val KEY_INCLUDE_UNKNOWN_PREF = booleanPreferencesKey("map_include_unknown")
         val KEY_EXCLUDED_ROLES_PREF = stringSetPreferencesKey("map_excluded_roles")
+        val KEY_NODE_KIND_PREF = stringPreferencesKey("map_node_kind")
         val KEY_CAMERA_LATITUDE = doublePreferencesKey("camera_latitude")
         val KEY_CAMERA_LONGITUDE = doublePreferencesKey("camera_longitude")
         val KEY_CAMERA_ZOOM = doublePreferencesKey("camera_zoom")

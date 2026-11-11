@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.Single
+import org.meshtastic.core.common.util.DEFAULT_MESHVVIEW_BASE_URL
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.prefs.cachedFlow
@@ -130,6 +131,15 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
 
     override fun setEventThemeEnabled(enabled: Boolean) {
         scope.launch { dataStore.edit { it[KEY_EVENT_THEME_ENABLED] = enabled } }
+    }
+
+    override val meshviewBaseUrl: StateFlow<String> =
+        dataStore.data
+            .map { it[KEY_MESHVVIEW_BASE_URL] ?: DEFAULT_MESHVVIEW_BASE_URL }
+            .stateIn(scope, SharingStarted.Eagerly, DEFAULT_MESHVVIEW_BASE_URL)
+
+    override fun setMeshviewBaseUrl(url: String) {
+        scope.launch { dataStore.edit { it[KEY_MESHVVIEW_BASE_URL] = url.trim() } }
     }
 
     override val bleAutoScan: StateFlow<Boolean> =
@@ -322,7 +332,7 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
 
     private fun Preferences.toNodeFilterPrefs() = NodeFilterPrefs(
         includeUnknown = this[KEY_INCLUDE_UNKNOWN] ?: NodeFilterPrefs().includeUnknown,
-        excludeInfrastructure = this[KEY_EXCLUDE_INFRASTRUCTURE] ?: false,
+        onlyInfrastructure = this[KEY_ONLY_INFRASTRUCTURE] ?: false,
         onlyOnline = this[KEY_ONLY_ONLINE] ?: false,
         onlyDirect = this[KEY_ONLY_DIRECT] ?: false,
         showIgnored = this[KEY_SHOW_IGNORED] ?: false,
@@ -330,11 +340,14 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         onlyEncrypted = this[KEY_ONLY_ENCRYPTED] ?: false,
         excludeMqtt = this[KEY_EXCLUDE_MQTT] ?: false,
         excludeUnheard = this[KEY_EXCLUDE_UNHEARD] ?: false,
+        onlyJenCore = this[KEY_ONLY_JENCORE] ?: false,
+        excludedRoles =
+        this[KEY_EXCLUDED_ROLES]?.split(ROLE_SEPARATOR)?.filter { it.isNotBlank() }?.toSet().orEmpty(),
     )
 
     private fun MutablePreferences.writeNodeFilterPrefs(prefs: NodeFilterPrefs) {
         this[KEY_INCLUDE_UNKNOWN] = prefs.includeUnknown
-        this[KEY_EXCLUDE_INFRASTRUCTURE] = prefs.excludeInfrastructure
+        this[KEY_ONLY_INFRASTRUCTURE] = prefs.onlyInfrastructure
         this[KEY_ONLY_ONLINE] = prefs.onlyOnline
         this[KEY_ONLY_DIRECT] = prefs.onlyDirect
         this[KEY_SHOW_IGNORED] = prefs.showIgnored
@@ -342,6 +355,8 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         this[KEY_ONLY_ENCRYPTED] = prefs.onlyEncrypted
         this[KEY_EXCLUDE_MQTT] = prefs.excludeMqtt
         this[KEY_EXCLUDE_UNHEARD] = prefs.excludeUnheard
+        this[KEY_ONLY_JENCORE] = prefs.onlyJenCore
+        this[KEY_EXCLUDED_ROLES] = prefs.excludedRoles.joinToString(ROLE_SEPARATOR)
     }
 
     companion object {
@@ -349,6 +364,7 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         val KEY_SHOW_QUICK_CHAT_PREF = booleanPreferencesKey("show-quick-chat")
         val KEY_SHOW_FULL_MESSAGE_TIMESTAMPS = booleanPreferencesKey("show-full-message-timestamps")
         val KEY_EVENT_THEME_ENABLED = booleanPreferencesKey("event-theme-enabled")
+        val KEY_MESHVVIEW_BASE_URL = stringPreferencesKey("meshview-base-url")
 
         val KEY_APP_INTRO_COMPLETED = booleanPreferencesKey("app_intro_completed")
         val KEY_THEME = intPreferencesKey("theme")
@@ -357,7 +373,7 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         val KEY_NODE_SORT = intPreferencesKey("node-sort-option")
         val KEY_CHIRPY_HOP_BEST_SCORE = intPreferencesKey("chirpy-hop-best-score")
         val KEY_INCLUDE_UNKNOWN = booleanPreferencesKey("include-unknown")
-        val KEY_EXCLUDE_INFRASTRUCTURE = booleanPreferencesKey("exclude-infrastructure")
+        val KEY_ONLY_INFRASTRUCTURE = booleanPreferencesKey("only-infrastructure")
         val KEY_ONLY_ONLINE = booleanPreferencesKey("only-online")
         val KEY_ONLY_DIRECT = booleanPreferencesKey("only-direct")
         val KEY_ONLY_SIGNED = booleanPreferencesKey("only-signed")
@@ -365,6 +381,8 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         val KEY_SHOW_IGNORED = booleanPreferencesKey("show-ignored")
         val KEY_EXCLUDE_MQTT = booleanPreferencesKey("exclude-mqtt")
         val KEY_EXCLUDE_UNHEARD = booleanPreferencesKey("exclude-unheard")
+        val KEY_ONLY_JENCORE = booleanPreferencesKey("only-jencore")
+        val KEY_EXCLUDED_ROLES = stringPreferencesKey("excluded-roles")
         val KEY_BLE_AUTO_SCAN = booleanPreferencesKey("ble-auto-scan")
         val KEY_NETWORK_AUTO_SCAN = booleanPreferencesKey("network-auto-scan")
         val KEY_SELECTED_CONNECTION_TRANSPORT = stringPreferencesKey("selected-connection-transport")
@@ -378,6 +396,7 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         // Kept nums leave only when heard again; this bounds the ones deleted from the DB while still kept.
         private const val MAX_KEPT_UNHEARD_NODES = 1000
         private const val SHOW_QUICK_CHAT_BY_DEFAULT = false
+        private const val ROLE_SEPARATOR = ","
 
         private fun parseDeviceType(name: String): DeviceType? = DeviceType.entries.firstOrNull { it.name == name }
 

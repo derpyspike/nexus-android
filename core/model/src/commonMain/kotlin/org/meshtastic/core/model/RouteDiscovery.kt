@@ -83,15 +83,20 @@ val MeshPacket.inboundRouteDiscovery: RouteDiscovery?
 
 /**
  * Display name for a traceroute hop. A node missing from the node DB comes back from the repository as a placeholder
- * user with no hardware model and a generated "Meshtastic xxxx" name; that case is named by its full node id. Firmware
- * fills a relay that did not add itself with the broadcast address, which is not a node, so it gets [unknownHopLabel].
+ * user with no hardware model and a generated placeholder name; that case is named by its full node id. Firmware fills
+ * a relay that did not add itself with the broadcast address, which is not a node, so it gets [unknownHopLabel].
  */
 fun tracerouteHopName(nodeNum: Int, user: User, unknownHopLabel: String): String {
     if (nodeNum == NodeAddress.NODENUM_BROADCAST) return unknownHopLabel
     val id = NodeAddress.numToDefaultId(nodeNum)
     val placeholder =
         user.hw_model == HardwareModel.UNSET &&
-            (user.long_name.isBlank() || user.long_name == "Meshtastic ${id.takeLast(PLACEHOLDER_SUFFIX_LENGTH)}")
+            (
+                user.long_name.isBlank() ||
+                    user.long_name == "No NodeInfo ${id.takeLast(PLACEHOLDER_SUFFIX_LENGTH)}" ||
+                    user.long_name == "Jentastic ${id.takeLast(PLACEHOLDER_SUFFIX_LENGTH)}" ||
+                    user.long_name == "Meshtastic ${id.takeLast(PLACEHOLDER_SUFFIX_LENGTH)}"
+                )
     return if (placeholder) id else "${user.long_name} (${user.short_name})"
 }
 

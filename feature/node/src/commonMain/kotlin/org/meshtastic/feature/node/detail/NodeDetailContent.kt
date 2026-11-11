@@ -60,6 +60,7 @@ fun NodeDetailContent(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     trackedInLiveUpdate: Boolean? = null,
+    trafficStats: org.meshtastic.feature.node.domain.usecase.NodeTrafficStats? = null,
 ) {
     Crossfade(targetState = uiState.node != null, label = "NodeDetailContent", modifier = modifier) { isNodePresent ->
         if (isNodePresent && uiState.node != null) {
@@ -72,6 +73,7 @@ fun NodeDetailContent(
                 onFirmwareSelect = onFirmwareSelect,
                 onSaveNotes = onSaveNotes,
                 trackedInLiveUpdate = trackedInLiveUpdate,
+                trafficStats = trafficStats,
             )
         } else {
             val loadingDescription = stringResource(Res.string.loading)
@@ -97,6 +99,7 @@ fun NodeDetailList(
     onSaveNotes: (Int, String) -> Unit,
     modifier: Modifier = Modifier,
     trackedInLiveUpdate: Boolean? = null,
+    trafficStats: org.meshtastic.feature.node.domain.usecase.NodeTrafficStats? = null,
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -120,6 +123,7 @@ fun NodeDetailList(
         if (uiState.metricsState.deviceLinks.isNotEmpty()) {
             item { DeviceLinksSection(links = uiState.metricsState.deviceLinks) }
         }
+        trafficStats?.let { item { NodeTrafficSection(stats = it) } }
         item {
             DeviceActions(
                 node = node,

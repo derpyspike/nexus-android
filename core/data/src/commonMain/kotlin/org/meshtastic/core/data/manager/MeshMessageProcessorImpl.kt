@@ -33,14 +33,23 @@ import org.meshtastic.core.common.util.handledLaunch
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.common.util.safeCatching
+import org.meshtastic.core.data.util.FromRadioDiagnostics
+import org.meshtastic.core.model.MeshCoreFrameParser
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.PacketDiagnostics
+import org.meshtastic.core.model.RawTunnelFrame
+import org.meshtastic.core.model.RawTunnelKind
+import org.meshtastic.core.model.RawTunnelPacket
+import org.meshtastic.core.model.jenCoreMetadata
+import org.meshtastic.core.model.recordReceivedPacket
 import org.meshtastic.core.model.util.isLora
 import org.meshtastic.core.model.util.rxTimeOrNull
 import org.meshtastic.core.model.util.snrOrNull
 import org.meshtastic.core.model.util.toOneLineString
 import org.meshtastic.core.model.util.toPIIString
 import org.meshtastic.core.repository.FromRadioPacketHandler
+import org.meshtastic.core.repository.JenCoreRawRepository
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.MeshMessageProcessor
@@ -57,7 +66,7 @@ import kotlin.concurrent.Volatile
 import kotlin.uuid.Uuid
 
 /** Implementation of [MeshMessageProcessor] that handles raw radio messages and prepares mesh packets for routing. */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LongParameterList")
 @Single
 class MeshMessageProcessorImpl(
     private val nodeManager: NodeManager,
@@ -66,8 +75,10 @@ class MeshMessageProcessorImpl(
     private val dataHandler: Lazy<MeshDataHandler>,
     private val fromRadioDispatcher: FromRadioPacketHandler,
     private val radioInterfaceService: RadioInterfaceService,
+    private val jenCoreRawRepository: Lazy<JenCoreRawRepository>,
     private val scope: ServiceScope,
 ) : MeshMessageProcessor {
+    private val rawTunnelAssembler = RawTunnelAssembler()
 
     /**
      * Epoch-millisecond timestamp of the last local-node `lastHeard` refresh. Used to throttle refreshes, and the
@@ -78,7 +89,11 @@ class MeshMessageProcessorImpl(
 
     @Volatile private var lastLocalNodeRefreshGeneration = Long.MIN_VALUE
 
-    private data class BufferedMeshPacket(val packet: MeshPacket, val session: RadioSessionContext)
+    private data class BufferedMeshPacket(
+        val packet: MeshPacket,
+        val session: RadioSessionContext,
+        val diagnostics: PacketDiagnostics?,
+    )
 
     private val earlyMutex = Mutex()
     private val earlyFlushMutex = Mutex()
@@ -126,10 +141,15 @@ class MeshMessageProcessorImpl(
                         return
                     }
             }
-        processFromRadio(proto, myNodeNum, frame.session)
+        processFromRadio(proto, FromRadioDiagnostics.parse(bytes), myNodeNum, frame.session)
     }
 
-    private suspend fun processFromRadio(proto: FromRadio, myNodeNum: Int?, session: RadioSessionContext) {
+    private suspend fun processFromRadio(
+        proto: FromRadio,
+        diagnostics: PacketDiagnostics?,
+        myNodeNum: Int?,
+        session: RadioSessionContext,
+    ) {
         val admitted =
             radioInterfaceService.runWhileSessionActive(session, "FromRadio ${proto.variantLabel()}") {
                 safeCatching {
@@ -138,7 +158,7 @@ class MeshMessageProcessorImpl(
 
                     val packet = proto.packet
                     if (packet != null) {
-                        handleReceivedMeshPacket(packet, myNodeNum, session)
+                        handleReceivedMeshPacket(packet, myNodeNum, session, diagnostics)
                     } else {
                         // Packets refresh the local node in processReceivedMeshPacket; other variants need the
                         // heartbeat.
@@ -190,7 +210,12 @@ class MeshMessageProcessorImpl(
     }
 
     /** Test seam for packet-only fixtures with explicit transport authority. */
-    internal suspend fun handleReceivedMeshPacket(packet: MeshPacket, myNodeNum: Int?, session: RadioSessionContext) {
+    internal suspend fun handleReceivedMeshPacket(
+        packet: MeshPacket,
+        myNodeNum: Int?,
+        session: RadioSessionContext,
+        diagnostics: PacketDiagnostics? = null,
+    ) {
         // Single normalization point: every consumer downstream of this copy sees a stamped packet.
         val preparedPacket =
             packet.newBuilder().also { wb -> wb.rx_time = packet.rxTimeOrNull() ?: nowSeconds.toInt() }.build()
@@ -206,11 +231,11 @@ class MeshMessageProcessorImpl(
         }
 
         if (nodeManager.isNodeDbReady.value && myNodeNum != null) {
-            processReceivedMeshPacket(preparedPacket, myNodeNum, session)
+            processReceivedMeshPacket(preparedPacket, myNodeNum, session, diagnostics)
         } else {
             // Production callers already hold the session lease in processFromRadio. Enqueue directly so packet FIFO
             // does not depend on the ordering of separately launched mutex waiters.
-            enqueueBufferedPacket(BufferedMeshPacket(preparedPacket, session))
+            enqueueBufferedPacket(BufferedMeshPacket(preparedPacket, session, diagnostics))
             if (nodeManager.isNodeDbReady.value && nodeManager.myNodeNum.value != null) {
                 flushEarlyReceivedPackets("enqueue-ready")
             }
@@ -263,7 +288,14 @@ class MeshMessageProcessorImpl(
                 buffered.session,
                 "buffered packet ${buffered.packet.portLabel()}",
             ) {
-                safeCatching { processReceivedMeshPacket(buffered.packet, myNodeNum, buffered.session) }
+                safeCatching {
+                    processReceivedMeshPacket(
+                        buffered.packet,
+                        myNodeNum,
+                        buffered.session,
+                        buffered.diagnostics,
+                    )
+                }
                     .onFailure {
                         Logger.e(it) { "Dropped a buffered early packet after a handler error; replay continued" }
                     }
@@ -274,9 +306,27 @@ class MeshMessageProcessorImpl(
         return admitted
     }
 
-    @Suppress("LongMethod")
-    private suspend fun processReceivedMeshPacket(packet: MeshPacket, myNodeNum: Int, session: RadioSessionContext) {
-        val decoded = packet.decoded ?: return
+    @Suppress("LongMethod", "ReturnCount")
+    private suspend fun processReceivedMeshPacket(
+        packet: MeshPacket,
+        myNodeNum: Int,
+        session: RadioSessionContext,
+        diagnostics: PacketDiagnostics?,
+    ) {
+        val decoded = packet.decoded
+        if (decoded == null) {
+            when (val assembled = rawTunnelAssembler.accept(packet, diagnostics)) {
+                is RawTunnelAssembler.Result.Complete -> {
+                    recordRawTunnelFrame(packet, assembled.frame, session)
+                    return
+                }
+
+                RawTunnelAssembler.Result.Incomplete -> return
+
+                RawTunnelAssembler.Result.NotRaw -> logEncryptedPacket(packet, myNodeNum, session, diagnostics)
+            }
+            return
+        }
         val log =
             MeshLog(
                 uuid = Uuid.random().toString(),
@@ -286,6 +336,15 @@ class MeshMessageProcessorImpl(
                 fromNum = if (packet.from == myNodeNum) MeshLog.NODE_NUM_LOCAL else packet.from,
                 portNum = decoded.portnum.value,
                 fromRadio = FromRadio.Builder().also { wb -> wb.packet = packet }.build(),
+                frequencyError = diagnostics?.frequencyError,
+                codingRate = diagnostics?.codingRate,
+                rssi = packet.rx_rssi,
+                snr = packet.snrOrNull(),
+                jenCoreFlags = diagnostics?.jenCoreFlags,
+                jenCoreRelayNode = diagnostics?.jenCoreRelayNode,
+                jenCorePath = diagnostics?.jenCorePath?.hex(),
+                channel = packet.channel,
+                encrypted = false,
             )
         val logJob = insertMeshLog(log, session)
 
@@ -296,22 +355,36 @@ class MeshMessageProcessorImpl(
         val from = packet.from
         if (from == myNodeNum) {
             nodeManager.updateNodeForSession(myNodeNum, session, channel = packet.channel) { node ->
-                applySenderPacketUpdate(node, packet, decoded).copy(lastHeard = nowSeconds.toInt())
+                applySenderPacketUpdate(node, packet, decoded, diagnostics, myNodeNum)
+                    .copy(lastHeard = nowSeconds.toInt())
             }
         } else {
             nodeManager.updateNodeForSession(myNodeNum, session) { node: Node ->
                 node.copy(lastHeard = nowSeconds.toInt())
             }
             nodeManager.updateNodeForSession(from, session, channel = packet.channel) { node ->
-                applySenderPacketUpdate(node, packet, decoded)
+                applySenderPacketUpdate(node, packet, decoded, diagnostics, myNodeNum)
             }
         }
 
-        dataHandler.value.handleReceivedData(packet, myNodeNum, session, log.uuid, logJob)
+        dataHandler.value.handleReceivedData(packet, myNodeNum, session, log.uuid, logJob, diagnostics)
     }
 
-    private fun applySenderPacketUpdate(node: Node, packet: MeshPacket, decoded: org.meshtastic.proto.Data): Node {
+    private fun applySenderPacketUpdate(
+        node: Node,
+        packet: MeshPacket,
+        decoded: org.meshtastic.proto.Data,
+        diagnostics: PacketDiagnostics?,
+        myNodeNum: Int,
+    ): Node {
         val viaMqtt = packet.via_mqtt == true
+        val counted = if (packet.from == myNodeNum) node else node.recordReceivedPacket(nowSeconds.toInt())
+        val jenCore =
+            jenCoreMetadata(
+                diagnostics?.jenCoreFlags,
+                diagnostics?.jenCoreRelayNode,
+                diagnostics?.jenCorePath,
+            )
         val isDirect = packet.hop_start == packet.hop_limit
         val updateRadioMetrics = isDirect && packet.isLora() && !viaMqtt
         val hopsAway =
@@ -322,7 +395,7 @@ class MeshMessageProcessorImpl(
                 packet.hop_limit > packet.hop_start -> -1
                 else -> packet.hop_start - packet.hop_limit
             }
-        return node.copy(
+        return counted.copy(
             // Packets reach here already stamped, so the fallback is unreachable by design and must stay that way:
             // a packet that just arrived SHOULD refresh lastHeard, using the phone's clock when the radio had no
             // time source. The fallback only guards a future caller that skips normalization from writing the epoch.
@@ -334,6 +407,13 @@ class MeshMessageProcessorImpl(
             // A packet carrying no rssi must not clobber the node's last real reading.
             rssi = if (updateRadioMetrics) packet.rx_rssi ?: node.rssi else node.rssi,
             hopsAway = hopsAway,
+            hopStart = if (packet.hop_start > 0) packet.hop_start else node.hopStart,
+            relayNode = if (!viaMqtt) packet.relay_node.takeIf { it != 0 } ?: node.relayNode else node.relayNode,
+            frequencyError =
+            if (updateRadioMetrics) diagnostics?.frequencyError ?: node.frequencyError else node.frequencyError,
+            codingRate = if (updateRadioMetrics) diagnostics?.codingRate ?: node.codingRate else node.codingRate,
+            okToMqtt = decoded.bitfield?.let { (it and OK_TO_MQTT_MASK) != 0 } ?: node.okToMqtt,
+            isJenCore = node.isJenCore || jenCore?.isJenCore == true,
         )
     }
 
@@ -385,6 +465,96 @@ class MeshMessageProcessorImpl(
 
     private fun MeshPacket.portLabel(): String = decoded?.portnum?.name ?: "encrypted"
 
+    /**
+     * Stores a reassembled raw JRAW frame next to the normal MeshLog row. The raw packet gets its own parsed row, while
+     * the log row keeps it in the ordinary packet/debug stream and links the two by [RawTunnelPacket.logUuid].
+     */
+    @Suppress("MagicNumber")
+    private fun recordRawTunnelFrame(enclosing: MeshPacket, frame: RawTunnelFrame, session: RadioSessionContext) {
+        val uuid = Uuid.random().toString()
+        val parsed = if (frame.kind == RawTunnelKind.MESHCORE) MeshCoreFrameParser.parse(frame.frame) else null
+        val summary = buildString {
+            append("JRAW ").append(frame.kind.name).append(" seq=").append(frame.sequence)
+            append(" len=").append(frame.frame.size)
+            parsed?.let {
+                append(" route=").append(it.routeType)
+                append(" payload=0x").append(it.payloadType.toString(16).padStart(2, '0'))
+                if (it.pathHashes.isNotEmpty()) append(" path=").append(it.pathHex)
+                it.nodeName?.let { name -> append(" name=").append(name) }
+            }
+        }
+        insertMeshLog(
+            MeshLog(
+                uuid = uuid,
+                message_type = "JRAW",
+                received_date = frame.receivedDate,
+                raw_message = summary,
+                fromNum = MeshLog.NODE_NUM_LOCAL,
+                portNum = 0,
+                fromRadio = FromRadio.Builder().also { wb -> wb.packet = enclosing }.build(),
+                frequencyError = frame.frequencyError,
+                codingRate = frame.codingRate,
+                rssi = frame.rssi,
+                snr = frame.snr,
+                channel = enclosing.channel,
+                encrypted = true,
+            ),
+            session,
+        )
+        launchSessionBound(session, "jencore raw insert") {
+            jenCoreRawRepository.value.insert(
+                RawTunnelPacket(
+                    uuid = uuid,
+                    logUuid = uuid,
+                    receivedDate = frame.receivedDate,
+                    kind = frame.kind,
+                    sequence = frame.sequence,
+                    frame = frame.frame,
+                    meshCore = parsed,
+                    rssi = frame.rssi,
+                    snr = frame.snr,
+                    frequencyError = frame.frequencyError,
+                    codingRate = frame.codingRate,
+                    fromNum = frame.fromNum,
+                    channel = frame.channel,
+                ),
+            )
+        }
+    }
+
+    /** Logs a packet the app could not decrypt so channel-hash traffic stats include it. */
+    private fun logEncryptedPacket(
+        packet: MeshPacket,
+        myNodeNum: Int,
+        session: RadioSessionContext,
+        diagnostics: PacketDiagnostics?,
+    ) {
+        val log =
+            MeshLog(
+                uuid = Uuid.random().toString(),
+                message_type = "Packet",
+                received_date = nowMillis,
+                raw_message = packet.toString(),
+                fromNum = if (packet.from == myNodeNum) MeshLog.NODE_NUM_LOCAL else packet.from,
+                portNum = 0,
+                fromRadio = FromRadio.Builder().also { wb -> wb.packet = packet }.build(),
+                frequencyError = diagnostics?.frequencyError,
+                codingRate = diagnostics?.codingRate,
+                rssi = packet.rx_rssi,
+                snr = packet.snrOrNull(),
+                jenCoreFlags = diagnostics?.jenCoreFlags,
+                jenCoreRelayNode = diagnostics?.jenCoreRelayNode,
+                jenCorePath = diagnostics?.jenCorePath?.hex(),
+                channel = packet.channel,
+                encrypted = true,
+            )
+        insertMeshLog(log, session)
+        launchSessionBound(session, "mesh-packet emission") { serviceStateWriter.emitMeshPacket(packet) }
+        if (packet.from != myNodeNum) {
+            nodeManager.updateNodeForSession(packet.from, session) { node -> node.copy(lastHeard = nowSeconds.toInt()) }
+        }
+    }
+
     private fun insertMeshLog(log: MeshLog, session: RadioSessionContext): Job =
         launchSessionBound(session, "mesh-log insert") { meshLogRepository.value.insert(log) }
 
@@ -404,3 +574,6 @@ class MeshMessageProcessorImpl(
         private const val LOCAL_NODE_REFRESH_INTERVAL_MS = 30_000L
     }
 }
+
+/** `Data.bitfield` bit 0: sender allowed this packet on MQTT. */
+private const val OK_TO_MQTT_MASK = 1

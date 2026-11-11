@@ -34,4 +34,7 @@ interface NodeRequestActions {
     suspend fun requestTelemetry(destNum: Int, longName: String, type: TelemetryType)
 
     suspend fun requestTraceroute(destNum: Int, longName: String)
+
+    /** Broadcasts a zero-hop traceroute that only directly heard neighbours answer. */
+    suspend fun requestZeroHopTraceroute(longName: String)
 }

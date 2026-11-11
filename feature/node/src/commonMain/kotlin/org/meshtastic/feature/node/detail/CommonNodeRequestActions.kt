@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.nowMillis
+import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.repository.LocalNodeUnavailableException
@@ -43,6 +44,7 @@ import org.meshtastic.core.resources.request_power_metrics
 import org.meshtastic.core.resources.requesting_from
 import org.meshtastic.core.resources.traceroute
 import org.meshtastic.core.resources.user_info
+import org.meshtastic.core.resources.zero_hop_traceroute_requested
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.feature.node.component.COOL_DOWN_TIME_MS
 
@@ -122,7 +124,14 @@ constructor(
         showFeedback(UiText.Resource(Res.string.requesting_from, typeRes, longName))
     }
 
-    override suspend fun requestTraceroute(destNum: Int, longName: String) = runRequest {
+    override suspend fun requestTraceroute(destNum: Int, longName: String) =
+        sendTraceroute(destNum = destNum, longName = longName, zeroHop = false)
+
+    override suspend fun requestZeroHopTraceroute(longName: String) =
+        sendTraceroute(destNum = NodeAddress.NODENUM_BROADCAST, longName = longName, zeroHop = true)
+
+    @Suppress("CyclomaticComplexMethod")
+    private suspend fun sendTraceroute(destNum: Int, longName: String, zeroHop: Boolean) = runRequest {
         // Firmware allows one traceroute per 30 s window per app connection, whatever the destination.
         // The window is claimed before the suspending send so concurrent callers cannot both pass the guard.
         val claimed = nowMillis
@@ -134,17 +143,25 @@ constructor(
                 return@runRequest
             }
         } while (!_lastTracerouteTime.compareAndSet(previous, claimed))
-        Logger.i { "Requesting traceroute for '$destNum'" }
+        Logger.i { "Requesting ${if (zeroHop) "zero-hop " else ""}traceroute for '$destNum'" }
         var sent = false
         try {
             val packetId = radioController.generatePacketId()
-            radioController.requestTraceroute(packetId, destNum)
+            if (zeroHop) {
+                radioController.requestZeroHopTraceroute(packetId)
+            } else {
+                radioController.requestTraceroute(packetId, destNum)
+            }
             sent = true
         } finally {
             // A failed or canceled send must not start the cooldown; only undo our own claim.
             if (!sent) _lastTracerouteTime.compareAndSet(claimed, previous)
         }
         analytics.trackAction("traceroute_request")
-        showFeedback(UiText.Resource(Res.string.requesting_from, Res.string.traceroute, longName))
+        if (zeroHop) {
+            showFeedback(UiText.Resource(Res.string.zero_hop_traceroute_requested))
+        } else {
+            showFeedback(UiText.Resource(Res.string.requesting_from, Res.string.traceroute, longName))
+        }
     }
 }

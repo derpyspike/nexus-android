@@ -134,21 +134,21 @@ class RouteDiscoveryTest {
 
     @Test
     fun hopName_usesFullNodeId_whenNodeIsNotInDatabase() {
-        val placeholder = user("!a1b2c3d4", "Meshtastic c3d4", "c3d4")
+        val placeholder = user("!a1b2c3d4", "No NodeInfo c3d4", "c3d4")
 
         assertEquals("!a1b2c3d4", tracerouteHopName(0xa1b2c3d4.toInt(), placeholder, UNKNOWN_HOP))
     }
 
     @Test
     fun hopName_usesUnknownLabel_whenNodeNumIsBroadcast() {
-        val placeholder = user("!ffffffff", "Meshtastic ffff", "ffff")
+        val placeholder = user("!ffffffff", "No NodeInfo ffff", "ffff")
 
         assertEquals(UNKNOWN_HOP, tracerouteHopName(NodeAddress.NODENUM_BROADCAST, placeholder, UNKNOWN_HOP))
     }
 
     @Test
     fun hopName_padsNodeIdToEightDigits() {
-        val placeholder = user("!0000002a", "Meshtastic 002a", "002a")
+        val placeholder = user("!0000002a", "No NodeInfo 002a", "002a")
 
         assertEquals("!0000002a", tracerouteHopName(0x2a, placeholder, UNKNOWN_HOP))
     }
@@ -165,7 +165,7 @@ class RouteDiscoveryTest {
         val users =
             mapOf(
                 1 to user("!00000001", "Alpha", "ALP", HardwareModel.TBEAM),
-                0xa1b2c3d4.toInt() to user("!a1b2c3d4", "Meshtastic c3d4", "c3d4"),
+                0xa1b2c3d4.toInt() to user("!a1b2c3d4", "No NodeInfo c3d4", "c3d4"),
             )
         val route =
             RouteDiscovery.Builder()
@@ -194,7 +194,7 @@ class RouteDiscoveryTest {
         val users =
             mapOf(
                 1 to user("!00000001", "Alpha", "ALP", HardwareModel.TBEAM),
-                silent to user("!ffffffff", "Meshtastic ffff", "ffff"),
+                silent to user("!ffffffff", "No NodeInfo ffff", "ffff"),
                 2 to user("!00000002", "Beta", "BET", HardwareModel.TBEAM),
             )
 

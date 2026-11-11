@@ -105,6 +105,10 @@ class FakeNodeRepository :
                     NodeSortOption.VIA_MQTT -> nodes.sortedBy { if (it.viaMqtt) 0 else 1 }
 
                     NodeSortOption.VIA_FAVORITE -> nodes.sortedBy { if (it.isFavorite) 0 else 1 }
+
+                    NodeSortOption.PACKET_COUNT -> nodes.sortedByDescending { it.packetCount }
+
+                    NodeSortOption.PACKET_RATE -> nodes.sortedByDescending { it.packetWindowCount }
                 }
             }
     }
@@ -153,6 +157,8 @@ class FakeNodeRepository :
     override suspend fun deleteNodes(nodeNums: List<Int>) {
         _nodeDBbyNum.value = _nodeDBbyNum.value - nodeNums.toSet()
     }
+
+    override suspend fun resetPacketCounters() = Unit
 
     override suspend fun markAllHeardOnCurrentLora() {
         _nodeDBbyNum.value = _nodeDBbyNum.value.mapValues { (_, n) -> n.copy(heardOnCurrentLora = true) }

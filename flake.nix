@@ -96,11 +96,44 @@
           jq
           ripgrep
           python3
+
+          # Skiko/Compose UI tests load libGL and X11 at runtime.
+          libglvnd
+          mesa
+          xorg.libX11
+          xorg.libXext
+          xorg.libXrender
+          xorg.libXi
+          xorg.libXcursor
+          xorg.libXrandr
+          fontconfig
+          freetype
+          alsa-lib
+
+          # The desktop app's Linux notifications are JNA bindings against libnotify,
+          # and Compose Desktop/Skiko is X11-only, so an XWayland server is needed on
+          # Wayland compositors (niri here) to run the window.
+          libnotify
+          xwayland-satellite
         ];
 
         JAVA_HOME = "${jdk.home}";
         ANDROID_HOME = sdkRoot;
         ANDROID_SDK_ROOT = sdkRoot;
+        LD_LIBRARY_PATH = lib.makeLibraryPath [
+          pkgs.libglvnd
+          pkgs.mesa
+          pkgs.xorg.libX11
+          pkgs.xorg.libXext
+          pkgs.xorg.libXrender
+          pkgs.xorg.libXi
+          pkgs.xorg.libXcursor
+          pkgs.xorg.libXrandr
+          pkgs.fontconfig
+          pkgs.freetype
+          pkgs.alsa-lib
+          pkgs.libnotify
+        ];
 
         shellHook = ''
           repo_root=$(git rev-parse --show-toplevel 2>/dev/null || echo "$PWD")

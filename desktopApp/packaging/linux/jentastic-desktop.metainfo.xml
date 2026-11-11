@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Jennifer Sanchez -->
+<component type="desktop-application">
+  <id>com.derpyspike.JentasticDesktop</id>
+
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>Jentastic Desktop</name>
+  <summary>Communicate off-grid with Meshtastic mesh radio devices</summary>
+
+  <description>
+    <p>
+      Jentastic Desktop talks to Meshtastic LoRa radios over Bluetooth, USB
+      serial or Wi-Fi, so you can send messages and follow node positions
+      without cellular service or the internet.
+    </p>
+    <p>Features include:</p>
+    <ul>
+      <li>Text messaging between nodes on the mesh network</li>
+      <li>Encrypted channels for private group communication</li>
+      <li>Node management and device configuration</li>
+      <li>Map, traceroute and telemetry views</li>
+      <li>Works entirely offline — no internet required</li>
+    </ul>
+    <p>
+      Jentastic is based on Meshtastic-Android, Copyright (c) Meshtastic LLC.
+      Meshtastic® is a registered trademark of Meshtastic LLC. Jentastic is an
+      independent community project, not affiliated with or endorsed by
+      Meshtastic LLC.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">jentastic-desktop.desktop</launchable>
+
+  <developer id="com.derpyspike">
+    <name>Jentastic maintainers</name>
+  </developer>
+
+  <url type="vcs-browser">https://marshtomp.panda-arctic.ts.net/jenny/jentastic-android</url>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#6750A4</color>
+    <color type="primary" scheme_preference="dark">#6750A4</color>
+  </branding>
+
+  <recommends>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </recommends>
+  <requires>
+    <display_length compare="ge">640</display_length>
+  </requires>
+
+  <categories>
+    <category>Network</category>
+    <category>Chat</category>
+    <category>HamRadio</category>
+  </categories>
+
+  <content_rating type="oars-1.1" />
+</component>

@@ -17,14 +17,20 @@
 package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import okio.ByteString.Companion.toByteString
 import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.repository.PacketHandler
 import org.meshtastic.core.repository.XModemFile
 import org.meshtastic.core.repository.XModemManager
+import org.meshtastic.core.repository.XModemUploadResult
 import org.meshtastic.proto.ToRadio
 import org.meshtastic.proto.XModem
 import kotlin.concurrent.Volatile
@@ -39,6 +45,7 @@ import kotlin.concurrent.Volatile
  *
  * CRC algorithm: CRC-CCITT (poly 0x1021, init 0x0000), same as the Meshtastic firmware.
  */
+@Suppress("TooManyFunctions")
 @Single
 class XModemManagerImpl(private val packetHandler: PacketHandler) : XModemManager {
 
@@ -64,8 +71,100 @@ class XModemManagerImpl(private val packetHandler: PacketHandler) : XModemManage
     @Volatile private var lastActivityMillis = 0L
     private val blocks = mutableListOf<ByteArray>()
 
+    private val uploadMutex = Mutex()
+
+    @Volatile private var uploading = false
+
+    @Volatile private var uploadAck: CompletableDeferred<XModem.Control>? = null
+
     override fun setTransferName(name: String) {
         transferName = name
+    }
+
+    override fun requestFile(path: String) {
+        reset()
+        setTransferName(path)
+        sendXModem(
+            XModem.Builder()
+                .also { wb ->
+                    wb.control = XModem.Control.STX
+                    wb.seq = 0
+                    wb.buffer = path.encodeToByteArray().toByteString()
+                }
+                .build(),
+        )
+    }
+
+    override suspend fun uploadFile(path: String, data: ByteArray): XModemUploadResult = uploadMutex.withLock {
+        if (uploading) return@withLock XModemUploadResult.BUSY
+        if (path.encodeToByteArray().size >= XMODEM_BLOCK_SIZE) return@withLock XModemUploadResult.FAILED
+        uploading = true
+        try {
+            if (sendAndAwait(initPacket(path, XModem.Control.SOH)) != XModem.Control.ACK) {
+                return@withLock XModemUploadResult.FAILED
+            }
+            var seq = 1
+            var offset = 0
+            while (offset < data.size) {
+                val end = minOf(offset + XMODEM_BLOCK_SIZE, data.size)
+                val chunk = data.copyOfRange(offset, end)
+                var sent = false
+                var retries = 0
+                while (!sent && retries <= MAX_RETRIES) {
+                    val ack =
+                        sendAndAwait(
+                            XModem.Builder()
+                                .also { wb ->
+                                    wb.control = XModem.Control.SOH
+                                    wb.seq = seq
+                                    wb.buffer = chunk.toByteString()
+                                    wb.crc16 = calculateCrc16(chunk)
+                                }
+                                .build(),
+                        )
+                    when (ack) {
+                        XModem.Control.ACK -> sent = true
+                        XModem.Control.NAK -> retries++
+                        else -> return@withLock XModemUploadResult.FAILED
+                    }
+                }
+                if (!sent) return@withLock XModemUploadResult.TIMEOUT
+                seq = if (seq == MAX_SEQ) INITIAL_SEQ else seq + 1
+                offset = end
+            }
+            if (
+                sendAndAwait(XModem.Builder().also { wb -> wb.control = XModem.Control.EOT }.build()) ==
+                XModem.Control.ACK
+            ) {
+                XModemUploadResult.SUCCESS
+            } else {
+                XModemUploadResult.FAILED
+            }
+        } finally {
+            uploading = false
+            uploadAck = null
+            reset()
+        }
+    }
+
+    private fun initPacket(path: String, control: XModem.Control): XModem = XModem.Builder()
+        .also { wb ->
+            wb.control = control
+            wb.seq = 0
+            wb.buffer = path.encodeToByteArray().toByteString()
+        }
+        .build()
+
+    private suspend fun sendAndAwait(packet: XModem): XModem.Control {
+        val deferred = CompletableDeferred<XModem.Control>()
+        uploadAck = deferred
+        if (!sendXModem(packet)) return XModem.Control.CAN
+        return withTimeoutOrNull(UPLOAD_ACK_TIMEOUT_MS) { deferred.await() } ?: XModem.Control.CAN
+    }
+
+    private fun sendXModem(packet: XModem): Boolean {
+        packetHandler.sendToRadio(ToRadio.Builder().also { wb -> wb.xmodemPacket = packet }.build())
+        return true
     }
 
     override fun handleIncomingXModem(packet: XModem) {
@@ -85,10 +184,25 @@ class XModemManagerImpl(private val packetHandler: PacketHandler) : XModemManage
             XModem.Control.STX,
             -> handleDataBlock(packet)
 
-            XModem.Control.EOT -> handleEot()
+            XModem.Control.EOT -> {
+                uploadAck?.complete(XModem.Control.EOT)
+                if (!uploading) handleEot()
+            }
+
+            XModem.Control.ACK,
+            XModem.Control.NAK,
+            -> {
+                val deferred = uploadAck
+                if (deferred != null) {
+                    deferred.complete(packet.control)
+                } else {
+                    Logger.d { "XModem: ${packet.control} ignored" }
+                }
+            }
 
             XModem.Control.CAN -> {
                 Logger.w { "XModem: CAN received — transfer cancelled" }
+                uploadAck?.complete(XModem.Control.CAN)
                 reset()
             }
 
@@ -182,5 +296,8 @@ class XModemManagerImpl(private val packetHandler: PacketHandler) : XModemManage
         private const val CRC_POLY = 0x1021
         private const val BITS_PER_BYTE = 8
         private const val INACTIVITY_TIMEOUT_MS = 30_000L
+        private const val UPLOAD_ACK_TIMEOUT_MS = 15_000L
+        private const val XMODEM_BLOCK_SIZE = 128
+        private const val MAX_RETRIES = 10
     }
 }

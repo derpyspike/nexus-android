@@ -23,6 +23,10 @@ data class TracerouteResponse(
     val forwardRoute: List<Int> = emptyList(),
     val returnRoute: List<Int> = emptyList(),
     val logUuid: String? = null,
+    val rssi: Int? = null,
+    val snr: Float? = null,
+    val frequencyError: Float? = null,
+    val codingRate: Int? = null,
 ) {
     val hasOverlay: Boolean
         get() = forwardRoute.isNotEmpty() || returnRoute.isNotEmpty()

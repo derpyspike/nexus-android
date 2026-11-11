@@ -27,6 +27,7 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.navigation.ContactsRoute
 import org.meshtastic.core.navigation.NodesRoute
@@ -35,6 +36,15 @@ import org.meshtastic.core.navigation.replaceLast
 import org.meshtastic.core.ui.component.ScrollToTopEvent
 import org.meshtastic.feature.messaging.QuickChatScreen
 import org.meshtastic.feature.messaging.QuickChatViewModel
+import org.meshtastic.feature.messaging.games.chess.ChessGameScreen
+import org.meshtastic.feature.messaging.games.chess.ChessGameSelectionScreen
+import org.meshtastic.feature.messaging.games.chess.ChessGameViewModel
+import org.meshtastic.feature.messaging.games.fleet.FleetGameScreen
+import org.meshtastic.feature.messaging.games.fleet.FleetGameSelectionScreen
+import org.meshtastic.feature.messaging.games.fleet.FleetGameViewModel
+import org.meshtastic.feature.messaging.games.mines.MinesGameScreen
+import org.meshtastic.feature.messaging.games.mines.MinesGameSelectionScreen
+import org.meshtastic.feature.messaging.games.mines.MinesGameViewModel
 import org.meshtastic.feature.messaging.ui.contact.AdaptiveContactsScreen
 import org.meshtastic.feature.messaging.ui.contact.ContactsViewModel
 import org.meshtastic.feature.messaging.ui.sharing.ShareScreen
@@ -71,9 +81,66 @@ fun EntryProviderScope<NavKey>.contactsGraph(
             message = args.message,
             viewModel = messageViewModel,
             navigateToNodeDetails = { id -> backStack.add(NodesRoute.NodeDetail(id)) },
+            onOpenGames = { nodeId -> backStack.add(ContactsRoute.GameSelection(nodeId)) },
+            onOpenMines = { nodeId -> backStack.add(ContactsRoute.MinesGameSelection(nodeId)) },
+            onOpenFleet = { nodeId -> backStack.add(ContactsRoute.FleetGameSelection(nodeId)) },
             navigateToQuickChatOptions =
             dropUnlessResumed { backStack.add(org.meshtastic.core.navigation.ContactsRoute.QuickChat) },
             navigateToFilterSettings = dropUnlessResumed { backStack.add(SettingsRoute.FilterSettings) },
+            onNavigateBack = dropUnlessResumed { backStack.removeLastOrNull() },
+        )
+    }
+
+    entry<ContactsRoute.GameSelection>(metadata = { ListDetailSceneStrategy.detailPane() }) { args ->
+        val viewModel: ChessGameViewModel = koinViewModel { parametersOf("") }
+        ChessGameSelectionScreen(
+            nodeId = args.nodeId,
+            viewModel = viewModel,
+            onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
+            onStartGame = { gameId -> backStack.replaceLast(ContactsRoute.ChessGame(gameId)) },
+        )
+    }
+
+    entry<ContactsRoute.ChessGame>(metadata = { ListDetailSceneStrategy.detailPane() }) { args ->
+        val viewModel: ChessGameViewModel = koinViewModel { parametersOf(args.gameId) }
+        ChessGameScreen(
+            viewModel = viewModel,
+            onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
+        )
+    }
+
+    entry<ContactsRoute.MinesGameSelection>(metadata = { ListDetailSceneStrategy.detailPane() }) { args ->
+        val viewModel: MinesGameViewModel = koinViewModel { parametersOf("") }
+        MinesGameSelectionScreen(
+            nodeId = args.nodeId,
+            viewModel = viewModel,
+            onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
+            onStartGame = { gameId -> backStack.replaceLast(ContactsRoute.MinesGame(gameId)) },
+        )
+    }
+
+    entry<ContactsRoute.MinesGame>(metadata = { ListDetailSceneStrategy.detailPane() }) { args ->
+        val viewModel: MinesGameViewModel = koinViewModel { parametersOf(args.gameId) }
+        MinesGameScreen(
+            viewModel = viewModel,
+            onNavigateBack = dropUnlessResumed { backStack.removeLastOrNull() },
+        )
+    }
+
+    entry<ContactsRoute.FleetGameSelection>(metadata = { ListDetailSceneStrategy.detailPane() }) { args ->
+        val viewModel: FleetGameViewModel = koinViewModel { parametersOf("") }
+        FleetGameSelectionScreen(
+            nodeId = args.nodeId,
+            viewModel = viewModel,
+            onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
+            onStartGame = { gameId -> backStack.replaceLast(ContactsRoute.FleetGame(gameId)) },
+        )
+    }
+
+    entry<ContactsRoute.FleetGame>(metadata = { ListDetailSceneStrategy.detailPane() }) { args ->
+        val viewModel: FleetGameViewModel = koinViewModel { parametersOf(args.gameId) }
+        FleetGameScreen(
+            viewModel = viewModel,
             onNavigateBack = dropUnlessResumed { backStack.removeLastOrNull() },
         )
     }

@@ -118,7 +118,7 @@ interface CommandSender {
     suspend fun requestUserInfo(destNum: Int)
 
     /** Requests a traceroute to a specific node, or throws if the outbound queue rejects it. */
-    suspend fun requestTraceroute(requestId: Int, destNum: Int)
+    suspend fun requestTraceroute(requestId: Int, destNum: Int, hopLimit: Int? = null)
 
     /** Requests telemetry from a specific node, or throws if the outbound queue rejects it. */
     suspend fun requestTelemetry(requestId: Int, destNum: Int, typeValue: Int)

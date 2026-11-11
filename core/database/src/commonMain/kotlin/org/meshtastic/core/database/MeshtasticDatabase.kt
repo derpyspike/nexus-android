@@ -35,6 +35,7 @@ import org.meshtastic.core.database.dao.DeviceLinkDao
 import org.meshtastic.core.database.dao.DiscoveryDao
 import org.meshtastic.core.database.dao.EventFirmwareEditionDao
 import org.meshtastic.core.database.dao.FirmwareReleaseDao
+import org.meshtastic.core.database.dao.JenCoreRawPacketDao
 import org.meshtastic.core.database.dao.MaintenanceUf2Dao
 import org.meshtastic.core.database.dao.MergeMarkerDao
 import org.meshtastic.core.database.dao.MeshLogDao
@@ -53,6 +54,7 @@ import org.meshtastic.core.database.entity.DiscoveryPresetResultEntity
 import org.meshtastic.core.database.entity.DiscoverySessionEntity
 import org.meshtastic.core.database.entity.EventFirmwareEditionEntity
 import org.meshtastic.core.database.entity.FirmwareReleaseEntity
+import org.meshtastic.core.database.entity.JenCoreRawPacket
 import org.meshtastic.core.database.entity.MaintenanceUf2CacheEntity
 import org.meshtastic.core.database.entity.MergeMarkerEntity
 import org.meshtastic.core.database.entity.MeshLog
@@ -91,6 +93,7 @@ import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
         BootloaderOtaQuirksCacheEntity::class,
         MaintenanceUf2CacheEntity::class,
         MqttRootsCacheEntity::class,
+        JenCoreRawPacket::class,
     ],
     autoMigrations =
     [
@@ -156,8 +159,18 @@ import org.meshtastic.core.database.entity.TracerouteNodePositionEntity
         AutoMigration(from = 62, to = 63),
         // 63 -> 64 is the manual MIGRATION_63_64 (log index added in place), applied via configureCommon().
         AutoMigration(from = 64, to = 65),
+        AutoMigration(from = 65, to = 66),
+        AutoMigration(from = 66, to = 67),
+        AutoMigration(from = 67, to = 68),
+        AutoMigration(from = 68, to = 69),
+        AutoMigration(from = 69, to = 70),
+        AutoMigration(from = 70, to = 71),
+        AutoMigration(from = 71, to = 72),
+        AutoMigration(from = 72, to = 73),
+        AutoMigration(from = 73, to = 74),
+        AutoMigration(from = 74, to = 75),
     ],
-    version = 65,
+    version = 75,
     exportSchema = true,
 )
 @androidx.room3.ConstructedBy(MeshtasticDatabaseConstructor::class)
@@ -170,6 +183,8 @@ abstract class MeshtasticDatabase : RoomDatabase() {
     abstract fun packetDao(): PacketDao
 
     abstract fun meshLogDao(): MeshLogDao
+
+    abstract fun jenCoreRawPacketDao(): JenCoreRawPacketDao
 
     abstract fun quickChatActionDao(): QuickChatActionDao
 

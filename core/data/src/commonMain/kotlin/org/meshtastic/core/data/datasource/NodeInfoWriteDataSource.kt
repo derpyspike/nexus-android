@@ -20,6 +20,7 @@ import org.meshtastic.core.database.entity.MetadataEntity
 import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.database.entity.NodeEntity
 
+@Suppress("TooManyFunctions")
 interface NodeInfoWriteDataSource {
     suspend fun upsert(node: NodeEntity)
 
@@ -27,6 +28,9 @@ interface NodeInfoWriteDataSource {
     suspend fun installConfig(mi: MyNodeEntity, nodes: List<NodeEntity>): List<Int>
 
     suspend fun clearNodeDB(preserveFavorites: Boolean)
+
+    /** Zeroes every node's packet counters without touching identity, JenCore flags or history. */
+    suspend fun resetPacketCounters()
 
     suspend fun clearMyNodeInfo()
 

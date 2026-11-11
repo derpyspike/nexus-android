@@ -70,6 +70,10 @@ object MetricFormatter {
      */
     fun rssi(value: Int?): String = if (value == null) UNKNOWN_VALUE else "$value dBm"
 
+    /** Nexus receiver frequency-error estimate in Hz; null when the packet/firmware did not report one. */
+    fun frequencyError(value: Float?): String =
+        if (value == null) UNKNOWN_VALUE else "${NumberFormatter.format(value, 0)} Hz"
+
     /**
      * Wind arrives from the sensor in m/s and is shown in the unit a reader expects for weather: km/h for metric, mph
      * for imperial. m/s is the meteorological observation standard, but public forecasts across most metric regions

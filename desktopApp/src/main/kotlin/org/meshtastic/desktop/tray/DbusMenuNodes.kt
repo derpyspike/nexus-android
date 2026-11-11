@@ -34,7 +34,7 @@ private const val DBUSMENU_VERSION = 3L
 /** Properties of one visible row. dbusmenu infers a plain command row from `type` = `standard`. */
 internal fun dbusMenuItemProperties(item: TrayMenuItem): Map<String, Variant<*>> = mapOf(
     "label" to Variant(item.label),
-    "enabled" to Variant(true),
+    "enabled" to Variant(item.enabled),
     "visible" to Variant(true),
     "type" to Variant("standard"),
 )

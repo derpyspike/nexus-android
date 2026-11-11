@@ -37,6 +37,22 @@ data class MeshLog(
     val fromNum: Int = 0,
     val portNum: Int = 0,
     val fromRadio: FromRadio = FromRadio.Builder().build(),
+    /** Nexus receiver diagnostics for a received packet; null on firmware that does not send them. */
+    val frequencyError: Float? = null,
+    val codingRate: Int? = null,
+    /** Receiver metrics captured when the log was written, so they survive independently of the protobuf blob. */
+    val rssi: Int? = null,
+    val snr: Float? = null,
+    /** Nexus/JenCore packed flags (tag 65), or null for an ordinary Meshtastic packet. */
+    val jenCoreFlags: Int? = null,
+    /** Resolved low 16 bits of the last JenCore repeater (tag 66), or null when unresolved/absent. */
+    val jenCoreRelayNode: Int? = null,
+    /** Hex of the JenCore path tail (tag 67). */
+    val jenCorePath: String? = null,
+    /** Packet channel index when decrypted, or the channel hash (0-255) when encrypted. */
+    val channel: Int = 0,
+    /** True when the app could not decrypt this packet. */
+    val encrypted: Boolean = false,
 ) {
     val meshPacket = fromRadio.packet
 

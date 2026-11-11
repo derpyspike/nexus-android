@@ -103,8 +103,10 @@ private object NotifyUrgency {
  * gracefully if the library cannot be loaded.
  */
 class LinuxNotificationSender(
-    private val appName: String = "Meshtastic",
-    private val desktopEntry: String = appName.lowercase(),
+    private val appName: String = "Jentastic",
+    // Matches the .desktop basename jpackage generates from packageName ("Jentastic Desktop" -> jentastic-desktop),
+    // so notification actions are attributed to the running app instead of launching a second instance.
+    private val desktopEntry: String = "jentastic-desktop",
 ) : NativeNotificationSender,
     AutoCloseable {
 

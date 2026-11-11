@@ -373,6 +373,27 @@ class CommandSenderImplTest {
     }
 
     @Test
+    fun requestTraceroute_zeroHopBroadcastCarriesZeroHopFields() = runTest {
+        val packets = mutableListOf<MeshPacket>()
+        everySuspend { packetHandler.sendToRadio(capture(packets)) } returns true
+
+        commandSender.requestTraceroute(
+            requestId = 42,
+            destNum = NodeAddress.NODENUM_BROADCAST,
+            hopLimit = 0,
+        )
+
+        val packet = packets.single()
+        assertEquals(NodeAddress.NODENUM_BROADCAST, packet.to)
+        assertEquals(0, packet.hop_limit)
+        assertEquals(0, packet.hop_start)
+        assertFalse(packet.want_ack)
+        assertEquals(PortNum.TRACEROUTE_APP, packet.decoded?.portnum)
+        assertEquals(true, packet.decoded?.want_response)
+        assertEquals(NodeAddress.NODENUM_BROADCAST, packet.decoded?.dest)
+    }
+
+    @Test
     fun requestTelemetry_surfacesQueueRejection() = runTest {
         everySuspend { packetHandler.sendToRadio(any<MeshPacket>()) } returns false
 

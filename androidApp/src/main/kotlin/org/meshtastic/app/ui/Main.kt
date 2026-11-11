@@ -37,6 +37,7 @@ import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.DeviceAddress
 import org.meshtastic.core.model.service.LockdownState
 import org.meshtastic.core.model.util.TimeConstants
+import org.meshtastic.core.navigation.ContactsRoute
 import org.meshtastic.core.navigation.NodesRoute
 import org.meshtastic.core.navigation.TopLevelDestination
 import org.meshtastic.core.navigation.rememberMultiBackstack
@@ -53,7 +54,11 @@ import org.meshtastic.feature.discovery.navigation.discoveryGraph
 import org.meshtastic.feature.docs.navigation.docsEntries
 import org.meshtastic.feature.firmware.navigation.firmwareGraph
 import org.meshtastic.feature.map.navigation.mapGraph
+import org.meshtastic.feature.messaging.games.chess.ChessInvitationHost
+import org.meshtastic.feature.messaging.games.fleet.FleetInvitationHost
+import org.meshtastic.feature.messaging.games.mines.MinesInvitationHost
 import org.meshtastic.feature.messaging.navigation.contactsGraph
+import org.meshtastic.feature.node.navigation.jenCoreGraph
 import org.meshtastic.feature.node.navigation.nodesGraph
 import org.meshtastic.feature.settings.lockdown.LockdownDialog
 import org.meshtastic.feature.settings.navigation.rememberSettingsRadioConfigViewModelProvider
@@ -89,6 +94,9 @@ fun MainScreen() {
     }
 
     MeshtasticAppShell(multiBackstack = multiBackstack, uiViewModel = viewModel, hostModifier = Modifier) {
+        ChessInvitationHost { gameId -> backStack.add(ContactsRoute.ChessGame(gameId)) }
+        MinesInvitationHost { gameId -> backStack.add(ContactsRoute.MinesGame(gameId)) }
+        FleetInvitationHost { gameId -> backStack.add(ContactsRoute.FleetGame(gameId)) }
         MeshtasticNavigationSuite(
             multiBackstack = multiBackstack,
             uiViewModel = viewModel,
@@ -107,6 +115,7 @@ fun MainScreen() {
                             multiBackstack.navigateTopLevel(TopLevelDestination.Connect.route)
                         },
                     )
+                    jenCoreGraph()
                     mapGraph(backStack)
                     channelsGraph(backStack)
                     connectionsGraph(backStack)

@@ -52,6 +52,10 @@ open class MeshDataMapper(private val nodeIdLookup: NodeIdLookup) {
             emoji = decoded.emoji,
             transportMechanism = packet.transport_mechanism.value,
             xeddsaSigned = packet.xeddsa_signed,
+            okToMqtt = decoded.bitfield?.let { (it and OK_TO_MQTT_MASK) != 0 },
         )
     }
 }
+
+/** `Data.bitfield` bit 0: sender allowed this packet on MQTT. */
+private const val OK_TO_MQTT_MASK = 1

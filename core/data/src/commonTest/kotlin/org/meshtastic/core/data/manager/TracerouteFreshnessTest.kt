@@ -39,6 +39,7 @@ import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.FromRadioPacketHandler
+import org.meshtastic.core.repository.JenCoreRawRepository
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.MeshNotificationManager
@@ -159,6 +160,7 @@ class TracerouteFreshnessTest {
                 dataHandler = lazy { dataHandler },
                 fromRadioDispatcher = mock<FromRadioPacketHandler>(MockMode.autofill),
                 radioInterfaceService = radio,
+                jenCoreRawRepository = lazy { mock<JenCoreRawRepository>(MockMode.autofill) },
                 scope = backgroundScope.asServiceScope(),
             )
 

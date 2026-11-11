@@ -1,0 +1,29 @@
+/* Waybar styles for custom/jentastic. Classes come from `jentastic-ctl waybar`. */
+#custom-jentastic {
+  padding: 0 8px;
+}
+
+#custom-jentastic.connected {
+  color: #b9a7e8;
+}
+
+#custom-jentastic.connecting {
+  color: #d0c4f0;
+}
+
+#custom-jentastic.sleeping,
+#custom-jentastic.disconnected {
+  color: #9a9a9a;
+}
+
+#custom-jentastic.off {
+  color: #6f6f6f;
+}
+
+#custom-jentastic.stale {
+  color: #d08770;
+}
+
+#custom-jentastic.unread {
+  font-weight: bold;
+}

@@ -18,6 +18,7 @@ package org.meshtastic.core.repository
 
 import kotlinx.coroutines.Job
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.PacketDiagnostics
 import org.meshtastic.proto.MeshPacket
 
 /** Interface for handling incoming mesh data packets and routing them to the appropriate handlers. */
@@ -37,6 +38,7 @@ interface MeshDataHandler {
         session: RadioSessionContext,
         logUuid: String? = null,
         logInsertJob: Job? = null,
+        diagnostics: PacketDiagnostics? = null,
     )
 
     /**

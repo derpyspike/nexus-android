@@ -64,7 +64,13 @@ import org.meshtastic.core.model.util.snrOrNull
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.busy_noise_floor
 import org.meshtastic.core.resources.clear
+import org.meshtastic.core.resources.coding_rate
+import org.meshtastic.core.resources.coding_rate_definition
+import org.meshtastic.core.resources.coding_rate_legend
 import org.meshtastic.core.resources.formatDuration
+import org.meshtastic.core.resources.frequency_error
+import org.meshtastic.core.resources.frequency_error_definition
+import org.meshtastic.core.resources.frequency_error_legend
 import org.meshtastic.core.resources.local_stats_bad
 import org.meshtastic.core.resources.local_stats_nodes
 import org.meshtastic.core.resources.local_stats_noise
@@ -87,25 +93,32 @@ import org.meshtastic.core.ui.icon.Delete
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Refresh
 import org.meshtastic.core.ui.icon.Save
+import org.meshtastic.core.ui.theme.GraphColors.Amber
 import org.meshtastic.core.ui.theme.GraphColors.Blue
 import org.meshtastic.core.ui.theme.GraphColors.Gold
 import org.meshtastic.core.ui.theme.GraphColors.Green
 import org.meshtastic.core.ui.theme.GraphColors.Orange
+import org.meshtastic.core.ui.theme.GraphColors.Purple
 import org.meshtastic.core.ui.theme.GraphColors.Red
 import org.meshtastic.core.ui.util.rememberSaveFileLauncher
-import org.meshtastic.proto.MeshPacket
+import org.meshtastic.feature.node.model.SignalMetricSample
 import org.meshtastic.proto.Telemetry
 
 private const val QUIET_NOISE_FLOOR_DBM = -95
 private const val BUSY_FLOOR_DBM = -85
 private const val MIN_DBM_AXIS = -120.0
 private const val MAX_DBM_AXIS = 0.0
+private const val CODING_RATE_DISPLAY_OFFSET = 4
+private const val MAIN_CHART_WEIGHT = 0.62f
+private const val DIAGNOSTIC_CHART_WEIGHT = 0.38f
 
 private enum class SignalMetric(val color: Color) {
     NOISE_FLOOR(Gold),
     BUSY_FLOOR(Red),
     SNR(Green),
     RSSI(Blue),
+    FREQ_ERROR(Purple),
+    CODING_RATE(Amber),
 }
 
 private val LEGEND_DATA =
@@ -115,10 +128,19 @@ private val LEGEND_DATA =
         LegendData(nameRes = Res.string.snr, color = SignalMetric.SNR.color),
     )
 
+private val DIAGNOSTIC_LEGEND_DATA =
+    listOf(
+        LegendData(nameRes = Res.string.frequency_error_legend, color = SignalMetric.FREQ_ERROR.color),
+        LegendData(nameRes = Res.string.coding_rate_legend, color = SignalMetric.CODING_RATE.color),
+    )
+
 /** Builds the combined signal log, newest first. Kept out of the composable so the LazyColumn keys are testable. */
-internal fun buildSignalLog(signalData: List<MeshPacket>, localStatsData: List<Telemetry>): List<SignalLogEntry> {
+internal fun buildSignalLog(
+    signalData: List<SignalMetricSample>,
+    localStatsData: List<Telemetry>,
+): List<SignalLogEntry> {
     val localStats = localStatsData.mapIndexed { index, telemetry -> SignalLogEntry.LocalStatsEntry(telemetry, index) }
-    val packets = signalData.mapIndexed { index, packet -> SignalLogEntry.PacketEntry(packet, index) }
+    val packets = signalData.mapIndexed { index, sample -> SignalLogEntry.PacketEntry(sample, index) }
     return (localStats + packets).sortedByDescending { it.timeSeconds }
 }
 
@@ -139,12 +161,12 @@ internal sealed interface SignalLogEntry {
         override val contentType: Any = "local_stats"
     }
 
-    data class PacketEntry(val meshPacket: MeshPacket, val index: Int) : SignalLogEntry {
-        override val timeSeconds: Int = meshPacket.rxTimeOrNull() ?: 0
+    data class PacketEntry(val sample: SignalMetricSample, val index: Int) : SignalLogEntry {
+        override val timeSeconds: Int = sample.packet.rxTimeOrNull() ?: 0
 
         // MeshPacket.id repeats: it is unique only per originating node, and retransmissions are stored per reception.
         // The source-list index disambiguates, as it does for local stats.
-        override val key: Any = "packet_${meshPacket.id}_$index"
+        override val key: Any = "packet_${sample.packet.id}_$index"
         override val contentType: Any = "signal_packet"
     }
 }
@@ -159,18 +181,22 @@ fun SignalMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit, m
     // An unstamped packet has no place on a time axis. Dropping it here is the invariant every downstream
     // `rxTimeOrNull() ?: 0` in this file relies on, so none of them can render or plot 1970.
     val signalData =
-        state.signalMetrics.filter { packet ->
-            val rxTime = packet.rxTimeOrNull() ?: return@filter false
+        state.signalMetrics.filter { sample ->
+            val rxTime = sample.packet.rxTimeOrNull() ?: return@filter false
             rxTime.toLong() >= threshold
         }
     val localStatsData = state.localStats.filter { it.time.toLong() >= threshold && it.local_stats != null }
     val data = remember(signalData, localStatsData) { buildSignalLog(signalData, localStatsData) }
     val hasNoiseFloor = remember(localStatsData) { localStatsData.any { it.local_stats?.noiseFloorOrNull != null } }
-    val hasRssi = remember(signalData) { signalData.any { it.rx_rssi != null } }
-    val hasSnr = remember(signalData) { signalData.any { it.snrOrNull() != null } }
+    val hasRssi = remember(signalData) { signalData.any { it.packet.rx_rssi != null } }
+    val hasSnr = remember(signalData) { signalData.any { it.packet.snrOrNull() != null } }
+    val hasFrequencyError = remember(signalData) { signalData.any { it.frequencyError != null } }
+    val hasCodingRate = remember(signalData) { signalData.any { it.codingRate != null } }
     val hasAnyLocalStats = state.localStats.isNotEmpty()
     val localStatsExportLauncher = rememberSaveFileLauncher { uri -> viewModel.saveLocalStatsCSV(uri, localStatsData) }
-    val signalExportLauncher = rememberSaveFileLauncher { uri -> viewModel.saveSignalMetricsCSV(uri, signalData) }
+    val signalExportLauncher = rememberSaveFileLauncher { uri ->
+        viewModel.saveSignalMetricsCSV(uri, signalData.map { it.packet })
+    }
 
     BaseMetricScreen(
         onNavigateUp = onNavigateUp,
@@ -199,6 +225,24 @@ fun SignalMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit, m
             }
             if (hasSnr) add(InfoDialogData(Res.string.snr, Res.string.snr_definition, SignalMetric.SNR.color))
             if (hasRssi) add(InfoDialogData(Res.string.rssi, Res.string.rssi_definition, SignalMetric.RSSI.color))
+            if (hasFrequencyError) {
+                add(
+                    InfoDialogData(
+                        Res.string.frequency_error,
+                        Res.string.frequency_error_definition,
+                        SignalMetric.FREQ_ERROR.color,
+                    ),
+                )
+            }
+            if (hasCodingRate) {
+                add(
+                    InfoDialogData(
+                        Res.string.coding_rate,
+                        Res.string.coding_rate_definition,
+                        SignalMetric.CODING_RATE.color,
+                    ),
+                )
+            }
         },
         controlPart = {
             TimeFrameSelector(
@@ -244,7 +288,7 @@ fun SignalMetricsScreen(viewModel: MetricsViewModel, onNavigateUp: () -> Unit, m
 
                             is SignalLogEntry.PacketEntry ->
                                 SignalMetricsCard(
-                                    meshPacket = entry.meshPacket,
+                                    sample = entry.sample,
                                     isSelected = entry.timeSeconds.toDouble() == selectedX,
                                     onClick = { onCardClick(entry.timeSeconds.toDouble()) },
                                 )
@@ -306,23 +350,57 @@ private fun LocalStatsActionButtons(
     }
 }
 
-@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 private fun SignalMetricsChart(
-    modifier: Modifier = Modifier,
     localStats: List<Telemetry>,
-    meshPackets: List<MeshPacket>,
+    meshPackets: List<SignalMetricSample>,
     vicoScrollState: VicoScrollState,
     selectedX: Double?,
     onPointSelected: (Double) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hasDiagnostics =
+        remember(meshPackets) {
+            meshPackets.any { it.frequencyError != null || it.codingRate != null }
+        }
+    Column(modifier = modifier) {
+        RfSignalChart(
+            modifier = Modifier.weight(if (hasDiagnostics) MAIN_CHART_WEIGHT else 1f),
+            localStats = localStats,
+            meshPackets = meshPackets,
+            vicoScrollState = vicoScrollState,
+            selectedX = selectedX,
+            onPointSelected = onPointSelected,
+        )
+        if (hasDiagnostics) {
+            SignalDiagnosticsChart(
+                modifier = Modifier.weight(DIAGNOSTIC_CHART_WEIGHT),
+                meshPackets = meshPackets,
+                vicoScrollState = vicoScrollState,
+                selectedX = selectedX,
+                onPointSelected = onPointSelected,
+            )
+        }
+    }
+}
+
+@Suppress("LongMethod", "CyclomaticComplexMethod")
+@Composable
+private fun RfSignalChart(
+    localStats: List<Telemetry>,
+    meshPackets: List<SignalMetricSample>,
+    vicoScrollState: VicoScrollState,
+    selectedX: Double?,
+    onPointSelected: (Double) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val noiseFloorData = remember(localStats) { localStats.filter { it.local_stats?.noiseFloorOrNull != null } }
     val busyFloorData =
         remember(noiseFloorData) {
             if (noiseFloorData.size > 1) listOf(noiseFloorData.first(), noiseFloorData.last()) else emptyList()
         }
-    val rssiData = remember(meshPackets) { meshPackets.filter { it.rx_rssi != null } }
-    val snrData = remember(meshPackets) { meshPackets.filter { it.snrOrNull() != null } }
+    val rssiData = remember(meshPackets) { meshPackets.map { it.packet }.filter { it.rx_rssi != null } }
+    val snrData = remember(meshPackets) { meshPackets.map { it.packet }.filter { it.snrOrNull() != null } }
     val legendData =
         remember(noiseFloorData, rssiData, snrData) {
             LEGEND_DATA.filter { legend ->
@@ -460,6 +538,121 @@ private fun SignalMetricsChart(
     }
 }
 
+@Suppress("LongMethod")
+@Composable
+private fun SignalDiagnosticsChart(
+    meshPackets: List<SignalMetricSample>,
+    vicoScrollState: VicoScrollState,
+    selectedX: Double?,
+    onPointSelected: (Double) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val frequencyData = remember(meshPackets) { meshPackets.filter { it.frequencyError != null } }
+    val codingRateData = remember(meshPackets) { meshPackets.filter { it.codingRate != null } }
+    val legendData =
+        remember(frequencyData, codingRateData) {
+            DIAGNOSTIC_LEGEND_DATA.filter { legend ->
+                when (legend.nameRes) {
+                    Res.string.frequency_error_legend -> frequencyData.isNotEmpty()
+                    Res.string.coding_rate_legend -> codingRateData.isNotEmpty()
+                    else -> true
+                }
+            }
+        }
+
+    MetricChartScaffold(
+        isEmpty = frequencyData.isEmpty() && codingRateData.isEmpty(),
+        legendData = legendData,
+        modifier = modifier,
+    ) { modelProducer, chartModifier ->
+        val frequencyColor = SignalMetric.FREQ_ERROR.color
+        val codingRateColor = SignalMetric.CODING_RATE.color
+        val frequencyLabel = stringResource(Res.string.frequency_error_legend)
+        val codingRateLabel = stringResource(Res.string.coding_rate_legend)
+
+        LaunchedEffect(frequencyData, codingRateData) {
+            modelProducer.runTransaction {
+                if (frequencyData.isNotEmpty()) {
+                    lineModel {
+                        series(
+                            x = frequencyData.map { it.packet.rxTimeOrNull() ?: 0 },
+                            y = frequencyData.mapNotNull { it.frequencyError?.toDouble() },
+                        )
+                    }
+                }
+                if (codingRateData.isNotEmpty()) {
+                    lineModel {
+                        series(
+                            x = codingRateData.map { it.packet.rxTimeOrNull() ?: 0 },
+                            y =
+                            codingRateData.mapNotNull {
+                                it.codingRate?.plus(CODING_RATE_DISPLAY_OFFSET)?.toDouble()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        val marker =
+            ChartStyling.rememberMarker(
+                valueFormatter =
+                ChartStyling.createColoredMarkerValueFormatter { value, color ->
+                    when (color.copy(alpha = 1f)) {
+                        frequencyColor -> "$frequencyLabel: ${MetricFormatter.frequencyError(value.toFloat())}"
+                        codingRateColor -> "$codingRateLabel: ${value.toInt()}"
+                        else -> value.toString()
+                    }
+                },
+            )
+
+        val frequencyLayer =
+            rememberConditionalLayer(
+                hasData = frequencyData.isNotEmpty(),
+                lineProvider = LineCartesianLayer.LineProvider.series(ChartStyling.createDashedLine(frequencyColor)),
+                verticalAxisPosition = Axis.Position.Vertical.Start,
+            )
+        val codingRateLayer =
+            rememberConditionalLayer(
+                hasData = codingRateData.isNotEmpty(),
+                lineProvider = LineCartesianLayer.LineProvider.series(ChartStyling.createDashedLine(codingRateColor)),
+                verticalAxisPosition = Axis.Position.Vertical.End,
+            )
+        val layers = remember(frequencyLayer, codingRateLayer) { listOfNotNull(frequencyLayer, codingRateLayer) }
+
+        if (layers.isNotEmpty()) {
+            GenericMetricChart(
+                modelProducer = modelProducer,
+                modifier = chartModifier,
+                layers = layers,
+                startAxis =
+                if (frequencyData.isNotEmpty()) {
+                    VerticalAxis.rememberStart(
+                        label = ChartStyling.rememberAxisLabel(color = frequencyColor),
+                        valueFormatter = { _, value, _ -> MetricFormatter.frequencyError(value.toFloat()) },
+                    )
+                } else {
+                    null
+                },
+                endAxis =
+                if (codingRateData.isNotEmpty()) {
+                    VerticalAxis.rememberEnd(
+                        label = ChartStyling.rememberAxisLabel(color = codingRateColor),
+                        valueFormatter = { _, value, _ -> value.toInt().toString() },
+                    )
+                } else {
+                    null
+                },
+                bottomAxis = CommonCharts.rememberBottomTimeAxis(),
+                marker = marker,
+                selectedX = selectedX,
+                onPointSelected = onPointSelected,
+                vicoScrollState = vicoScrollState,
+            )
+        }
+    }
+}
+
 @Composable
 @ReadOnlyComposable
 private fun noiseFloorTextColor(value: Int?): Color = when {
@@ -571,7 +764,8 @@ private fun LocalStatsCard(telemetry: Telemetry, isSelected: Boolean, onClick: (
 }
 
 @Composable
-private fun SignalMetricsCard(meshPacket: MeshPacket, isSelected: Boolean, onClick: () -> Unit) {
+private fun SignalMetricsCard(sample: SignalMetricSample, isSelected: Boolean, onClick: () -> Unit) {
+    val meshPacket = sample.packet
     val time = (meshPacket.rxTimeOrNull() ?: 0).toLong() * MS_PER_SEC
     SelectableMetricCard(isSelected = isSelected, onClick = onClick) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -596,6 +790,20 @@ private fun SignalMetricsCard(meshPacket: MeshPacket, isSelected: Boolean, onCli
                         MetricValueRow(
                             color = SignalMetric.SNR.color,
                             text = MetricFormatter.snr(meshPacket.snrOrNull()),
+                        )
+                    }
+                    sample.frequencyError?.let { frequencyError ->
+                        Spacer(Modifier.height(4.dp))
+                        MetricValueRow(
+                            color = SignalMetric.FREQ_ERROR.color,
+                            text = MetricFormatter.frequencyError(frequencyError),
+                        )
+                    }
+                    sample.codingRate?.let { codingRate ->
+                        Spacer(Modifier.height(4.dp))
+                        MetricValueRow(
+                            color = SignalMetric.CODING_RATE.color,
+                            text = stringResource(Res.string.coding_rate, codingRate + CODING_RATE_DISPLAY_OFFSET),
                         )
                     }
                 }

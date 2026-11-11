@@ -19,6 +19,7 @@ package org.meshtastic.desktop.ui
 import org.meshtastic.core.navigation.ConnectionsRoute
 import org.meshtastic.core.navigation.ContactsRoute
 import org.meshtastic.core.navigation.FirmwareRoute
+import org.meshtastic.core.navigation.JenCoreRoute
 import org.meshtastic.core.navigation.MapRoute
 import org.meshtastic.core.navigation.NodesRoute
 import org.meshtastic.core.navigation.Route
@@ -30,8 +31,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 /**
- * Keeps Desktop top-level destinations aligned with Android top-level navigation (Messages, Nodes, Map, Settings,
- * Connect).
+ * Keeps Desktop top-level destinations aligned with Android top-level navigation (Messages, Nodes, JenCore, Map,
+ * Settings, Connect).
  */
 class DesktopTopLevelDestinationParityTest {
 
@@ -43,6 +44,7 @@ class DesktopTopLevelDestinationParityTest {
             setOf(
                 ContactsRoute.Contacts::class,
                 NodesRoute.Nodes::class,
+                JenCoreRoute.JenCore::class,
                 MapRoute.Map::class,
                 SettingsRoute.Settings::class,
                 ConnectionsRoute.Connections::class,

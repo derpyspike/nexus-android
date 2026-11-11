@@ -424,7 +424,7 @@ class MeshNotificationManagerImplConversationTest {
             val battery = activeByTag("low_battery").filter { it.id == 101 }
             assertEquals(1, service.size, "service notification should survive")
             assertEquals(1, battery.size, "low-battery notification should coexist under its own tag")
-            assertEquals(0xFF67EA94.toInt(), service.single().notification.color, "brand accent color")
+            assertEquals(0xFFC9A7FF.toInt(), service.single().notification.color, "brand accent color")
         }
 
     @Test

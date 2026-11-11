@@ -17,6 +17,8 @@
 package org.meshtastic.core.ui.component
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -30,11 +32,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.common.util.MetricFormatter
+import org.meshtastic.core.model.service.TracerouteResponse
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.coding_rate
+import org.meshtastic.core.resources.frequency_error
 import org.meshtastic.core.resources.okay
+import org.meshtastic.core.resources.rssi
+import org.meshtastic.core.resources.snr
 import org.meshtastic.core.resources.traceroute
 import org.meshtastic.core.resources.view_on_map
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
@@ -45,6 +55,8 @@ import org.meshtastic.core.ui.util.LocalModemPreset
 import org.meshtastic.core.ui.util.annotateTraceroute
 import org.meshtastic.core.ui.util.toMessageRes
 import org.meshtastic.core.ui.viewmodel.UIViewModel
+
+private const val CODING_RATE_DISPLAY_OFFSET = 4
 
 /**
  * Handles the display of the traceroute alert when a response is received. Consolidates the side effect logic from the
@@ -57,7 +69,6 @@ fun TracerouteAlertHandler(
 ) {
     val traceRouteResponse by uiViewModel.tracerouteResponse.collectAsStateWithLifecycle(null)
     var dismissedTracerouteRequestId by remember { mutableStateOf<Int?>(null) }
-    val colorScheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val currentOnNavigateToMap by rememberUpdatedState(onNavigateToMap)
 
@@ -66,21 +77,7 @@ fun TracerouteAlertHandler(
         if (response != null && response.requestId != dismissedTracerouteRequestId) {
             uiViewModel.showAlert(
                 titleRes = Res.string.traceroute,
-                composableMessage = {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        Text(
-                            text =
-                            annotateTraceroute(
-                                response.message,
-                                statusGreen = colorScheme.StatusGreen,
-                                statusYellow = colorScheme.StatusYellow,
-                                statusOrange = colorScheme.StatusOrange,
-                                statusRed = colorScheme.StatusRed,
-                                modemPreset = LocalModemPreset.current,
-                            ),
-                        )
-                    }
-                },
+                composableMessage = { TracerouteAlertContent(response = response) },
                 confirmTextRes = Res.string.view_on_map,
                 onConfirm = {
                     val availability =
@@ -112,6 +109,39 @@ fun TracerouteAlertHandler(
                     dismissedTracerouteRequestId = null
                 },
             )
+        }
+    }
+}
+
+@Composable
+private fun TracerouteAlertContent(response: TracerouteResponse) {
+    val colorScheme = MaterialTheme.colorScheme
+    val signalParts = buildList {
+        response.rssi?.let { add("${stringResource(Res.string.rssi)} ${MetricFormatter.rssi(it)}") }
+        response.snr?.let { add("${stringResource(Res.string.snr)} ${MetricFormatter.snr(it)}") }
+        response.frequencyError?.let {
+            add(stringResource(Res.string.frequency_error, MetricFormatter.frequencyError(it)))
+        }
+        response.codingRate?.let {
+            add(stringResource(Res.string.coding_rate, it + CODING_RATE_DISPLAY_OFFSET))
+        }
+    }
+    val signalSummary = signalParts.joinToString(" · ")
+    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        Text(
+            text =
+            annotateTraceroute(
+                response.message,
+                statusGreen = colorScheme.StatusGreen,
+                statusYellow = colorScheme.StatusYellow,
+                statusOrange = colorScheme.StatusOrange,
+                statusRed = colorScheme.StatusRed,
+                modemPreset = LocalModemPreset.current,
+            ),
+        )
+        if (signalSummary.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(text = signalSummary)
         }
     }
 }

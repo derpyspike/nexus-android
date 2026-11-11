@@ -182,7 +182,7 @@ class FakeCommandSender :
         failCommandIfConfigured()
     }
 
-    override suspend fun requestTraceroute(requestId: Int, destNum: Int) {
+    override suspend fun requestTraceroute(requestId: Int, destNum: Int, hopLimit: Int?) {
         failCommandIfConfigured()
     }
 

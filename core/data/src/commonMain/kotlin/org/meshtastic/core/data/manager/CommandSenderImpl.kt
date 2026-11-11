@@ -337,13 +337,14 @@ class CommandSenderImpl(
         )
     }
 
-    override suspend fun requestTraceroute(requestId: Int, destNum: Int) {
+    override suspend fun requestTraceroute(requestId: Int, destNum: Int, hopLimit: Int?) {
         val effectiveRequestId = requestId.nonZeroRequestId()
         enqueueOrThrow(
             buildMeshPacket(
                 to = destNum,
-                wantAck = true,
+                wantAck = destNum != NodeAddress.NODENUM_BROADCAST,
                 id = effectiveRequestId,
+                hopLimitOverride = hopLimit,
                 channel = getChannelIndex(destNum),
                 decoded =
                 Data.Builder()
@@ -566,11 +567,14 @@ class CommandSenderImpl(
         wantAck: Boolean = false,
         id: Int = generatePacketId(), // always assign a packet ID if we didn't already have one
         hopLimit: Int = 0,
+        hopLimitOverride: Int? = null,
         channel: Int = 0,
         priority: MeshPacket.Priority = MeshPacket.Priority.UNSET,
         decoded: Data,
     ): MeshPacket {
-        val actualHopLimit = if (hopLimit > 0) hopLimit else computeHopLimit()
+        // `hopLimit = 0` historically means "use the configured default"; an explicit override (including zero)
+        // lets callers ask for a true zero-hop broadcast without changing every existing call site.
+        val actualHopLimit = hopLimitOverride ?: if (hopLimit > 0) hopLimit else computeHopLimit()
 
         var pkiEncrypted = false
         var publicKey: ByteString = ByteString.EMPTY

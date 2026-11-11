@@ -20,6 +20,7 @@ import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.Node.Companion.PUBLIC_KEY_SIZE
+import org.meshtastic.core.model.NodeKindFilter
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.User
@@ -44,6 +45,7 @@ class MapNodePolicyTest {
         shortName: String = "ABCD",
         signsPackets: Boolean = false,
         publicKey: ByteString? = null,
+        isJenCore: Boolean = false,
     ) = Node(
         num = num,
         position =
@@ -67,6 +69,7 @@ class MapNodePolicyTest {
         isIgnored = isIgnored,
         signsPackets = signsPackets,
         publicKey = publicKey,
+        isJenCore = isJenCore,
     )
 
     @Suppress("LongParameterList")
@@ -81,6 +84,7 @@ class MapNodePolicyTest {
         excludeMqtt: Boolean = false,
         showIgnored: Boolean = false,
         includeUnknown: Boolean = true,
+        nodeKind: NodeKindFilter = NodeKindFilter.ALL,
     ) = BaseMapViewModel.MapFilterState(
         onlyFavorites = onlyFavorites,
         showWaypoints = true,
@@ -95,6 +99,7 @@ class MapNodePolicyTest {
         excludeMqtt = excludeMqtt,
         showIgnored = showIgnored,
         includeUnknown = includeUnknown,
+        nodeKind = nodeKind,
     )
 
     private fun visible(nodes: List<Node>, state: BaseMapViewModel.MapFilterState, now: Long = 0, mine: Int? = null) =
@@ -262,5 +267,27 @@ class MapNodePolicyTest {
 
         assertEquals(listOf(1, 2, 3), visible(nodes, filters()))
         assertEquals(listOf(2), visible(nodes, filters(onlyEncrypted = true)))
+    }
+
+    @Test
+    fun `meshtastic filter hides JenCore nodes`() {
+        val nodes =
+            listOf(
+                node(1, 45.0, -122.0),
+                node(2, 45.1, -122.1, isJenCore = true),
+            )
+
+        assertEquals(listOf(1), visible(nodes, filters(nodeKind = NodeKindFilter.MESHTASTIC)))
+    }
+
+    @Test
+    fun `JenCore filter keeps only JenCore nodes`() {
+        val nodes =
+            listOf(
+                node(1, 45.0, -122.0),
+                node(2, 45.1, -122.1, isJenCore = true),
+            )
+
+        assertEquals(listOf(2), visible(nodes, filters(nodeKind = NodeKindFilter.JENCORE)))
     }
 }

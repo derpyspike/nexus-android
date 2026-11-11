@@ -160,6 +160,7 @@ class HandleNodeActionTest {
         nodeManagementActions = nodeManagementActions,
         nodeRequestActions = nodeRequestActions,
         queryController = queryController,
+        sendNexusCommandUseCase = mock(),
         getNodeDetailsUseCase = getNodeDetailsUseCase,
         packetRepository = packetRepository,
         ensureRemoteAdminSession = ensureRemoteAdminSession,

@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.service
 
+import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.repository.CommandSender
 import org.meshtastic.core.repository.NodeManager
@@ -66,6 +67,10 @@ internal class QueryControllerImpl(
 
     override suspend fun requestTraceroute(requestId: Int, destNum: Int) {
         commandSender.requestTraceroute(requestId, destNum)
+    }
+
+    override suspend fun requestZeroHopTraceroute(requestId: Int) {
+        commandSender.requestTraceroute(requestId, NodeAddress.NODENUM_BROADCAST, hopLimit = 0)
     }
 
     override suspend fun requestTelemetry(requestId: Int, destNum: Int, typeValue: Int) {

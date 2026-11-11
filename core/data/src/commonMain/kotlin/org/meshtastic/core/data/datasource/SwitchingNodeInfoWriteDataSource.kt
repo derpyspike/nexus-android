@@ -25,6 +25,7 @@ import org.meshtastic.core.database.entity.NodeEntity
 import org.meshtastic.core.di.CoroutineDispatchers
 
 @Single
+@Suppress("TooManyFunctions")
 class SwitchingNodeInfoWriteDataSource(
     private val dbManager: DatabaseProvider,
     private val dispatchers: CoroutineDispatchers,
@@ -45,6 +46,10 @@ class SwitchingNodeInfoWriteDataSource(
 
     override suspend fun clearNodeDB(preserveFavorites: Boolean) {
         withContext(dispatchers.io) { dbManager.withDb { it.nodeInfoDao().clearNodeInfo(preserveFavorites) } }
+    }
+
+    override suspend fun resetPacketCounters() {
+        withContext(dispatchers.io) { dbManager.withDb { it.nodeInfoDao().resetPacketCounters() } }
     }
 
     override suspend fun clearMyNodeInfo() {

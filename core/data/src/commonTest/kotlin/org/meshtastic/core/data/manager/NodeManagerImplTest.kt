@@ -205,7 +205,7 @@ class NodeManagerImplTest {
 
         assertNotNull(result)
         assertEquals(nodeNum, result.num)
-        assertTrue(result.user.long_name.startsWith("Meshtastic"))
+        assertTrue(result.user.long_name.startsWith("No NodeInfo"))
         assertEquals(NodeAddress.numToDefaultId(nodeNum), result.user.id)
     }
 
@@ -414,7 +414,7 @@ class NodeManagerImplTest {
             User.Builder()
                 .also { wb ->
                     wb.id = "!12345678"
-                    wb.long_name = "Meshtastic 5678"
+                    wb.long_name = "No NodeInfo 5678"
                     wb.short_name = "5678"
                     wb.hw_model = HardwareModel.UNSET
                 }
@@ -962,7 +962,7 @@ class NodeManagerImplTest {
             User.Builder()
                 .also { wb ->
                     wb.id = "!12345678"
-                    wb.long_name = "Meshtastic 5678"
+                    wb.long_name = "No NodeInfo 5678"
                     wb.short_name = "5678"
                     wb.hw_model = HardwareModel.UNSET
                 }
@@ -1583,7 +1583,7 @@ class NodeManagerImplTest {
                 User.Builder()
                     .also { wb ->
                         wb.id = defaultId
-                        wb.long_name = "Meshtastic ${defaultId.takeLast(4)}"
+                        wb.long_name = "No NodeInfo ${defaultId.takeLast(4)}"
                         wb.short_name = defaultId.takeLast(4)
                         wb.hw_model = HardwareModel.UNSET
                         wb.public_key = placeholderKey
@@ -2317,7 +2317,7 @@ class NodeManagerImplTest {
             User.Builder()
                 .also { wb ->
                     wb.id = NodeAddress.numToDefaultId(nodeNum)
-                    wb.long_name = "Meshtastic ${nodeNum.toHex().takeLast(4)}"
+                    wb.long_name = "No NodeInfo ${nodeNum.toHex().takeLast(4)}"
                     wb.short_name = nodeNum.toHex().takeLast(4)
                     wb.hw_model = HardwareModel.UNSET
                 }
@@ -2706,7 +2706,7 @@ class NodeManagerImplTest {
                 User.Builder()
                     .also { wb ->
                         wb.id = placeholderId
-                        wb.long_name = "Meshtastic ${placeholderId.takeLast(4)}"
+                        wb.long_name = "No NodeInfo ${placeholderId.takeLast(4)}"
                         wb.short_name = placeholderId.takeLast(4)
                         wb.hw_model = HardwareModel.UNSET
                     }

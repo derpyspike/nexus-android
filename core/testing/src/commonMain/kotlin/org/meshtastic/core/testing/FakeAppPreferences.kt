@@ -19,6 +19,7 @@ package org.meshtastic.core.testing
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import org.meshtastic.core.common.util.DEFAULT_MESHVVIEW_BASE_URL
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.repository.AnalyticsPrefs
 import org.meshtastic.core.repository.AppFunctionsPrefs
@@ -144,6 +145,12 @@ class FakeUiPrefs : UiPrefs {
 
     override fun setEventThemeEnabled(enabled: Boolean) {
         eventThemeEnabled.value = enabled
+    }
+
+    override val meshviewBaseUrl = MutableStateFlow(DEFAULT_MESHVVIEW_BASE_URL)
+
+    override fun setMeshviewBaseUrl(url: String) {
+        meshviewBaseUrl.value = url
     }
 
     override val bleAutoScan = MutableStateFlow(false)

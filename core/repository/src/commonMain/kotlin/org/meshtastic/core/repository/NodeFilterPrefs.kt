@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.repository
 
+import org.meshtastic.core.model.NodeKindFilter
 import org.meshtastic.core.model.NodeMapFilter
 import org.meshtastic.core.model.decodeExcludedRoles
 
@@ -28,8 +29,8 @@ import org.meshtastic.core.model.decodeExcludedRoles
 data class NodeFilterPrefs(
     /** Show nodes whose user info has not arrived yet. On by default: hiding them looks like packet loss. */
     val includeUnknown: Boolean = true,
-    /** Hide routers, repeaters and other nodes that are infrastructure rather than people. */
-    val excludeInfrastructure: Boolean = false,
+    /** Show only routers, repeaters and other nodes that are infrastructure rather than people. */
+    val onlyInfrastructure: Boolean = false,
     val onlyOnline: Boolean = false,
     /** Show only nodes heard with no intervening hop. */
     val onlyDirect: Boolean = false,
@@ -41,6 +42,10 @@ data class NodeFilterPrefs(
     val excludeMqtt: Boolean = false,
     /** Hide nodes not heard since the radio's current LoRa config took effect. */
     val excludeUnheard: Boolean = false,
+    /** Show only nodes that have sent at least one JenCore frame. */
+    val onlyJenCore: Boolean = false,
+    /** Role names switched off, stored by name so future firmware roles stay visible. */
+    val excludedRoles: Set<String> = emptySet(),
 )
 
 /**
@@ -70,6 +75,8 @@ data class MapFilterPrefs(
      * slot.
      */
     val excludedRoles: Set<String> = emptySet(),
+    /** Show only Meshtastic or only JenCore nodes on the map. */
+    val nodeKind: NodeKindFilter = NodeKindFilter.ALL,
 )
 
 /** The node-level part of these filters, for views that draw nodes without the map's filter sheet. */
@@ -84,4 +91,5 @@ fun MapFilterPrefs.toNodeMapFilter() = NodeMapFilter(
     lastHeardSeconds = lastHeardSeconds,
     onlySigned = onlySigned,
     onlyEncrypted = onlyEncrypted,
+    nodeKind = nodeKind,
 )

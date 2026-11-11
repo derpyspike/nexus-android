@@ -218,4 +218,24 @@ class MeshLogDaoTest {
         assertEquals(2, snapshot.size, "only telemetry logs should match")
         assertEquals(listOf("log-1", "log-2"), snapshot.map { it.uuid }, "telemetry logs in DESC order")
     }
+
+    @Test
+    fun testGetLogsByPortReturnsNewestFirstAcrossSenders() = runTest {
+        meshLogDao.insert(logEntry("tr-1", portNum = PortNum.TRACEROUTE_APP.value, time = 100))
+        meshLogDao.insert(logEntry("other", portNum = PortNum.POSITION_APP.value, time = 400))
+        meshLogDao.insert(
+            MeshLog(
+                uuid = "tr-2",
+                message_type = "Packet",
+                received_date = 300,
+                raw_message = "",
+                fromNum = 77,
+                portNum = PortNum.TRACEROUTE_APP.value,
+            ),
+        )
+
+        val logs = meshLogDao.getLogsByPort(PortNum.TRACEROUTE_APP.value, 10).first()
+
+        assertEquals(listOf("tr-2", "tr-1"), logs.map { it.uuid })
+    }
 }

@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.Message
@@ -79,6 +80,9 @@ class MessageItemTest {
 
         // Check that the MQTT icon is displayed
         onNodeWithContentDescription("MQTT").assertIsDisplayed()
+        // MQTT packets carry no local RF measurement, so the bubble must not invent one.
+        onNodeWithText("SNR 2.50 dB", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("RSSI 90 dBm", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -122,6 +126,40 @@ class MessageItemTest {
         }
 
         onNodeWithText("SNR 0.00 dB", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun relayedMessageShowsSignalHopsAndRelayForNonDirectPackets() = runComposeUiTest {
+        val testNode = NodePreviewParameterProvider().minnieMouse
+        val message =
+            directMessage(node = testNode, snr = 3.25f)
+                .copy(
+                    hopsAway = 2,
+                    hopStart = 5,
+                    rssi = -77,
+                    frequencyError = -123f,
+                    codingRate = 3,
+                )
+
+        setContent {
+            MessageItem(
+                message = message,
+                node = testNode,
+                selected = false,
+                onClick = {},
+                onLongClick = {},
+                onStatusClick = {},
+                ourNode = testNode,
+                relayName = "R2D2 0xAB",
+            )
+        }
+
+        onNodeWithText("SNR 3.25 dB", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("RSSI -77 dBm", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("2/5", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("relay R2D2 0xAB", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("Δf -123 Hz", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("CR 7", useUnmergedTree = true).assertIsDisplayed()
     }
 
     private fun directMessage(node: Node, snr: Float?) = Message(
@@ -404,4 +442,48 @@ class MessageItemTest {
         replyId = null,
         viaMqtt = false,
     )
+
+    @Test
+    fun jencoreMarkerShowsTheMetadataChips() = runComposeUiTest {
+        val testNode = NodePreviewParameterProvider().minnieMouse
+        val message =
+            Message(
+                text = "JenCore message",
+                time = "10:00",
+                fromLocal = false,
+                status = MessageStatus.RECEIVED,
+                snr = 2.5f,
+                rssi = -90,
+                hopsAway = 1,
+                hopStart = 3,
+                uuid = 2L,
+                receivedTime = nowMillis,
+                node = testNode,
+                read = false,
+                routingError = 0,
+                packetId = 1235,
+                emojis = emptyList(),
+                replyId = null,
+                jenCoreFlags = 0x0001 or (1 shl 3) or (0x05 shl 5) or (1 shl 9) or (1 shl 11),
+                jenCoreRelayNode = 0xAB12,
+                jenCorePath = byteArrayOf(0x1A, 0x2B, 0x3C, 0x4D).toByteString(),
+            )
+
+        setContent {
+            MessageItem(
+                message = message,
+                node = testNode,
+                selected = false,
+                onClick = {},
+                onLongClick = {},
+                onStatusClick = {},
+                ourNode = testNode,
+            )
+        }
+
+        onNodeWithText("MC").assertIsDisplayed()
+        onNodeWithText("flood").assertIsDisplayed()
+        onNodeWithText("2B").assertIsDisplayed()
+        onNodeWithText("relay 0xAB12").assertIsDisplayed()
+    }
 }
