@@ -120,7 +120,7 @@ class NodeListViewModel(
             NodeFilterState(
                 filterText = text,
                 includeUnknown = prefs.includeUnknown,
-                excludeInfrastructure = prefs.excludeInfrastructure,
+                onlyInfrastructure = prefs.onlyInfrastructure,
                 onlyOnline = prefs.onlyOnline,
                 onlyDirect = prefs.onlyDirect,
                 showIgnored = prefs.showIgnored,
@@ -128,6 +128,8 @@ class NodeListViewModel(
                 onlyEncrypted = prefs.onlyEncrypted,
                 excludeMqtt = prefs.excludeMqtt,
                 excludeUnheard = prefs.excludeUnheard && unheardAllowed,
+                onlyJenCore = prefs.onlyJenCore,
+                excludedRoles = prefs.excludedRoles,
             )
         }
 
@@ -288,7 +290,7 @@ data class NodesUiState(
 data class NodeFilterState(
     val filterText: String = "",
     val includeUnknown: Boolean = true,
-    val excludeInfrastructure: Boolean = false,
+    val onlyInfrastructure: Boolean = false,
     val onlyOnline: Boolean = false,
     val onlyDirect: Boolean = false,
     val showIgnored: Boolean = false,
@@ -296,17 +298,21 @@ data class NodeFilterState(
     val onlyEncrypted: Boolean = false,
     val excludeMqtt: Boolean = false,
     val excludeUnheard: Boolean = false,
+    val onlyJenCore: Boolean = false,
+    val excludedRoles: Set<String> = emptySet(),
 ) {
     /** True if any user-applied filter is narrowing the visible node set. Unknown nodes are shown unless opted out. */
     val isActive: Boolean
         get() =
             !includeUnknown ||
                 filterText.isNotEmpty() ||
-                excludeInfrastructure ||
+                onlyInfrastructure ||
                 onlyOnline ||
                 onlyDirect ||
                 onlySigned ||
                 onlyEncrypted ||
                 excludeMqtt ||
-                excludeUnheard
+                excludeUnheard ||
+                onlyJenCore ||
+                excludedRoles.isNotEmpty()
 }

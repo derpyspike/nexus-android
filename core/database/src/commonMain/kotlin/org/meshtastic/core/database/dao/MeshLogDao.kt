@@ -25,6 +25,11 @@ import kotlinx.coroutines.flow.Flow
 import org.meshtastic.core.database.DatabaseConstants.SQLITE_MAX_BIND_PARAMETERS
 import org.meshtastic.core.database.entity.MeshLog
 import org.meshtastic.core.database.entity.MeshLogRow
+import org.meshtastic.core.model.ChannelTraffic
+import org.meshtastic.core.model.PortTraffic
+import org.meshtastic.core.model.PortTrafficByNode
+import org.meshtastic.core.model.RelayDirectSender
+import org.meshtastic.core.model.RelayNodeTraffic
 
 @Dao
 @Suppress("TooManyFunctions")
@@ -42,6 +47,10 @@ interface MeshLogDao {
 
     @Query("SELECT * FROM log ORDER BY received_date DESC LIMIT :maxItem")
     fun getAllLogs(maxItem: Int): Flow<List<MeshLog>>
+
+    /** Returns up to [maxItem] logs for [portNum] across all senders, newest first. */
+    @Query("SELECT * FROM log WHERE port_num = :portNum ORDER BY received_date DESC LIMIT :maxItem")
+    fun getLogsByPort(portNum: Int, maxItem: Int): Flow<List<MeshLog>>
 
     /**
      * Returns up to [pageSize] logs after ([afterReceivedDate], [afterRowId]), oldest first. Equal received dates stay
@@ -65,6 +74,73 @@ interface MeshLogDao {
      */
     @Query(LOGS_FROM_QUERY)
     fun getLogsFrom(fromNum: Int, portNum: Int, maxItem: Int): Flow<List<MeshLog>>
+
+    @Query("SELECT * FROM log WHERE jencore_flags IS NOT NULL ORDER BY received_date DESC LIMIT :limit")
+    fun getJenCoreLogs(limit: Int): Flow<List<MeshLog>>
+
+    @Query(
+        """
+        SELECT channel, encrypted, from_num AS nodeNum, COUNT(*) AS count
+        FROM log WHERE type = 'Packet'
+        GROUP BY channel, encrypted, from_num
+        ORDER BY count DESC
+        """,
+    )
+    fun getChannelTraffic(): Flow<List<ChannelTraffic>>
+
+    @Query(
+        """
+        SELECT port_num AS portNum, COUNT(*) AS count
+        FROM log WHERE type = 'Packet' AND encrypted = 0 AND from_num = :nodeNum
+        GROUP BY port_num
+        ORDER BY count DESC
+        """,
+    )
+    fun getPortTraffic(nodeNum: Int): Flow<List<PortTraffic>>
+
+    @Query(
+        """
+        SELECT port_num AS portNum, from_num AS nodeNum, COUNT(*) AS count
+        FROM log WHERE type = 'Packet' AND encrypted = 0
+        GROUP BY port_num, from_num
+        ORDER BY count DESC
+        """,
+    )
+    fun getAllPortTraffic(): Flow<List<PortTrafficByNode>>
+
+    /**
+     * Per-relay totals and signal figures for packets heard over the radio since [since] (epoch millis). A packet
+     * without an RSSI reading came from MQTT or from this phone and says nothing about a relay, so it is left out.
+     */
+    @Query(
+        """
+        SELECT relay_node AS relayNode, COUNT(*) AS count,
+            SUM(CASE WHEN hops_away = 0 THEN 1 ELSE 0 END) AS directCount,
+            AVG(rssi) AS avgRssi, MIN(rssi) AS minRssi, MAX(rssi) AS maxRssi,
+            AVG(snr) AS avgSnr, MIN(snr) AS minSnr, MAX(snr) AS maxSnr,
+            AVG(frequency_error) AS avgFrequencyError,
+            MIN(frequency_error) AS minFrequencyError, MAX(frequency_error) AS maxFrequencyError,
+            MAX(received_date) AS lastHeard
+        FROM log
+        WHERE type = 'Packet' AND relay_node IS NOT NULL AND rssi IS NOT NULL AND rssi != 0
+            AND received_date >= :since
+        GROUP BY relay_node
+        ORDER BY count DESC
+        """,
+    )
+    fun getRelayTraffic(since: Long): Flow<List<RelayNodeTraffic>>
+
+    /** Zero-hop packets per (relay byte, sender) since [since]; see [getRelayTraffic] for the radio-only filter. */
+    @Query(
+        """
+        SELECT relay_node AS relayNode, from_num AS nodeNum, COUNT(*) AS count
+        FROM log
+        WHERE type = 'Packet' AND relay_node IS NOT NULL AND hops_away = 0 AND rssi IS NOT NULL AND rssi != 0
+            AND received_date >= :since
+        GROUP BY relay_node, from_num
+        """,
+    )
+    fun getRelayDirectSenders(since: Long): Flow<List<RelayDirectSender>>
 
     /**
      * [getLogsFrom] for one port. Without the any-port branch SQLite walks the (from_num, port_num, received_date)

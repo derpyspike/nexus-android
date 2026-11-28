@@ -56,7 +56,6 @@ class LocationRepositoryImpl(
 ) : LocationRepository {
 
     companion object {
-        private const val DEFAULT_INTERVAL_MS = 30_000L
         private const val MIN_DISTANCE_METERS = 0f
         private const val API_LEVEL_31 = 31
         private const val API_LEVEL_30 = 30
@@ -71,9 +70,9 @@ class LocationRepositoryImpl(
         get() = _receivingLocationUpdates
 
     @RequiresPermission(anyOf = [ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION])
-    private fun LocationManager.requestLocationUpdates(): Flow<Location> = callbackFlow {
+    private fun LocationManager.requestLocationUpdates(intervalMillis: Long): Flow<Location> = callbackFlow {
         val locationRequest =
-            LocationRequestCompat.Builder(DEFAULT_INTERVAL_MS)
+            LocationRequestCompat.Builder(intervalMillis)
                 .setMinUpdateDistanceMeters(MIN_DISTANCE_METERS)
                 .setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY)
                 .build()
@@ -107,7 +106,7 @@ class LocationRepositoryImpl(
         }
 
         Logger.i {
-            "Starting location updates with $providerList intervalMs=$DEFAULT_INTERVAL_MS " +
+            "Starting location updates with $providerList intervalMs=$intervalMillis " +
                 "and minDistanceM=$MIN_DISTANCE_METERS"
         }
         _receivingLocationUpdates.value = true
@@ -144,7 +143,7 @@ class LocationRepositoryImpl(
         @Suppress("TooGenericExceptionCaught")
         try {
             fusedHandle =
-                fused.requestLocationUpdates(DEFAULT_INTERVAL_MS, dispatchers.io.asExecutor(), onFix, onFusedFailure)
+                fused.requestLocationUpdates(intervalMillis, dispatchers.io.asExecutor(), onFix, onFusedFailure)
             if (fusedHandle != null) {
                 Logger.i { "Location updates from Play services' fused provider" }
             } else {
@@ -184,7 +183,8 @@ class LocationRepositoryImpl(
 
     /** Observable flow for location updates */
     @RequiresPermission(anyOf = [ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION])
-    override fun getLocations(): Flow<Location> = locationManager.value.requestLocationUpdates()
+    override fun getLocations(intervalMillis: Long): Flow<Location> =
+        locationManager.value.requestLocationUpdates(intervalMillis)
 }
 
 internal fun AndroidLocation.toLocation(gnss: GnssFix? = null): Location = Location(

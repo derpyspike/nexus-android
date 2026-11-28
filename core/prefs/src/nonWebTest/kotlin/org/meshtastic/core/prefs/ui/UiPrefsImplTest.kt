@@ -19,6 +19,7 @@ package org.meshtastic.core.prefs.ui
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestDispatcher
@@ -157,6 +158,20 @@ class UiPrefsImplTest {
     }
 
     @Test
+    fun `meshview base url defaults to the public instance`() = testScope.runTest {
+        assertEquals("https://meshview.meshtastic.es", prefs.meshviewBaseUrl.value)
+    }
+
+    @Test
+    fun `meshview base url persists trimmed`() = testScope.runTest {
+        prefs.setMeshviewBaseUrl("  https://meshview.example  ")
+
+        val stored = dataStore.data.first { it[MESHVIEW_URL_KEY] != null }
+        assertEquals("https://meshview.example", prefs.meshviewBaseUrl.value)
+        assertEquals("https://meshview.example", stored[MESHVIEW_URL_KEY])
+    }
+
+    @Test
     fun `chirpy hop best score keeps the highest score recorded`() = testScope.runTest {
         assertEquals(0, prefs.chirpyHopBestScore.value)
 
@@ -168,3 +183,6 @@ class UiPrefsImplTest {
         assertEquals(12, prefs.chirpyHopBestScore.value)
     }
 }
+
+/** The raw DataStore key behind [UiPrefsImpl.KEY_MESHVVIEW_BASE_URL]. */
+private val MESHVIEW_URL_KEY = stringPreferencesKey("meshview-base-url")

@@ -75,6 +75,9 @@ import kotlin.math.abs
 
 private const val HEX_RADIX = 16
 
+/** `relay_node` only carries the low byte of the relay's node number. */
+private const val RELAY_ID_MASK = 0xFF
+
 /**
  * Messages merge into one visual group only when they are from the same sender AND close in time. The group header
  * carries the run's only timestamp, so a run must never span messages minutes apart from what the header shows.
@@ -95,6 +98,10 @@ internal data class MessageListHandlers(
     /** Replaces a failed message with a fresh send of its text; the action decides whether sending is allowed. */
     val onResendMessage: (Message) -> Unit,
     val onReply: (Message?) -> Unit,
+    val onViewOnMeshview: ((Int) -> Unit)? = null,
+    val onOpenGames: (() -> Unit)? = null,
+    val onOpenMines: (() -> Unit)? = null,
+    val onOpenFleet: (() -> Unit)? = null,
     val onTranslate: (Message) -> Unit = {},
     val onToggleTranslation: (Message) -> Unit = {},
 )
@@ -158,6 +165,8 @@ internal fun MessageListPaged(
                 showStatusDialog = null
             },
             onDismiss = { showStatusDialog = null },
+            ackSummary =
+            message.acks.takeIf { it.isNotEmpty() }?.let { formatAckSummary(it, state.nodes, state.ourNode?.num) },
         )
     }
 
@@ -394,12 +403,29 @@ private fun RenderPagedChatMessageRow(
             derivedStateOf { state.selectedIds.value.contains(message.uuid) }
         }
     val node = nodeMap[message.node.num] ?: message.node
+    val ackSummary =
+        remember(message.acks, state.nodes, ourNode.num) {
+            message.acks.takeIf { it.isNotEmpty() }?.let { formatAckSummary(it, state.nodes, ourNode.num) }
+        }
 
     // Resolve an @mention token ("!<hex>" = numeric node id) back to its node for live name + tap-to-open.
     val resolveMention: (String) -> Node? =
         remember(nodeMap) { { id -> id.removePrefix("!").toLongOrNull(HEX_RADIX)?.toInt()?.let { nodeMap[it] } } }
     val resolveRelay: (Int?) -> String? =
         remember(state.nodes, ourNode.num) { { relay -> relayNodeLabel(relay, state.nodes, ourNode.num) } }
+
+    // relay_node is the low byte of the last transmitter's node number. Show that byte both as the resolved
+    // short name (when the node is known) and as hex, so the raw value stays visible either way.
+    val relayName =
+        remember(message.relayNode, message.viaMqtt, state.nodes, ourNode.num) {
+            message.relayNode
+                ?.takeIf { it != 0 && !message.viaMqtt }
+                ?.let { id ->
+                    val hex = (id and RELAY_ID_MASK).toString(HEX_RADIX).uppercase().padStart(2, '0')
+                    val shortName = Node.getRelayNode(id, state.nodes, ourNode.num)?.user?.short_name
+                    if (shortName.isNullOrBlank()) "0x$hex" else "$shortName 0x$hex"
+                }
+        }
 
     MessageItem(
         modifier = modifier,
@@ -428,6 +454,14 @@ private fun RenderPagedChatMessageRow(
         onClickChip = handlers.onClickChip,
         resolveMention = resolveMention,
         onStatusClick = { onShowStatusDialog(message) },
+        onViewOnMeshview =
+        handlers.onViewOnMeshview
+            // Meshview indexes Meshtastic packets only; a bridged JenCore message has no entry there.
+            ?.takeIf { message.packetId != 0 && message.jenCoreFlags == null }
+            ?.let { callback -> { callback(message.packetId) } },
+        onOpenGames = handlers.onOpenGames,
+        onOpenMines = handlers.onOpenMines,
+        onOpenFleet = handlers.onOpenFleet,
         onReply = { handlers.onReply(message) },
         emojis = message.emojis,
         showUserName = showUserName,
@@ -465,6 +499,8 @@ private fun RenderPagedChatMessageRow(
         searchQuery = state.searchQuery,
         translationAvailable = state.translationAvailable,
         isDirectMessage = isDirectMessageConversation,
+        relayName = relayName,
+        ackSummary = ackSummary,
         resolveRelay = resolveRelay,
         onTranslate = { handlers.onTranslate(message) },
         onToggleTranslation = { handlers.onToggleTranslation(message) },

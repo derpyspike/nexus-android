@@ -37,6 +37,7 @@ import org.meshtastic.core.model.MyNodeInfo
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.heroImageFile
+import org.meshtastic.core.model.util.getChannel
 import org.meshtastic.core.model.util.hasValidEnvironmentMetrics
 import org.meshtastic.core.model.util.isDirectSignal
 import org.meshtastic.core.repository.DeviceHardwareRepository
@@ -52,11 +53,14 @@ import org.meshtastic.core.resources.fallback_node_name
 import org.meshtastic.core.ui.util.toPosition
 import org.meshtastic.feature.node.detail.NodeDetailUiState
 import org.meshtastic.feature.node.detail.NodeRequestActions
+import org.meshtastic.feature.node.detail.RequestChannel
 import org.meshtastic.feature.node.metrics.EnvironmentMetricsState
 import org.meshtastic.feature.node.metrics.observedTracerouteResponses
 import org.meshtastic.feature.node.metrics.tracedByTracerouteRequests
 import org.meshtastic.feature.node.model.LogsType
 import org.meshtastic.feature.node.model.MetricsState
+import org.meshtastic.feature.node.model.SignalMetricSample
+import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.DeviceProfile
 import org.meshtastic.proto.FirmwareEdition
 import org.meshtastic.proto.MeshPacket
@@ -75,6 +79,7 @@ constructor(
     private val firmwareReleaseRepository: FirmwareReleaseRepository,
     private val nodeRequestActions: NodeRequestActions,
     private val localeUnitsProvider: LocaleUnitsProvider,
+    private val observeZeroHopTraceroutes: ObserveZeroHopTraceroutesUseCase,
 ) : GetNodeDetailsUseCase {
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -93,7 +98,7 @@ constructor(
         val metricsLogsFlow =
             combine(
                 meshLogRepository.getTelemetryFrom(effectiveNodeId).onStart { emit(emptyList()) },
-                meshLogRepository.getMeshPacketsFrom(effectiveNodeId).onStart { emit(emptyList()) },
+                meshLogRepository.getLogsFrom(effectiveNodeId, -1).onStart { emit(emptyList()) },
                 meshLogRepository.getMeshPacketsFrom(effectiveNodeId, PortNum.POSITION_APP.value).onStart {
                     emit(emptyList())
                 },
@@ -116,7 +121,7 @@ constructor(
                 @Suppress("UNCHECKED_CAST")
                 LogsGroup(
                     telemetry = args[0] as List<Telemetry>,
-                    packets = args[1] as List<MeshPacket>,
+                    packets = args[1] as List<MeshLog>,
                     posPackets = args[2] as List<MeshPacket>,
                     pax = args[3] as List<MeshLog>,
                     trRes = args[4] as List<MeshLog>,
@@ -131,8 +136,13 @@ constructor(
                 nodeRepository.ourNodeInfo,
                 nodeRepository.myNodeInfo,
                 radioConfigRepository.deviceProfileFlow.onStart { emit(DeviceProfile.Builder().build()) },
-            ) { ourNode, myInfo, profile ->
-                IdentityGroup(ourNode, myInfo, profile)
+                radioConfigRepository.channelSetFlow.onStart { emit(ChannelSet.Builder().build()) },
+            ) { ourNode, myInfo, profile, channelSet ->
+                val channels =
+                    channelSet.settings.indices.mapNotNull { index ->
+                        channelSet.getChannel(index)?.let { RequestChannel(index, it.name) }
+                    }
+                IdentityGroup(ourNode, myInfo, profile, channels)
             }
 
         // 3. Device Hardware (+ msh.to links, 3D model) — non-blocking Flow derived from stable (hwModel, pioEnv) key.
@@ -191,6 +201,13 @@ constructor(
                 system to temperature
             }
 
+        // Zero-hop replies live in the responder's own log rows, so they would otherwise appear as "observed"
+        // traces under every node that answered a broadcast. Keep them out; the grouped view owns them.
+        val zeroHopReplyUuidsFlow =
+            observeZeroHopTraceroutes()
+                .map { batches -> batches.flatMap { batch -> batch.replies }.map { it.logUuid }.toSet() }
+                .onStart { emit(emptySet()) }
+
         // Assemble final UI state
         return combine(
             nodeFlow,
@@ -200,6 +217,7 @@ constructor(
             requestsFlow,
             hardwareAndLinksFlow,
             localeUnitsFlow,
+            zeroHopReplyUuidsFlow,
         ) { args: Array<Any?> ->
             @Suppress("UNCHECKED_CAST")
             val node = args[NODE_INDEX] as Node
@@ -220,6 +238,9 @@ constructor(
             val localeUnits = args[LOCALE_UNITS_INDEX] as Pair<MeasurementSystem, TemperatureUnit>
             val (displayUnits, temperatureUnit) = localeUnits
 
+            @Suppress("UNCHECKED_CAST")
+            val zeroHopReplyUuids = args[ZERO_HOP_INDEX] as Set<String>
+
             val metricsState =
                 MetricsState(
                     node = node,
@@ -237,12 +258,18 @@ constructor(
                     powerMetrics = logs.telemetry.filter { it.power_metrics != null },
                     airQualityMetrics = logs.telemetry.filter { it.air_quality_metrics != null },
                     hostMetrics = logs.telemetry.filter { it.host_metrics != null },
-                    signalMetrics = logs.packets.filter { it.isDirectSignal() },
+                    signalMetrics =
+                    logs.packets.mapNotNull { log ->
+                        log.fromRadio.packet
+                            ?.takeIf { it.isDirectSignal() }
+                            ?.let { packet -> SignalMetricSample(packet, log.frequencyError, log.codingRate) }
+                    },
                     positionLogs = logs.posPackets.mapNotNull { it.toPosition() },
                     paxMetrics = logs.pax,
                     tracerouteRequests = trReqs,
                     tracerouteResults = logs.trRes,
-                    tracerouteObserved = observedTracerouteResponses(trReqs, logs.trRes),
+                    tracerouteObserved =
+                    observedTracerouteResponses(trReqs, logs.trRes, excludedLogUuids = zeroHopReplyUuids),
                     tracerouteTracedBy =
                     tracedByTracerouteRequests(if (isLocal) logs.trInbound else logs.trRes, identity.ourNode?.num),
                     neighborInfoRequests = niReqs,
@@ -284,6 +311,7 @@ constructor(
                 availableLogs = availableLogs,
                 lastTracerouteTime = metadata.trTime,
                 lastRequestNeighborsTime = metadata.niTime,
+                channels = identity.channels,
             )
         }
     }
@@ -294,7 +322,7 @@ constructor(
 
     private data class LogsGroup(
         val telemetry: List<Telemetry>,
-        val packets: List<MeshPacket>,
+        val packets: List<MeshLog>,
         val posPackets: List<MeshPacket>,
         val pax: List<MeshLog>,
         val trRes: List<MeshLog>,
@@ -302,7 +330,12 @@ constructor(
         val trInbound: List<MeshLog>,
     )
 
-    private data class IdentityGroup(val ourNode: Node?, val myInfo: MyNodeInfo?, val profile: DeviceProfile)
+    private data class IdentityGroup(
+        val ourNode: Node?,
+        val myInfo: MyNodeInfo?,
+        val profile: DeviceProfile,
+        val channels: List<RequestChannel>,
+    )
 
     private data class MetadataGroup(
         val edition: FirmwareEdition?,
@@ -320,5 +353,6 @@ constructor(
         const val REQUESTS_INDEX = 4
         const val HARDWARE_INDEX = 5
         const val LOCALE_UNITS_INDEX = 6
+        const val ZERO_HOP_INDEX = 7
     }
 }

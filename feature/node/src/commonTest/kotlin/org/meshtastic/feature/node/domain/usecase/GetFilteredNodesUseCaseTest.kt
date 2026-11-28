@@ -29,6 +29,7 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.Node.Companion.PUBLIC_KEY_SIZE
 import org.meshtastic.core.model.NodeSortOption
+import org.meshtastic.core.model.packetDayStart
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.feature.node.list.NodeFilterState
 import org.meshtastic.proto.Config
@@ -59,6 +60,10 @@ class GetFilteredNodesUseCaseTest {
         signsPackets: Boolean = false,
         publicKey: ByteString? = null,
         heardOnCurrentLora: Boolean = true,
+        isJenCore: Boolean = false,
+        packetCount: Long = 0,
+        packetWindowStart: Int = 0,
+        packetWindowCount: Int = 0,
     ): Node {
         val user =
             User.Builder()
@@ -77,6 +82,10 @@ class GetFilteredNodesUseCaseTest {
             signsPackets = signsPackets,
             publicKey = publicKey,
             heardOnCurrentLora = heardOnCurrentLora,
+            isJenCore = isJenCore,
+            packetCount = packetCount,
+            packetWindowStart = packetWindowStart,
+            packetWindowCount = packetWindowCount,
         )
     }
 
@@ -123,7 +132,7 @@ class GetFilteredNodesUseCaseTest {
     }
 
     @Test
-    fun `invoke filters out infrastructure nodes if excludeInfrastructure is true`() = runTest {
+    fun `invoke keeps only infrastructure nodes if onlyInfrastructure is true`() = runTest {
         // Arrange
         val clientNode = createNode(1, role = Config.DeviceConfig.Role.CLIENT)
         val routerNode = createNode(2, role = Config.DeviceConfig.Role.ROUTER)
@@ -131,7 +140,7 @@ class GetFilteredNodesUseCaseTest {
         @Suppress("DEPRECATION")
         val repeaterNode = createNode(3, role = Config.DeviceConfig.Role.REPEATER)
         val clientBaseNode = createNode(4, role = Config.DeviceConfig.Role.CLIENT_BASE)
-        val filter = NodeFilterState(excludeInfrastructure = true)
+        val filter = NodeFilterState(onlyInfrastructure = true)
 
         every { nodeRepository.getNodes(any(), any(), any(), any(), any()) } returns
             flowOf(listOf(clientNode, routerNode, repeaterNode, clientBaseNode))
@@ -140,9 +149,9 @@ class GetFilteredNodesUseCaseTest {
         val result = useCase(filter, NodeSortOption.LAST_HEARD).first()
 
         // Assert
-        // Should only keep the CLIENT node, others are infrastructure
-        assertEquals(1, result.size)
-        assertEquals(1, result.first().num)
+        // Should keep only the infrastructure nodes.
+        assertEquals(3, result.size)
+        assertEquals(listOf(2, 3, 4), result.map { it.num })
     }
 
     @Test
@@ -225,5 +234,60 @@ class GetFilteredNodesUseCaseTest {
         val result = useCase(NodeFilterState(excludeUnheard = true), NodeSortOption.LAST_HEARD).first()
 
         assertEquals(listOf(1, 2), result.map { it.num }.sorted())
+    }
+
+    @Test
+    fun `only JenCore keeps JenCore nodes`() = runTest {
+        val nodes = listOf(createNode(1, isJenCore = true), createNode(2))
+        every { nodeRepository.getNodes(any(), any(), any(), any(), any()) } returns flowOf(nodes)
+
+        val result = useCase(NodeFilterState(onlyJenCore = true), NodeSortOption.LAST_HEARD).first()
+
+        assertEquals(listOf(1), result.map { it.num })
+    }
+
+    @Test
+    fun `excluded roles are hidden`() = runTest {
+        val nodes =
+            listOf(
+                createNode(1, role = Config.DeviceConfig.Role.ROUTER),
+                createNode(2, role = Config.DeviceConfig.Role.CLIENT),
+            )
+        every { nodeRepository.getNodes(any(), any(), any(), any(), any()) } returns flowOf(nodes)
+
+        val result =
+            useCase(
+                NodeFilterState(excludedRoles = setOf(Config.DeviceConfig.Role.ROUTER.name)),
+                NodeSortOption.LAST_HEARD,
+            )
+                .first()
+
+        assertEquals(listOf(2), result.map { it.num })
+    }
+
+    @Test
+    fun `packet count sorts descending`() = runTest {
+        val nodes = listOf(createNode(1, packetCount = 5), createNode(2, packetCount = 20))
+        every { nodeRepository.getNodes(any(), any(), any(), any(), any()) } returns flowOf(nodes)
+
+        val result = useCase(NodeFilterState(), NodeSortOption.PACKET_COUNT).first()
+
+        assertEquals(listOf(2, 1), result.map { it.num })
+    }
+
+    @Test
+    fun `packet rate sorts descending`() = runTest {
+        val now = org.meshtastic.core.common.util.nowSeconds.toInt()
+        val day = packetDayStart(now)
+        val nodes =
+            listOf(
+                createNode(1, packetWindowStart = day, packetWindowCount = 1),
+                createNode(2, packetWindowStart = day, packetWindowCount = 9),
+            )
+        every { nodeRepository.getNodes(any(), any(), any(), any(), any()) } returns flowOf(nodes)
+
+        val result = useCase(NodeFilterState(), NodeSortOption.PACKET_RATE).first()
+
+        assertEquals(listOf(2, 1), result.map { it.num })
     }
 }

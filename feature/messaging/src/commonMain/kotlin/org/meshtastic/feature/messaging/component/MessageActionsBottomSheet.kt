@@ -55,10 +55,14 @@ import org.meshtastic.core.resources.action_send_reply
 import org.meshtastic.core.resources.action_show_message_status
 import org.meshtastic.core.resources.action_toggle_translation
 import org.meshtastic.core.resources.action_translate_message
+import org.meshtastic.core.resources.action_view_on_meshview
+import org.meshtastic.core.resources.chess_play
 import org.meshtastic.core.resources.copy
 import org.meshtastic.core.resources.delete
 import org.meshtastic.core.resources.device_metrics_label_value
+import org.meshtastic.core.resources.fleet_play
 import org.meshtastic.core.resources.message_delivery_status
+import org.meshtastic.core.resources.mines_play
 import org.meshtastic.core.resources.more_reactions
 import org.meshtastic.core.resources.relayed_by
 import org.meshtastic.core.resources.reply
@@ -73,9 +77,11 @@ import org.meshtastic.core.ui.icon.AddReaction
 import org.meshtastic.core.ui.icon.Copy
 import org.meshtastic.core.ui.icon.Dangerous
 import org.meshtastic.core.ui.icon.Delete
+import org.meshtastic.core.ui.icon.Groups
 import org.meshtastic.core.ui.icon.History
 import org.meshtastic.core.ui.icon.HopCount
 import org.meshtastic.core.ui.icon.KeyOff
+import org.meshtastic.core.ui.icon.Language
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.More
 import org.meshtastic.core.ui.icon.Reply
@@ -95,6 +101,12 @@ fun MessageActionsContent(
     onSelect: () -> Unit,
     onDelete: () -> Unit,
     onStatus: () -> Unit,
+    /** Null when the message has no packet id or Meshview is disabled, which hides the row. */
+    onViewOnMeshview: (() -> Unit)? = null,
+    /** Null outside a direct conversation. */
+    onOpenGames: (() -> Unit)? = null,
+    onOpenMines: (() -> Unit)? = null,
+    onOpenFleet: (() -> Unit)? = null,
     /** False for an archived conversation: there is no channel left to reply into. */
     canReply: Boolean = true,
     statusString: Pair<StringResource, StringResource>? = null,
@@ -186,6 +198,69 @@ fun MessageActionsContent(
                 onClick = onCopy,
             ),
         )
+
+        if (onViewOnMeshview != null) {
+            ListItem(
+                headlineContent = { Text(stringResource(Res.string.action_view_on_meshview)) },
+                leadingContent = {
+                    Icon(
+                        MeshtasticIcons.Language,
+                        contentDescription = stringResource(Res.string.action_view_on_meshview),
+                    )
+                },
+                modifier =
+                Modifier.clickable(
+                    onClickLabel = stringResource(Res.string.action_view_on_meshview),
+                    role = Role.Button,
+                    onClick = onViewOnMeshview,
+                ),
+            )
+        }
+
+        if (onOpenGames != null) {
+            ListItem(
+                headlineContent = { Text(stringResource(Res.string.chess_play)) },
+                leadingContent = {
+                    Icon(MeshtasticIcons.Groups, contentDescription = stringResource(Res.string.chess_play))
+                },
+                modifier =
+                Modifier.clickable(
+                    onClickLabel = stringResource(Res.string.chess_play),
+                    role = Role.Button,
+                    onClick = onOpenGames,
+                ),
+            )
+        }
+
+        if (onOpenMines != null) {
+            ListItem(
+                headlineContent = { Text(stringResource(Res.string.mines_play)) },
+                leadingContent = {
+                    Icon(MeshtasticIcons.Groups, contentDescription = stringResource(Res.string.mines_play))
+                },
+                modifier =
+                Modifier.clickable(
+                    onClickLabel = stringResource(Res.string.mines_play),
+                    role = Role.Button,
+                    onClick = onOpenMines,
+                ),
+            )
+        }
+
+        if (onOpenFleet != null) {
+            ListItem(
+                headlineContent = { Text(stringResource(Res.string.fleet_play)) },
+                leadingContent = {
+                    Icon(MeshtasticIcons.Groups, contentDescription = stringResource(Res.string.fleet_play))
+                },
+                modifier =
+                Modifier.clickable(
+                    onClickLabel = stringResource(Res.string.fleet_play),
+                    role = Role.Button,
+                    onClick = onOpenFleet,
+                ),
+            )
+        }
 
         if (translationRowState != null) {
             val headline =

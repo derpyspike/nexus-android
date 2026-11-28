@@ -30,9 +30,12 @@ import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.testing.FakeTracerouteSnapshotRepository
+import org.meshtastic.proto.ChannelSet
+import org.meshtastic.proto.ChannelSettings
 import org.meshtastic.proto.Data
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.MeshPacket
@@ -66,24 +69,43 @@ class TracerouteHandlerImplTest {
         scope.cancel()
     }
 
+    private val radioConfigRepository = FakeRadioConfigRepository()
+
     private fun newHandler() = TracerouteHandlerImpl(
         serviceStateWriter = serviceRepository,
         tracerouteSnapshotRepository = snapshotRepository,
         nodeRepository = FakeNodeRepository(),
         radioInterfaceService = radio,
         meshLogRepository = lazy { meshLogRepository },
+        radioConfigRepository = lazy { radioConfigRepository },
         scope = scope.asServiceScope(),
     )
         .apply { renderResponse = { "route" } }
 
-    private suspend fun TracerouteHandlerImpl.handleAndSettle(packet: MeshPacket) {
-        handleTraceroute(packet, logUuid = "response-log", logInsertJob = null, session = session)
+    private suspend fun TracerouteHandlerImpl.handleAndSettle(
+        packet: MeshPacket,
+        rssi: Int? = null,
+        snr: Float? = null,
+        frequencyError: Float? = null,
+        codingRate: Int? = null,
+    ) {
+        handleTraceroute(
+            packet = packet,
+            logUuid = "response-log",
+            logInsertJob = null,
+            session = session,
+            rssi = rssi,
+            snr = snr,
+            frequencyError = frequencyError,
+            codingRate = codingRate,
+        )
         withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { job.children.toList().joinAll() } }
     }
 
-    private fun response(requestId: Int, from: Int = REMOTE) = MeshPacket.Builder()
+    private fun response(requestId: Int, from: Int = REMOTE, channel: Int = 0) = MeshPacket.Builder()
         .also { wb ->
             wb.from = from
+            wb.channel = channel
             wb.to = LOCAL
             wb.hop_start = 3
             wb.decoded =
@@ -146,6 +168,61 @@ class TracerouteHandlerImplTest {
 
         val alert = assertNotNull(serviceRepository.tracerouteResponse.value)
         assertEquals(REQUEST_ID, alert.requestId)
+    }
+
+    @Test
+    fun `the alert names the channel the response arrived on`() = runTest {
+        radioConfigRepository.setChannelSet(
+            ChannelSet.Builder()
+                .also { set ->
+                    set.settings =
+                        listOf(
+                            ChannelSettings.Builder().also { it.name = "Primary" }.build(),
+                            ChannelSettings.Builder().also { it.name = "Madrid" }.build(),
+                        )
+                }
+                .build(),
+        )
+        val handler = newHandler()
+        handler.recordStartTime(REQUEST_ID, REMOTE)
+
+        handler.handleAndSettle(response(REQUEST_ID, channel = 1))
+
+        val alert = assertNotNull(serviceRepository.tracerouteResponse.value)
+        assertEquals(1, alert.channel)
+        assertEquals("Madrid", alert.channelName)
+    }
+
+    @Test
+    fun `a channel the radio has no settings for keeps its number and no name`() = runTest {
+        val handler = newHandler()
+        handler.recordStartTime(REQUEST_ID, REMOTE)
+
+        handler.handleAndSettle(response(REQUEST_ID, channel = 5))
+
+        val alert = assertNotNull(serviceRepository.tracerouteResponse.value)
+        assertEquals(5, alert.channel)
+        assertNull(alert.channelName)
+    }
+
+    @Test
+    fun `a response carries the receiver diagnostics into the alert`() = runTest {
+        val handler = newHandler()
+        handler.recordStartTime(REQUEST_ID, REMOTE)
+
+        handler.handleAndSettle(
+            response(REQUEST_ID),
+            rssi = -101,
+            snr = 8.5f,
+            frequencyError = -123f,
+            codingRate = 3,
+        )
+
+        val alert = assertNotNull(serviceRepository.tracerouteResponse.value)
+        assertEquals(-101, alert.rssi)
+        assertEquals(8.5f, alert.snr)
+        assertEquals(-123f, alert.frequencyError)
+        assertEquals(3, alert.codingRate)
     }
 
     @Test

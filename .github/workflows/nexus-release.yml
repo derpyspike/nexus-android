@@ -1,0 +1,179 @@
+name: Nexus Release
+
+# Builds and publishes the signed F-Droid release APKs only. There is deliberately no Google Play,
+# bundle, Play promotion, Maps, Firebase or Datadog step in this workflow.
+#
+# Required repository secrets:
+#   NEXUS_KEYSTORE_BASE64     - base64 of the Jentastic release keystore
+#   NEXUS_KEYSTORE_PASSWORD   - keystore password
+#   NEXUS_KEY_ALIAS           - key alias (e.g. jentastic)
+#   NEXUS_KEY_PASSWORD        - key password
+#
+# Optional: GRADLE_ENCRYPTION_KEY and DEVELOCITY_ACCESS_KEY, only if the fork has its own cache.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version name (e.g. 2.8.425). Defaults to VERSION_NAME_BASE in config.properties.'
+        required: false
+        type: string
+      version_code:
+        description: 'Android versionCode. Set it to match or exceed your last installed build; empty uses commit count + VERSION_CODE_OFFSET, which is lower on a squashed branch.'
+        required: false
+        type: string
+      draft:
+        description: 'Create the GitHub release as a draft'
+        required: false
+        type: boolean
+        default: false
+      prerelease:
+        description: 'Mark the GitHub release as a prerelease'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: nexus-release
+  cancel-in-progress: false
+
+jobs:
+  release-fdroid:
+    name: F-Droid release
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Gradle Setup
+        uses: ./.github/actions/gradle-setup
+        with:
+          gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+          cache_read_only: 'false'
+
+      - name: Resolve version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          version="${INPUT_VERSION:-$(sed -n 's/^VERSION_NAME_BASE=//p' config.properties)}"
+          tag="nexus-v${version}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "::error::Invalid release version '$version' (expected e.g. 2.8.425)."
+            exit 1
+          fi
+          if [[ -n "$INPUT_VERSION_CODE" && ! "$INPUT_VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]]; then
+            echo "::error::Invalid version code '$INPUT_VERSION_CODE' (expected a positive integer)."
+            exit 1
+          fi
+          # A release is immutable: rebuilding under an existing tag would put new binaries on old source.
+          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "::error::Tag ${tag} already exists. Bump the version instead of replacing a published release."
+            exit 1
+          fi
+          {
+            echo "VERSION_NAME=$version"
+            echo "RELEASE_TAG=$tag"
+            # resolveVersionInfo() reads VERSION_CODE before falling back to the commit count.
+            if [[ -n "$INPUT_VERSION_CODE" ]]; then echo "VERSION_CODE=$INPUT_VERSION_CODE"; fi
+          } >> "$GITHUB_ENV"
+          echo "Building F-Droid release $version as tag $tag"
+
+      - name: Load release signing
+        shell: bash
+        env:
+          NEXUS_KEYSTORE_BASE64: ${{ secrets.NEXUS_KEYSTORE_BASE64 }}
+          NEXUS_KEYSTORE_PASSWORD: ${{ secrets.NEXUS_KEYSTORE_PASSWORD }}
+          NEXUS_KEY_ALIAS: ${{ secrets.NEXUS_KEY_ALIAS }}
+          NEXUS_KEY_PASSWORD: ${{ secrets.NEXUS_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${NEXUS_KEYSTORE_BASE64}" || -z "${NEXUS_KEYSTORE_PASSWORD}" \
+             || -z "${NEXUS_KEY_ALIAS}" || -z "${NEXUS_KEY_PASSWORD}" ]]; then
+            echo "::error::NEXUS_KEYSTORE_BASE64, NEXUS_KEYSTORE_PASSWORD, NEXUS_KEY_ALIAS and NEXUS_KEY_PASSWORD must all be set."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$NEXUS_KEYSTORE_BASE64" | base64 --decode > androidApp/jentastic-release.keystore
+          {
+            echo 'storeFile=jentastic-release.keystore'
+            echo "storePassword=${NEXUS_KEYSTORE_PASSWORD}"
+            echo "keyAlias=${NEXUS_KEY_ALIAS}"
+            echo "keyPassword=${NEXUS_KEY_PASSWORD}"
+          } > keystore.properties
+
+      - name: Build the F-Droid release
+        run: ./gradlew :androidApp:assembleFdroidRelease --stacktrace
+
+      - name: Verify signing and hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk_dir='androidApp/build/outputs/apk/fdroid/release'
+          apk="${apk_dir}/jentastic-release-${VERSION_NAME}.apk"
+          if [[ ! -f "$apk" ]]; then
+            echo "::error::Expected APK not found: $apk"
+            find "$apk_dir" -maxdepth 1 -type f -name '*.apk' || true
+            exit 1
+          fi
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          apksigner=$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -1)
+          if [[ -z "$apksigner" ]]; then
+            echo "::error::apksigner not found under $sdk/build-tools."
+            exit 1
+          fi
+          "$apksigner" verify --print-certs "$apk"
+          (cd "$apk_dir" && sha256sum ./*.apk > SHA256SUMS && cat SHA256SUMS)
+          {
+            echo "### F-Droid release ${VERSION_NAME}"
+            echo
+            echo '```'
+            cat "${apk_dir}/SHA256SUMS"
+            echo '```'
+            echo
+            echo "Build commit: \`${GITHUB_SHA}\`"
+          } > "${RUNNER_TEMP}/nexus-release-notes.md"
+
+      - name: Upload F-Droid APK artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: nexus-fdroid-${{ env.VERSION_NAME }}
+          path: |
+            androidApp/build/outputs/apk/fdroid/release/*.apk
+            androidApp/build/outputs/apk/fdroid/release/SHA256SUMS
+          retention-days: 14
+
+      - name: Attest F-Droid APK provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: androidApp/build/outputs/apk/fdroid/release/*.apk
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
+          name: Jentastic ${{ env.VERSION_NAME }}
+          body_path: ${{ runner.temp }}/nexus-release-notes.md
+          draft: ${{ inputs.draft || false }}
+          prerelease: ${{ inputs.prerelease || false }}
+          fail_on_unmatched_files: true
+          files: |
+            androidApp/build/outputs/apk/fdroid/release/*.apk
+            androidApp/build/outputs/apk/fdroid/release/SHA256SUMS
+
+      - name: Remove signing material
+        if: always()
+        shell: bash
+        run: rm -f keystore.properties androidApp/jentastic-release.keystore

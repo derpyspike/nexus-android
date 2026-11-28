@@ -49,6 +49,8 @@ private class DataStorePrefsSnapshot(private val prefs: Preferences) : PrefsSnap
     override fun <T> get(key: PrefsKey<T>): T? = prefs[key.toPreferencesKey()]
 
     override fun contains(key: PrefsKey<*>): Boolean = key.toRawPreferencesKey() in prefs
+
+    override fun entries(): Map<String, Any> = prefs.asMap().mapKeys { it.key.name }
 }
 
 private class DataStorePrefsEditor(private val prefs: MutablePreferences) : PrefsSnapshot.Editor {
@@ -63,6 +65,10 @@ private class DataStorePrefsEditor(private val prefs: MutablePreferences) : Pref
     override fun <T> remove(key: PrefsKey<T>) {
         prefs.remove(key.toPreferencesKey())
     }
+
+    override fun entries(): Map<String, Any> = prefs.asMap().mapKeys { it.key.name }
+
+    override fun clear() = prefs.clear()
 }
 
 private fun PrefsKey<*>.toRawPreferencesKey(): Preferences.Key<*> = when (type) {

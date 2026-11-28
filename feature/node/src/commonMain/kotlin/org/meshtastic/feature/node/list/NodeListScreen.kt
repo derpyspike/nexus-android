@@ -81,6 +81,8 @@ import org.meshtastic.core.resources.nodes_unheard_banner_one
 import org.meshtastic.core.resources.nodes_unheard_keep
 import org.meshtastic.core.resources.nodes_unheard_remove
 import org.meshtastic.core.resources.set_up_connection
+import org.meshtastic.core.resources.traceroutes
+import org.meshtastic.core.resources.traffic_stats
 import org.meshtastic.core.ui.component.EmptyState
 import org.meshtastic.core.ui.component.ListScrollbar
 import org.meshtastic.core.ui.component.MainAppBar
@@ -91,10 +93,12 @@ import org.meshtastic.core.ui.component.ScrollToTopEvent
 import org.meshtastic.core.ui.component.ShareContactDialog
 import org.meshtastic.core.ui.component.smartScrollToTop
 import org.meshtastic.core.ui.icon.BarChart
+import org.meshtastic.core.ui.icon.Chart
 import org.meshtastic.core.ui.icon.Info
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.NoDevice
 import org.meshtastic.core.ui.icon.Nodes
+import org.meshtastic.core.ui.icon.Route
 import org.meshtastic.core.ui.icon.SignalOff
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
 import org.meshtastic.core.ui.util.parseDeepLinkOrInvalid
@@ -148,6 +152,8 @@ fun NodeListScreen(
     onEditStatusMessage: () -> Unit = {},
     navigateToMeshView: (Int) -> Unit = {},
     navigateToCompass: (Int) -> Unit = {},
+    onOpenTraceroutes: () -> Unit = {},
+    onOpenTrafficStats: () -> Unit = {},
     onEditName: () -> Unit = {},
 ) {
     val showToast = org.meshtastic.core.ui.util.rememberShowToastResource()
@@ -257,6 +263,7 @@ fun NodeListScreen(
                         isActive = isActive,
                         showTelemetry = showTelemetry,
                         deviceImageUrl = deviceImageUrls[node.user.hw_model.value],
+                        nodes = nodes,
                     )
 
                 NodeListDensity.COMPACT ->
@@ -326,6 +333,18 @@ fun NodeListScreen(
                 canNavigateUp = false,
                 onNavigateUp = {},
                 actions = {
+                    IconButton(onClick = onOpenTraceroutes) {
+                        Icon(
+                            imageVector = MeshtasticIcons.Route,
+                            contentDescription = stringResource(Res.string.traceroutes),
+                        )
+                    }
+                    IconButton(onClick = onOpenTrafficStats) {
+                        Icon(
+                            imageVector = MeshtasticIcons.Chart,
+                            contentDescription = stringResource(Res.string.traffic_stats),
+                        )
+                    }
                     IconButton(onClick = { showHopHistogram = true }) {
                         Icon(
                             imageVector = MeshtasticIcons.BarChart,
@@ -410,8 +429,8 @@ fun NodeListScreen(
                             NodeFilterToggles(
                                 includeUnknown = state.filter.includeUnknown,
                                 onToggleIncludeUnknown = filterPrefs::toggleIncludeUnknown,
-                                excludeInfrastructure = state.filter.excludeInfrastructure,
-                                onToggleExcludeInfrastructure = filterPrefs::toggleExcludeInfrastructure,
+                                onlyInfrastructure = state.filter.onlyInfrastructure,
+                                onToggleOnlyInfrastructure = filterPrefs::toggleOnlyInfrastructure,
                                 onlyOnline = state.filter.onlyOnline,
                                 onToggleOnlyOnline = filterPrefs::toggleOnlyOnline,
                                 onlyDirect = state.filter.onlyDirect,
@@ -427,6 +446,10 @@ fun NodeListScreen(
                                 onToggleOnlySigned = filterPrefs::toggleOnlySigned,
                                 onlyEncrypted = state.filter.onlyEncrypted,
                                 onToggleOnlyEncrypted = filterPrefs::toggleOnlyEncrypted,
+                                onlyJenCore = state.filter.onlyJenCore,
+                                onToggleOnlyJenCore = filterPrefs::toggleOnlyJenCore,
+                                excludedRoles = state.filter.excludedRoles,
+                                onToggleRole = filterPrefs::toggleRoleExcluded,
                             ),
                         )
                     }

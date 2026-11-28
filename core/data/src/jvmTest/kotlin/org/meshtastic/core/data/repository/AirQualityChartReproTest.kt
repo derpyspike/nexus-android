@@ -36,12 +36,14 @@ import org.meshtastic.core.database.entity.MyNodeEntity
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.repository.FromRadioPacketHandler
+import org.meshtastic.core.repository.JenCoreRawRepository
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.RadioSessionLease
 import org.meshtastic.core.repository.ServiceStateWriter
+import org.meshtastic.core.repository.WardriveRepository
 import org.meshtastic.core.testing.FakeDatabaseProvider
 import org.meshtastic.core.testing.FakeMeshLogPrefs
 import org.meshtastic.proto.AirQualityMetrics
@@ -249,6 +251,8 @@ class AirQualityChartReproTest {
                     dataHandler = lazy { mock<MeshDataHandler>(MockMode.autofill) },
                     fromRadioDispatcher = mock<FromRadioPacketHandler>(MockMode.autofill),
                     radioInterfaceService = radioInterfaceService,
+                    jenCoreRawRepository = lazy { mock<JenCoreRawRepository>(MockMode.autofill) },
+                    wardriveRepository = lazy { mock<WardriveRepository>(MockMode.autofill) },
                     scope = backgroundScope.asServiceScope(),
                 )
 

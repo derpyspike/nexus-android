@@ -34,11 +34,21 @@ interface NodeRequestActions {
 
     suspend fun requestNeighborInfo(destNum: Int, longName: String)
 
-    suspend fun requestPosition(destNum: Int, longName: String, position: Position = Position(0.0, 0.0, 0))
+    /** [channel] sends the request on that channel index instead of the one the node was last heard on. */
+    suspend fun requestPosition(
+        destNum: Int,
+        longName: String,
+        position: Position = Position(0.0, 0.0, 0),
+        channel: Int? = null,
+    )
 
     suspend fun requestTelemetry(destNum: Int, longName: String, type: TelemetryType)
 
-    suspend fun requestTraceroute(destNum: Int, longName: String)
+    /** [channel] sends the request on that channel index instead of the one the node was last heard on. */
+    suspend fun requestTraceroute(destNum: Int, longName: String, channel: Int? = null)
+
+    /** Broadcasts a zero-hop traceroute that only directly heard neighbours answer. */
+    suspend fun requestZeroHopTraceroute(longName: String)
 }
 
 private val NO_NAKS: StateFlow<Map<Int, Int>> = MutableStateFlow(emptyMap())

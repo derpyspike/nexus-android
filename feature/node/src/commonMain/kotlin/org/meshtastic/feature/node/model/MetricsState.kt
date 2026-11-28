@@ -29,6 +29,9 @@ import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.Telemetry
 
+/** One received packet with the Nexus diagnostics the radio reported alongside it. */
+data class SignalMetricSample(val packet: MeshPacket, val frequencyError: Float? = null, val codingRate: Int? = null)
+
 data class MetricsState(
     val isLocal: Boolean = false,
     val isManaged: Boolean = true,
@@ -42,7 +45,7 @@ data class MetricsState(
     val node: Node? = null,
     val deviceMetrics: List<Telemetry> = emptyList(),
     val localStats: List<Telemetry> = emptyList(),
-    val signalMetrics: List<MeshPacket> = emptyList(),
+    val signalMetrics: List<SignalMetricSample> = emptyList(),
     val powerMetrics: List<Telemetry> = emptyList(),
     val hostMetrics: List<Telemetry> = emptyList(),
     val tracerouteRequests: List<MeshLog> = emptyList(),
@@ -94,7 +97,7 @@ data class MetricsState(
         val telemetryTimes =
             (deviceMetrics + localStats + powerMetrics + hostMetrics + airQualityMetrics).map { it.time.toLong() }
         // Unstamped packets carry no timestamp to compare — dropping them beats letting the epoch win the min.
-        val signalTimes = signalMetrics.mapNotNull { it.rxTimeOrNull()?.toLong() }
+        val signalTimes = signalMetrics.mapNotNull { it.packet.rxTimeOrNull()?.toLong() }
         val logTimes =
             (tracerouteRequests + tracerouteResults + neighborInfoRequests + neighborInfoResults + paxMetrics).map {
                 it.received_date / 1000L

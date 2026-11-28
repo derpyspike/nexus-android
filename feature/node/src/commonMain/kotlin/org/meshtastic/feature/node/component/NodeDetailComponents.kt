@@ -18,6 +18,7 @@ package org.meshtastic.feature.node.component
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -103,6 +104,7 @@ internal fun InfoItem(
     iconTint: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
     iconSize: Dp = 14.dp,
     onClick: (() -> Unit)? = null,
+    valueTrailing: (@Composable () -> Unit)? = null,
 ) = InfoItem(
     label = label,
     value = value,
@@ -110,6 +112,7 @@ internal fun InfoItem(
     valueStyle = valueStyle,
     valueColor = valueColor,
     onClick = onClick,
+    valueTrailing = valueTrailing,
 ) {
     Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(iconSize), tint = iconTint)
 }
@@ -124,6 +127,7 @@ internal fun InfoItem(
     valueStyle: TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
     onClick: (() -> Unit)? = null,
+    valueTrailing: (@Composable () -> Unit)? = null,
     icon: @Composable () -> Unit,
 ) {
     val clipboard: Clipboard = LocalClipboard.current
@@ -159,7 +163,10 @@ internal fun InfoItem(
             )
         }
         Spacer(Modifier.height(4.dp))
-        Text(text = value, style = valueStyle, color = valueColor)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(text = value, style = valueStyle, color = valueColor)
+            valueTrailing?.invoke()
+        }
     }
 }
 

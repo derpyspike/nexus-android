@@ -146,6 +146,31 @@ interface UiPrefs {
 
     fun setEventThemeEnabled(enabled: Boolean)
 
+    /** Root URL of the Meshview instance used for packet lookups; the app appends `/packet/<id>`. */
+    val meshviewBaseUrl: StateFlow<String>
+
+    fun setMeshviewBaseUrl(url: String)
+
+    /** Name of the channel Nexus commands go out on; empty picks the first named "Jenny", else "Nexus". */
+    val nexusChannelName: StateFlow<String>
+
+    fun setNexusChannelName(name: String)
+
+    /** Nexus commands sent from the Nexus tab, newest first, without their dispatch word. */
+    val nexusCommandHistory: StateFlow<List<String>>
+
+    fun addNexusCommandHistory(command: String)
+
+    /** Nexus commands the user starred, in the order they were starred. */
+    val nexusFavouriteCommands: StateFlow<List<String>>
+
+    fun setNexusFavouriteCommand(command: String, favourite: Boolean)
+
+    /** The texts held for sending later, as the JSON `ScheduledSendManager` writes. */
+    val scheduledSends: StateFlow<String>
+
+    fun setScheduledSends(json: String)
+
     /** Whether BLE scanning should auto-start when the Connections screen is opened. */
     val bleAutoScan: StateFlow<Boolean>
 

@@ -16,6 +16,7 @@
  */
 package org.meshtastic.core.service
 
+import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.repository.CommandSender
 import org.meshtastic.core.repository.NodeManager
@@ -43,7 +44,7 @@ internal class QueryControllerImpl(
         }
     }
 
-    override suspend fun requestPosition(destNum: Int, currentPosition: Position, requestId: Int) {
+    override suspend fun requestPosition(destNum: Int, currentPosition: Position, requestId: Int, channel: Int?) {
         if (destNum == nodeManager.myNodeNum.value) return
         val provideLocation = uiPrefs.shouldProvideNodeLocation(myNodeNum).value
         // Position(0.0, 0.0, 0) means "attach no coordinates"; the sender leaves them off the wire.
@@ -55,7 +56,7 @@ internal class QueryControllerImpl(
             } else {
                 Position(0.0, 0.0, 0)
             }
-        commandSender.requestPosition(destNum, resolvedPosition, requestId)
+        commandSender.requestPosition(destNum, resolvedPosition, requestId, channel)
     }
 
     override suspend fun requestUserInfo(destNum: Int, requestId: Int) {
@@ -64,8 +65,12 @@ internal class QueryControllerImpl(
         }
     }
 
-    override suspend fun requestTraceroute(requestId: Int, destNum: Int) {
-        commandSender.requestTraceroute(requestId, destNum)
+    override suspend fun requestTraceroute(requestId: Int, destNum: Int, channel: Int?) {
+        commandSender.requestTraceroute(requestId, destNum, channel = channel)
+    }
+
+    override suspend fun requestZeroHopTraceroute(requestId: Int) {
+        commandSender.requestTraceroute(requestId, NodeAddress.NODENUM_BROADCAST, hopLimit = 0)
     }
 
     override suspend fun requestTelemetry(requestId: Int, destNum: Int, typeValue: Int) {

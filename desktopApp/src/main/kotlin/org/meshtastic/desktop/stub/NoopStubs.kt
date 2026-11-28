@@ -142,7 +142,7 @@ class NoopMeshLocationManager : MeshLocationManager {
 class NoopLocationRepository : LocationRepository {
     override val receivingLocationUpdates = MutableStateFlow(false)
 
-    override fun getLocations(): Flow<Location> = emptyFlow()
+    override fun getLocations(intervalMillis: Long): Flow<Location> = emptyFlow()
 }
 
 // endregion

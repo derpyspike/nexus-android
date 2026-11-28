@@ -506,6 +506,18 @@ class CommandSenderImplTest {
     }
 
     @Test
+    fun requestTraceroute_usesTheChosenChannelWhenGiven() = runTest {
+        val packets = mutableListOf<MeshPacket>()
+        everySuspend { packetHandler.sendToRadio(capture(packets)) } returns true
+
+        commandSender.requestTraceroute(requestId = 42, destNum = DEST_NODE, channel = 3)
+
+        assertEquals(3, packets.single().channel)
+        assertEquals(DEST_NODE, packets.single().to)
+        assertFalse(packets.single().pki_encrypted)
+    }
+
+    @Test
     fun requestTraceroute_doesNotStartTimerWhenQueueRejectsPacket() = runTest {
         everySuspend { packetHandler.sendToRadio(any<MeshPacket>()) } returns false
 
@@ -514,6 +526,27 @@ class CommandSenderImplTest {
         }
 
         verify(exactly(0)) { tracerouteHandler.recordStartTime(any(), any()) }
+    }
+
+    @Test
+    fun requestTraceroute_zeroHopBroadcastCarriesZeroHopFields() = runTest {
+        val packets = mutableListOf<MeshPacket>()
+        everySuspend { packetHandler.sendToRadio(capture(packets)) } returns true
+
+        commandSender.requestTraceroute(
+            requestId = 42,
+            destNum = NodeAddress.NODENUM_BROADCAST,
+            hopLimit = 0,
+        )
+
+        val packet = packets.single()
+        assertEquals(NodeAddress.NODENUM_BROADCAST, packet.to)
+        assertEquals(0, packet.hop_limit)
+        assertEquals(0, packet.hop_start)
+        assertFalse(packet.want_ack)
+        assertEquals(PortNum.TRACEROUTE_APP, packet.decoded?.portnum)
+        assertEquals(true, packet.decoded?.want_response)
+        assertEquals(NodeAddress.NODENUM_BROADCAST, packet.decoded?.dest)
     }
 
     @Test
@@ -669,6 +702,18 @@ class CommandSenderImplTest {
         assertEquals(10_000_000, sent.latitude_i)
         assertEquals(20_000_000, sent.longitude_i)
         assertEquals(30, sent.altitude)
+    }
+
+    @Test
+    fun requestPosition_usesTheChosenChannelWhenGiven() = runTest {
+        val packets = mutableListOf<MeshPacket>()
+        everySuspend { packetHandler.sendToRadio(capture(packets)) } returns true
+
+        commandSender.requestPosition(DEST_NODE, Position(0.0, 0.0, 0), channel = 2)
+
+        assertEquals(2, packets.single().channel)
+        assertEquals(DEST_NODE, packets.single().to)
+        assertTrue(requireNotNull(packets.single().decoded).want_response)
     }
 
     // --- sendPosition ---

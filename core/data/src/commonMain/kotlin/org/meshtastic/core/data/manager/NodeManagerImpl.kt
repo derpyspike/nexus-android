@@ -78,7 +78,7 @@ private const val KEY_FINGERPRINT_HEX_LENGTH = 8
 
 internal fun publicKeyLogFingerprint(key: ByteString): String = key.sha256().hex().take(KEY_FINGERPRINT_HEX_LENGTH)
 
-private val DEFAULT_NODE_NAME_REGEX = Regex("^Meshtastic [0-9a-fA-F]{4}$")
+private val DEFAULT_NODE_NAME_REGEX = Regex("^(?:Meshtastic|Jentastic|No NodeInfo) [0-9a-fA-F]{4}$")
 
 /** Implementation of [NodeManager] that maintains an in-memory database of the mesh. */
 @Suppress("LongParameterList", "TooManyFunctions", "CyclomaticComplexMethod", "LargeClass")
@@ -516,6 +516,20 @@ class NodeManagerImpl(
             // Keep the published myNodeNum consistent with whatever state survived the commit above. If the load was
             // discarded, the published value is whatever clear()/setMyNodeNum() left behind.
             myNodeNum.value = nodeState.value.localNodeNum
+        }
+    }
+
+    override fun resetPacketCounters() {
+        nodeState.update { state ->
+            var index = NodeIndex()
+            state.index.byNum.values.forEach { node ->
+                index =
+                    index.put(
+                        node.num,
+                        node.copy(packetCount = 0, packetWindowStart = 0, packetWindowCount = 0),
+                    )
+            }
+            state.copy(index = index, revision = state.revision + 1)
         }
     }
 
@@ -1172,7 +1186,7 @@ class NodeManagerImpl(
             User.Builder()
                 .also { wb ->
                     wb.id = userId
-                    wb.long_name = "Meshtastic ${userId.takeLast(GENERATED_NODE_NAME_SUFFIX_LENGTH)}"
+                    wb.long_name = "No NodeInfo ${userId.takeLast(GENERATED_NODE_NAME_SUFFIX_LENGTH)}"
                     wb.short_name = userId.takeLast(GENERATED_NODE_NAME_SUFFIX_LENGTH)
                     wb.hw_model = HardwareModel.UNSET
                 }

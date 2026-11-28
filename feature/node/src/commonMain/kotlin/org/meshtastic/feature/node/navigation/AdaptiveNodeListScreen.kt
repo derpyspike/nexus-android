@@ -51,5 +51,7 @@ fun AdaptiveNodeListScreen(
         navigateToMeshView = { num -> backStack.add(MapRoute.MeshHud(focusNodeNum = num)) },
         onEditName = { backStack.add(SettingsRoute.User) },
         navigateToCompass = { num -> backStack.add(NodesRoute.NodeDetail(num, openCompass = true)) },
+        onOpenTraceroutes = { backStack.add(NodesRoute.Traceroutes) },
+        onOpenTrafficStats = { backStack.add(NodesRoute.TrafficStats) },
     )
 }

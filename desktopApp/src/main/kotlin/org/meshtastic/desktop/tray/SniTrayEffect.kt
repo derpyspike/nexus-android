@@ -73,10 +73,14 @@ internal fun SniTrayEffect(
     tooltip: String,
     menuItems: List<TrayMenuItem>,
     onActivate: () -> Unit,
+    onShow: () -> Unit,
     onRegistrationChange: (Boolean) -> Unit,
 ) {
     val currentMenu by rememberUpdatedState(menuItems)
     val currentActivate by rememberUpdatedState(onActivate)
+    val currentShow by rememberUpdatedState(onShow)
+    // Read through a provider so status updates do not tear down and re-register the item on every change.
+    val currentTooltip by rememberUpdatedState(tooltip)
     val currentRegistrationChange by rememberUpdatedState(onRegistrationChange)
     val uiScope = rememberCoroutineScope()
 
@@ -87,7 +91,7 @@ internal fun SniTrayEffect(
     val iconRasters =
         remember(isDarkTheme) { loadTrayIconRasters(if (isDarkTheme) TRAY_ICON_LIGHT else TRAY_ICON_DARK) }
 
-    DisposableEffect(isDarkTheme, title, tooltip, iconRasters) {
+    DisposableEffect(isDarkTheme, title, iconRasters) {
         // Gates this effect's registration reports. uiScope outlives a keyed re-run, so without it an
         // install still in flight could land `registered = true` after onDispose had reported false,
         // leaving the close button trusting a tray already queued for teardown while its replacement was
@@ -102,10 +106,11 @@ internal fun SniTrayEffect(
                 SniTray.install(
                     appId = SNI_TRAY_APP_ID,
                     title = title,
-                    tooltip = tooltip,
+                    tooltip = { currentTooltip },
                     iconRasters = iconRasters,
                     menuProvider = { currentMenu },
                     onActivate = { uiScope.launch { currentActivate() } },
+                    onShow = { uiScope.launch { currentShow() } },
                     onItemClicked = { item -> uiScope.launch { item.onClick() } },
                     onRegistrationChange = { registered ->
                         if (reporting.get()) {

@@ -53,10 +53,12 @@ class NeighborInfoRequestGateTest {
             every { it.lastRequestNeighborTimes } returns MutableStateFlow(emptyMap())
         }
 
+    private val meshLogRepository = FakeMeshLogRepository()
+
     private val useCase =
         CommonGetNodeDetailsUseCase(
             nodeRepository = nodeRepository,
-            meshLogRepository = FakeMeshLogRepository(),
+            meshLogRepository = meshLogRepository,
             radioConfigRepository = radioConfigRepository,
             deviceHardwareRepository = FakeDeviceHardwareRepository(),
             deviceLinkRepository = mock(MockMode.autofill),
@@ -64,6 +66,7 @@ class NeighborInfoRequestGateTest {
             firmwareReleaseRepository = FakeFirmwareReleaseRepository(),
             nodeRequestActions = nodeRequestActions,
             localeUnitsProvider = FakeLocaleUnitsProvider(),
+            observeZeroHopTraceroutes = ObserveZeroHopTraceroutesUseCase(meshLogRepository, nodeRepository),
         )
 
     private fun radioNeighborInfo(enabled: Boolean) = radioConfigRepository.setDeviceProfile(

@@ -17,6 +17,7 @@
 package org.meshtastic.core.database.entity
 
 import kotlinx.coroutines.test.runTest
+import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
@@ -45,6 +46,43 @@ class ReactionKeyTest {
         val emojis = entity.toMessage(getNode).emojis
 
         assertEquals(1, emojis.size, "duplicate user+emoji keys crash the reaction list: $emojis")
+    }
+
+    @Test
+    fun `jenCore diagnostics survive the packet-to-message mapping`() = runTest {
+        val entity =
+            PacketEntity(
+                packet =
+                Packet(
+                    uuid = 1L,
+                    myNodeNum = MY_NODE_NUM,
+                    port_num = 1,
+                    contact_key = "0^all",
+                    received_time = 1_000L,
+                    read = true,
+                    data =
+                    DataPacket(
+                        bytes = null,
+                        dataType = 1,
+                        from = "!abcd1234",
+                        time = 1_000L,
+                        jenCoreFlags = 0x3AA9,
+                        jenCoreRelayNode = 0xAB12,
+                        jenCorePath =
+                        byteArrayOf(0xC7.toByte(), 0xF7.toByte(), 0x10, 0x07, 0x74, 0x61).toByteString(),
+                    ),
+                    packetId = PACKET_ID,
+                ),
+                reactions = emptyList(),
+            )
+
+        val metadata = entity.toMessage(getNode).jenCoreMetadata
+
+        assertEquals(0x3AA9, metadata?.flags)
+        assertEquals(0xAB12, metadata?.relayNode)
+        assertEquals("c7f710077461", metadata?.path?.hex())
+        assertEquals(2, metadata?.hashSize)
+        assertEquals(3, metadata?.pathHops)
     }
 
     @Test

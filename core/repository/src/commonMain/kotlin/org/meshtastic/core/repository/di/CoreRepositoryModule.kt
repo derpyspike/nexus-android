@@ -20,6 +20,8 @@ import org.koin.core.annotation.Module
 import org.koin.core.annotation.Provided
 import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
+import org.meshtastic.core.common.di.ServiceScope
+import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.HomoglyphPrefs
 import org.meshtastic.core.repository.MeshBeaconPrefs
@@ -29,7 +31,12 @@ import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.NodeRestartTracker
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PlatformAnalytics
+import org.meshtastic.core.repository.QuietTraceroutes
+import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioController
+import org.meshtastic.core.repository.UiPrefs
+import org.meshtastic.core.repository.usecase.ScheduledSendManager
+import org.meshtastic.core.repository.usecase.ScheduledSendManagerImpl
 import org.meshtastic.core.repository.usecase.SendMessageUseCase
 import org.meshtastic.core.repository.usecase.SendMessageUseCaseImpl
 
@@ -64,4 +71,15 @@ class CoreRepositoryModule {
         messageQueue,
         analytics,
     )
+
+    @Single
+    fun provideScheduledSendManager(
+        @Provided uiPrefs: UiPrefs,
+        sendMessageUseCase: SendMessageUseCase,
+        @Provided radioConfigRepository: RadioConfigRepository,
+        @Provided scope: ServiceScope,
+    ): ScheduledSendManager =
+        ScheduledSendManagerImpl(uiPrefs, sendMessageUseCase, radioConfigRepository, scope) { nowMillis }
+
+    @Single fun provideQuietTraceroutes(): QuietTraceroutes = QuietTraceroutes()
 }

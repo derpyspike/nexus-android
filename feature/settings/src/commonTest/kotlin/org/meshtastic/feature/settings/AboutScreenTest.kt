@@ -52,8 +52,8 @@ class AboutScreenTest {
         // Top app bar
         onNodeWithText("About").assertIsDisplayed()
 
-        // What is Meshtastic section
-        onNodeWithText("What is Meshtastic?").assertIsDisplayed()
+        // What is Jentastic section
+        onNodeWithText("What is Jentastic?").assertIsDisplayed()
         onNodeWithText(
             "An open source, off-grid, decentralized, mesh network that runs on affordable, low-power radios.",
         )
@@ -63,8 +63,8 @@ class AboutScreenTest {
         onNodeWithText("Apps").assertIsDisplayed()
         onNodeWithText("Need Hardware?").assertIsDisplayed()
         onNodeWithText(
-            "Meshtastic requires a compatible device. Our backers and partners offer ready-to-use hardware. " +
-                "Here are some of the most popular options.",
+            "Jentastic requires a compatible Meshtastic® device. Ready-to-use hardware is available from " +
+                "Meshtastic's backers and partners. Here are some of the most popular options.",
         )
             .assertIsDisplayed()
         onNodeWithText("GitHub Repository").assertIsDisplayed()
@@ -79,7 +79,8 @@ class AboutScreenTest {
         onNodeWithText("License").performScrollTo().assertIsDisplayed()
 
         // Copyright footer
-        onNodeWithText("Meshtastic® Copyright Meshtastic LLC").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Jennifer Sanchez", substring = true).performScrollTo().assertIsDisplayed()
+        onNodeWithText("Based on Meshtastic-Android", substring = true).assertIsDisplayed()
         onNodeWithText(
             "Free software under the GNU General Public License v3, with no warranty. " +
                 "You may redistribute it under the same license.",

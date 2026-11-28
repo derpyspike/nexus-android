@@ -21,6 +21,7 @@ import org.meshtastic.core.navigation.TopLevelDestination
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.ic_forum
 import org.meshtastic.core.resources.ic_map
+import org.meshtastic.core.resources.ic_mesh_radio
 import org.meshtastic.core.resources.ic_nodes
 import org.meshtastic.core.resources.ic_settings
 import org.meshtastic.core.resources.ic_wifi
@@ -31,6 +32,7 @@ val TopLevelDestination.icon: DrawableResource
         when (this) {
             TopLevelDestination.Messages -> Res.drawable.ic_forum
             TopLevelDestination.Nodes -> Res.drawable.ic_nodes
+            TopLevelDestination.JenCore -> Res.drawable.ic_mesh_radio
             TopLevelDestination.Map -> Res.drawable.ic_map
             TopLevelDestination.Settings -> Res.drawable.ic_settings
             TopLevelDestination.Connect -> Res.drawable.ic_wifi

@@ -119,9 +119,14 @@ fun LoraSignalIndicator(
 
 /** Renders nothing when [snr] is absent — 0 dB is a real reading, so it must not stand in for "no reading". */
 @Composable
-fun Snr(snr: Float?, modifier: Modifier = Modifier, modemPreset: ModemPreset? = LocalModemPreset.current) {
+fun Snr(
+    snr: Float?,
+    modifier: Modifier = Modifier,
+    modemPreset: ModemPreset? = LocalModemPreset.current,
+    colorOverride: Color? = null,
+) {
     if (snr == null) return
-    val color: Color = determineSignalQuality(snr, modemPreset).color.invoke()
+    val color: Color = colorOverride ?: determineSignalQuality(snr, modemPreset).color.invoke()
 
     Text(
         modifier = modifier,
@@ -131,17 +136,24 @@ fun Snr(snr: Float?, modifier: Modifier = Modifier, modemPreset: ModemPreset? = 
     )
 }
 
+/** The quality band [rssi] falls in, the same bands the node list uses. */
+fun rssiQuality(rssi: Int): Quality = when {
+    rssi > RSSI_GOOD_THRESHOLD -> Quality.GOOD
+    rssi > RSSI_FAIR_THRESHOLD -> Quality.FAIR
+    rssi > RSSI_BAD_THRESHOLD -> Quality.BAD
+    else -> Quality.NONE
+}
+
 /** Renders nothing when [rssi] is absent — 0 dBm is a real reading, so it must not stand in for "no reading". */
 @Composable
-fun Rssi(rssi: Int?, modifier: Modifier = Modifier, label: String = stringResource(Res.string.rssi)) {
+fun Rssi(
+    rssi: Int?,
+    modifier: Modifier = Modifier,
+    label: String = stringResource(Res.string.rssi),
+    colorOverride: Color? = null,
+) {
     if (rssi == null) return
-    val color: Color =
-        when {
-            rssi > RSSI_GOOD_THRESHOLD -> Quality.GOOD.color.invoke()
-            rssi > RSSI_FAIR_THRESHOLD -> Quality.FAIR.color.invoke()
-            rssi > RSSI_BAD_THRESHOLD -> Quality.BAD.color.invoke()
-            else -> Quality.NONE.color.invoke()
-        }
+    val color: Color = colorOverride ?: rssiQuality(rssi).color.invoke()
     Text(
         modifier = modifier,
         text = "$label ${MetricFormatter.rssi(rssi)}",

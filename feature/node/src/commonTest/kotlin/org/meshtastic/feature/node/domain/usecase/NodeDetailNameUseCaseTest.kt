@@ -47,10 +47,12 @@ class NodeDetailNameUseCaseTest {
             every { it.lastRequestNeighborTimes } returns MutableStateFlow(emptyMap())
         }
 
+    private val meshLogRepository = FakeMeshLogRepository()
+
     private val useCase =
         CommonGetNodeDetailsUseCase(
             nodeRepository = nodeRepository,
-            meshLogRepository = FakeMeshLogRepository(),
+            meshLogRepository = meshLogRepository,
             radioConfigRepository = FakeRadioConfigRepository(),
             deviceHardwareRepository = FakeDeviceHardwareRepository(),
             deviceLinkRepository = mock(MockMode.autofill),
@@ -58,6 +60,7 @@ class NodeDetailNameUseCaseTest {
             firmwareReleaseRepository = FakeFirmwareReleaseRepository(),
             nodeRequestActions = nodeRequestActions,
             localeUnitsProvider = FakeLocaleUnitsProvider(),
+            observeZeroHopTraceroutes = ObserveZeroHopTraceroutesUseCase(meshLogRepository, nodeRepository),
         )
 
     private suspend fun nodeNameFor(longName: String, displayName: String): UiText {

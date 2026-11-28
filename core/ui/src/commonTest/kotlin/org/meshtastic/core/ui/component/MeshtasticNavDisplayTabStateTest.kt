@@ -39,6 +39,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import org.meshtastic.core.navigation.ConnectionsRoute
 import org.meshtastic.core.navigation.ContactsRoute
+import org.meshtastic.core.navigation.JenCoreRoute
 import org.meshtastic.core.navigation.MapRoute
 import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.NodesRoute
@@ -203,6 +204,7 @@ class MeshtasticNavDisplayTabStateTest {
             Button(onClick = { backStack.add(NodesRoute.NodeDetail(destNum = 1)) }) { Text("map tab") }
         }
         entry<ContactsRoute.Contacts> { Text("messages tab") }
+        entry<JenCoreRoute.JenCore> { Text("jencore tab") }
         entry<SettingsRoute.Settings> { Text("settings tab") }
         entry<ConnectionsRoute.Connections> { Text("connections tab") }
     }

@@ -22,6 +22,7 @@ import org.meshtastic.core.common.util.GPSFormat
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.common.util.bearing
+import org.meshtastic.core.common.util.crc32
 import org.meshtastic.core.common.util.latLongToMeter
 import org.meshtastic.core.model.util.onlineTimeThreshold
 import org.meshtastic.core.model.util.toDistanceString
@@ -56,6 +57,15 @@ data class Node(
     val channel: Int = 0,
     val viaMqtt: Boolean = false,
     val hopsAway: Int = -1,
+    /** Hop limit the node's last packet started with, so the UI can show used/start. 0 when unknown. */
+    val hopStart: Int = 0,
+    /** Last relay node reported for this node's packets (low byte, 0 = none). */
+    val relayNode: Int? = null,
+    /** Nexus receiver diagnostics from the last direct packet; null when absent. */
+    val frequencyError: Float? = null,
+    val codingRate: Int? = null,
+    /** `Data.bitfield` bit 0 on the last packet; null on firmware that does not report it. */
+    val okToMqtt: Boolean? = null,
     val isFavorite: Boolean = false,
     val isIgnored: Boolean = false,
     val isMuted: Boolean = false,
@@ -89,6 +99,14 @@ data class Node(
     val keyMatch: Boolean = true,
     /** The key a mismatch refused, kept so the warning can name it. Null whenever [keyMatch] is true. */
     val newPublicKey: ByteString? = null,
+    /** Lifetime packets received from this node, until the counters are reset. */
+    val packetCount: Long = 0,
+    /** Epoch seconds when the current rate window started, or 0 when no window is open. */
+    val packetWindowStart: Int = 0,
+    /** Packets received from this node in [packetWindowStart]'s window. */
+    val packetWindowCount: Int = 0,
+    /** True once any packet from this node carried the JenCore `jc_flags` bit. */
+    val isJenCore: Boolean = false,
 ) {
     val capabilities: Capabilities by lazy { Capabilities(metadata?.firmware_version) }
 
@@ -124,6 +142,17 @@ data class Node(
 
     val hasPKC
         get() = (publicKey ?: user.public_key).size > 0
+
+    /**
+     * True when this node's number is the canonical `crc32(public_key)` value firmware 2.8 assigns when it mints its
+     * PKI identity (NodeDB::createNewIdentity). A canonical number is positive evidence of 2.8+ even when the node's
+     * metadata has not arrived yet.
+     */
+    val hasCanonicalNum: Boolean
+        get() {
+            val key = publicKey ?: user.public_key
+            return key.size == PUBLIC_KEY_SIZE && key != ERROR_BYTE_STRING && key.crc32().toInt() == num
+        }
 
     /**
      * True when a different public key has arrived for this node than the one on file.

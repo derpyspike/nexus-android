@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -61,14 +63,18 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.collections.immutable.toImmutableList
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.common.util.meshviewPacketUrl
 import org.meshtastic.core.repository.MeshLogRetention
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.action_view_on_meshview
 import org.meshtastic.core.resources.debug_clear
 import org.meshtastic.core.resources.debug_decoded_payload
 import org.meshtastic.core.resources.debug_logs_export
@@ -84,15 +90,20 @@ import org.meshtastic.core.resources.log_retention_days_quantity
 import org.meshtastic.core.resources.log_retention_days_summary
 import org.meshtastic.core.resources.log_retention_hours
 import org.meshtastic.core.resources.log_retention_never
+import org.meshtastic.core.resources.meshview_base_url
+import org.meshtastic.core.resources.meshview_base_url_summary
 import org.meshtastic.core.ui.component.CopyIconButton
 import org.meshtastic.core.ui.component.DropDownPreference
+import org.meshtastic.core.ui.component.EditTextPreference
 import org.meshtastic.core.ui.component.MainAppBar
 import org.meshtastic.core.ui.component.MeshtasticResourceDialog
 import org.meshtastic.core.ui.component.SwitchPreference
 import org.meshtastic.core.ui.icon.Delete
+import org.meshtastic.core.ui.icon.Language
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Settings
 import org.meshtastic.core.ui.theme.AnnotationColor
+import org.meshtastic.core.ui.util.rememberOpenUrl
 import org.meshtastic.feature.settings.debugging.DebugViewModel.UiMeshLog
 
 // No end-of-line anchor: Wire's toString is single-line, so annotations land mid-line
@@ -108,6 +119,8 @@ fun DebugScreen(onNavigateUp: () -> Unit, viewModel: DebugViewModel) {
     val searchState by viewModel.searchState.collectAsStateWithLifecycle()
     val filterTexts by viewModel.filterTexts.collectAsStateWithLifecycle()
     val selectedLogId by viewModel.selectedLogId.collectAsStateWithLifecycle()
+    val meshviewBaseUrl by viewModel.meshviewBaseUrl.collectAsStateWithLifecycle()
+    val openUrl = rememberOpenUrl()
     val searchTerms = remember(searchState.searchText) { compileSearchTerms(searchState.searchText) }
 
     var filterMode by remember { mutableStateOf(FilterMode.OR) }
@@ -223,12 +236,14 @@ fun DebugScreen(onNavigateUp: () -> Unit, viewModel: DebugViewModel) {
                     }
                 }
                 items(filteredLogs, key = { it.uuid }) { log ->
+                    val meshviewUrl = log.packetId?.let { meshviewPacketUrl(meshviewBaseUrl, it) }
                     DebugItem(
                         modifier = Modifier.animateItem(),
                         log = log,
                         searchTerms = searchTerms,
                         isSelected = selectedLogId == log.uuid,
                         onLogClick = { viewModel.setSelectedLogId(if (selectedLogId == log.uuid) null else log.uuid) },
+                        onOpenMeshview = meshviewUrl?.let { url -> { openUrl(url) } },
                     )
                 }
             }
@@ -240,6 +255,7 @@ fun DebugScreen(onNavigateUp: () -> Unit, viewModel: DebugViewModel) {
 private fun DebugLogSettings(viewModel: DebugViewModel) {
     val retentionDays = viewModel.retentionDays.collectAsStateWithLifecycle().value
     val loggingEnabled = viewModel.loggingEnabled.collectAsStateWithLifecycle().value
+    val meshviewBaseUrl by viewModel.meshviewBaseUrl.collectAsStateWithLifecycle()
 
     Column(
         modifier =
@@ -271,6 +287,17 @@ private fun DebugLogSettings(viewModel: DebugViewModel) {
             onCheckedChange = { viewModel.setLoggingEnabled(it) },
             summary = stringResource(Res.string.debug_store_logs_summary),
         )
+
+        EditTextPreference(
+            title = stringResource(Res.string.meshview_base_url),
+            value = meshviewBaseUrl,
+            enabled = true,
+            isError = meshviewPacketUrl(meshviewBaseUrl, 1) == null,
+            keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions.Default,
+            onValueChanged = viewModel::setMeshviewBaseUrl,
+            summary = stringResource(Res.string.meshview_base_url_summary),
+        )
     }
 }
 
@@ -281,6 +308,7 @@ internal fun DebugItem(
     searchTerms: List<Regex> = emptyList(),
     isSelected: Boolean = false,
     onLogClick: () -> Unit = {},
+    onOpenMeshview: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -306,7 +334,13 @@ internal fun DebugItem(
             Column(
                 modifier = Modifier.padding(if (isSelected) 12.dp else 8.dp).fillMaxWidth().clickable { onLogClick() },
             ) {
-                DebugItemHeader(log = log, searchTerms = searchTerms, isSelected = isSelected, theme = colorScheme)
+                DebugItemHeader(
+                    log = log,
+                    searchTerms = searchTerms,
+                    isSelected = isSelected,
+                    theme = colorScheme,
+                    onOpenMeshview = onOpenMeshview,
+                )
                 val messageAnnotatedString = rememberAnnotatedLogMessage(log, searchTerms)
                 Text(
                     text = messageAnnotatedString,
@@ -333,7 +367,13 @@ internal fun DebugItem(
 }
 
 @Composable
-private fun DebugItemHeader(log: UiMeshLog, searchTerms: List<Regex>, isSelected: Boolean, theme: ColorScheme) {
+private fun DebugItemHeader(
+    log: UiMeshLog,
+    searchTerms: List<Regex>,
+    isSelected: Boolean,
+    theme: ColorScheme,
+    onOpenMeshview: (() -> Unit)? = null,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(bottom = if (isSelected) 12.dp else 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -350,6 +390,14 @@ private fun DebugItemHeader(log: UiMeshLog, searchTerms: List<Regex>, isSelected
                 color = theme.onSurface,
             ),
         )
+        if (onOpenMeshview != null) {
+            IconButton(onClick = onOpenMeshview, modifier = Modifier.padding(start = 8.dp)) {
+                Icon(
+                    imageVector = MeshtasticIcons.Language,
+                    contentDescription = stringResource(Res.string.action_view_on_meshview),
+                )
+            }
+        }
         // Sanitised exactly like the file export — this text gets pasted into public issue trackers just as often, so
         // it must not carry key material either. Marked sensitive so the OS does not surface it in a paste preview.
         val fullLogText = remember(log.logMessage, log.decodedPayload) { formatLogEntryForCopy(log) }

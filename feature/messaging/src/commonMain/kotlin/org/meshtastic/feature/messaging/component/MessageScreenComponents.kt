@@ -134,6 +134,7 @@ import org.meshtastic.core.ui.icon.Visibility
 import org.meshtastic.core.ui.icon.VisibilityOff
 import org.meshtastic.feature.messaging.DeliveryInfo
 import org.meshtastic.feature.messaging.TranslationDialogState
+import org.meshtastic.feature.messaging.showsRepeatedBy
 import org.meshtastic.proto.ChannelSet
 
 // region ── ScrollToBottomFab ──
@@ -709,6 +710,7 @@ fun MessageStatusDialog(
     onResend: () -> Unit,
     onDismiss: () -> Unit,
     isDirectMessage: Boolean = false,
+    ackSummary: String? = null,
     relayNodeLabel: String? = null,
 ) {
     val (title, text) = message.getStatusStringRes(isDirectMessage)
@@ -716,8 +718,10 @@ fun MessageStatusDialog(
     DeliveryInfo(
         title = title,
         resendOption = resendOption,
-        text = text,
+        text = text.takeIf { !message.showsRepeatedBy() },
         detail = message.getStatusDetailRes(),
+        ackCount = message.acks.size,
+        ackSummary = ackSummary,
         relays = message.relays,
         relay = relayNodeLabel?.let { stringResource(relayRes, it) },
         onConfirm = onResend,

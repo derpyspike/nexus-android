@@ -29,6 +29,9 @@ interface NodeInfoWriteDataSource {
 
     suspend fun clearNodeDB(preserveFavorites: Boolean)
 
+    /** Zeroes every node's packet counters without touching identity, JenCore flags or history. */
+    suspend fun resetPacketCounters()
+
     suspend fun clearMyNodeInfo()
 
     suspend fun deleteNodeAndMetadata(num: Int)

@@ -53,6 +53,9 @@ import org.meshtastic.core.repository.QueryController
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.UiText
 import org.meshtastic.core.resources.connect_radio_for_remote_admin
+import org.meshtastic.core.resources.nexus_channel_missing
+import org.meshtastic.core.resources.nexus_command_refused
+import org.meshtastic.core.resources.nexus_command_sent
 import org.meshtastic.core.resources.remote_admin_unreachable
 import org.meshtastic.core.resources.request_metadata
 import org.meshtastic.core.ui.util.SnackbarManager
@@ -60,14 +63,20 @@ import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 import org.meshtastic.feature.node.component.NodeMenuAction
 import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
+import org.meshtastic.feature.node.domain.usecase.NexusCommandSendResult
+import org.meshtastic.feature.node.domain.usecase.SendNexusCommandUseCase
 import org.meshtastic.feature.node.metrics.EnvironmentMetricsState
 import org.meshtastic.feature.node.model.LogsType
 import org.meshtastic.feature.node.model.MetricsState
+import org.meshtastic.feature.node.model.NexusCommand
 import org.meshtastic.proto.Routing
 
 private const val QUEUE_REJECTION_LOG_MESSAGE = "Node-detail request rejected by outbound packet queue"
 private const val LOCAL_NODE_UNAVAILABLE_LOG_MESSAGE =
     "Node-detail request deferred until local node identity is available"
+
+/** A configured channel a traceroute or position request can be sent on. */
+data class RequestChannel(val index: Int, val name: String)
 
 // Raised by our own node when it cannot encrypt to the target, so they say more than "unreachable".
 private val LOCAL_KEY_ERRORS = setOf(Routing.Error.PKI_FAILED.value, Routing.Error.PKI_SEND_FAIL_PUBLIC_KEY.value)
@@ -99,6 +108,8 @@ data class NodeDetailUiState(
      * conversation instead of the thread the message action was kept visible for.
      */
     val existingContactKey: String? = null,
+    /** The radio's configured channels, offered when a request should go out on a chosen one. */
+    val channels: List<RequestChannel> = emptyList(),
 ) {
     /** True when a direct-message thread with this node already exists, keyed either legacy or PKI. */
     val hasConversation: Boolean
@@ -116,6 +127,7 @@ class NodeDetailViewModel(
     private val nodeManagementActions: NodeManagementActions,
     private val nodeRequestActions: NodeRequestActions,
     private val queryController: QueryController,
+    private val sendNexusCommandUseCase: SendNexusCommandUseCase,
     private val getNodeDetailsUseCase: GetNodeDetailsUseCase,
     private val packetRepository: PacketRepository,
     private val ensureRemoteAdminSession: EnsureRemoteAdminSessionUseCase,
@@ -210,7 +222,11 @@ class NodeDetailViewModel(
 
             is NodeMenuAction.RequestPosition ->
                 safeLaunch(tag = "requestPosition") {
-                    nodeRequestActions.requestPosition(action.node.num, action.node.effectiveLongName)
+                    nodeRequestActions.requestPosition(
+                        destNum = action.node.num,
+                        longName = action.node.effectiveLongName,
+                        channel = action.channel,
+                    )
                 }
 
             is NodeMenuAction.RequestTelemetry ->
@@ -220,7 +236,7 @@ class NodeDetailViewModel(
 
             is NodeMenuAction.TraceRoute ->
                 safeLaunch(tag = "requestTraceroute") {
-                    nodeRequestActions.requestTraceroute(action.node.num, action.node.effectiveLongName)
+                    nodeRequestActions.requestTraceroute(action.node.num, action.node.effectiveLongName, action.channel)
                 }
 
             else -> {}
@@ -294,6 +310,20 @@ class NodeDetailViewModel(
 
     fun setNodeNotes(nodeNum: Int, notes: String) {
         safeLaunch(tag = "setNodeNotes") { nodeManagementActions.setNodeNotes(nodeNum, notes) }
+    }
+
+    /**
+     * Sends a targeted Nexus command as a broadcast on the first channel named "Jenny", or "Nexus" when no Jenny
+     * channel exists. The firmware's targeted dispatch only runs the command on the node whose ID is in the payload.
+     */
+    fun sendNexusCommand(nodeNum: Int, command: NexusCommand) = safeLaunch(tag = "sendNexusCommand") {
+        val text =
+            when (sendNexusCommandUseCase(command.format(nodeNum))) {
+                NexusCommandSendResult.SENT -> Res.string.nexus_command_sent
+                NexusCommandSendResult.REFUSED -> Res.string.nexus_command_refused
+                NexusCommandSendResult.CHANNEL_MISSING -> Res.string.nexus_channel_missing
+            }
+        snackbarManager.showSnackbar(resolveUiText(UiText.Resource(text)))
     }
 
     fun setNodeDisplayName(nodeNum: Int, displayName: String) {

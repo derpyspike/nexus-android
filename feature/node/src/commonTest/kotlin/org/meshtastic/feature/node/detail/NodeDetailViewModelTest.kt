@@ -50,6 +50,9 @@ import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.QueryController
 import org.meshtastic.feature.node.component.NodeMenuAction
 import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
+import org.meshtastic.feature.node.domain.usecase.NexusCommandSendResult
+import org.meshtastic.feature.node.domain.usecase.SendNexusCommandUseCase
+import org.meshtastic.feature.node.model.NexusCommand
 import org.meshtastic.proto.Routing
 import org.meshtastic.proto.User
 import kotlin.test.AfterTest
@@ -66,6 +69,7 @@ class NodeDetailViewModelTest {
     private val nodeManagementActions: NodeManagementActions = mock()
     private val nodeRequestActions: NodeRequestActions = mock()
     private val queryController: QueryController = mock()
+    private val sendNexusCommandUseCase: SendNexusCommandUseCase = mock()
     private val getNodeDetailsUseCase: GetNodeDetailsUseCase = mock()
     private val packetRepository: PacketRepository = mock()
     private val ensureRemoteAdminSession: EnsureRemoteAdminSessionUseCase = mock()
@@ -88,6 +92,7 @@ class NodeDetailViewModelTest {
         nodeManagementActions = nodeManagementActions,
         nodeRequestActions = nodeRequestActions,
         queryController = queryController,
+        sendNexusCommandUseCase = sendNexusCommandUseCase,
         getNodeDetailsUseCase = getNodeDetailsUseCase,
         packetRepository = packetRepository,
         ensureRemoteAdminSession = ensureRemoteAdminSession,
@@ -151,6 +156,19 @@ class NodeDetailViewModelTest {
         viewModel.handleNodeMenuAction(NodeMenuAction.TraceRoute(node))
 
         verifySuspend { nodeRequestActions.requestTraceroute(1234, "Test Node") }
+    }
+
+    @Test
+    fun `channel requests carry the picked channel index`() = runTest(testDispatcher) {
+        val node = Node(num = 1234, user = User.Builder().also { wb -> wb.long_name = "Test Node" }.build())
+        everySuspend { nodeRequestActions.requestTraceroute(any(), any(), any()) } returns Unit
+        everySuspend { nodeRequestActions.requestPosition(any(), any(), any(), any()) } returns Unit
+
+        viewModel.handleNodeMenuAction(NodeMenuAction.TraceRoute(node, channel = 2))
+        viewModel.handleNodeMenuAction(NodeMenuAction.RequestPosition(node, channel = 1))
+
+        verifySuspend { nodeRequestActions.requestTraceroute(1234, "Test Node", 2) }
+        verifySuspend { nodeRequestActions.requestPosition(1234, "Test Node", any(), 1) }
     }
 
     @Test
@@ -249,5 +267,15 @@ class NodeDetailViewModelTest {
 
         assertEquals(listOf(NODE_REQUEST_SEND_FAILED_TEXT, NODE_REQUEST_SEND_FAILED_TEXT), snackbarManager.messages)
         verifySuspend(exactly(2)) { ensureRemoteAdminSession(1234) }
+    }
+
+    @Test
+    fun `sendNexusCommand sends the targeted command through the shared sender`() = runTest(testDispatcher) {
+        everySuspend { sendNexusCommandUseCase.invoke(any()) } returns NexusCommandSendResult.SENT
+
+        viewModel.sendNexusCommand(1234, NexusCommand.RSSI)
+        runCurrent()
+
+        verifySuspend { sendNexusCommandUseCase.invoke("/nexus-device !000004d2 rssi") }
     }
 }

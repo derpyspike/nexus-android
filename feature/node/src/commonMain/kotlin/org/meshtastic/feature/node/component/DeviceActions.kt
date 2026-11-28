@@ -62,6 +62,7 @@ import org.meshtastic.core.ui.icon.QrCode2
 import org.meshtastic.core.ui.icon.VolumeMute
 import org.meshtastic.core.ui.icon.VolumeOff
 import org.meshtastic.core.ui.icon.VolumeUp
+import org.meshtastic.feature.node.detail.RequestChannel
 import org.meshtastic.feature.node.model.LogsType
 import org.meshtastic.feature.node.model.NodeDetailAction
 import org.meshtastic.proto.Telemetry
@@ -81,6 +82,7 @@ fun DeviceActions(
     hasConversation: Boolean = false,
     airQualityHistory: List<Telemetry> = emptyList(),
     trackedInLiveUpdate: Boolean? = null,
+    channels: List<RequestChannel> = emptyList(),
     canRequestNeighborInfo: Boolean = false,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -115,6 +117,7 @@ fun DeviceActions(
             onAction = onAction,
             isLocal = isLocal,
             airQualityHistory = airQualityHistory,
+            channels = channels,
             canRequestNeighborInfo = canRequestNeighborInfo,
         )
     }

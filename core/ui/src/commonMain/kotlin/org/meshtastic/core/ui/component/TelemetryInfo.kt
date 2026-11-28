@@ -287,7 +287,13 @@ fun RoleInfo(role: String, modifier: Modifier = Modifier, contentColor: Color = 
 }
 
 @Composable
-fun NodeIdInfo(id: String, modifier: Modifier = Modifier, contentColor: Color = MaterialTheme.colorScheme.onSurface) {
+fun NodeIdInfo(
+    id: String,
+    modifier: Modifier = Modifier,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    firmwareVersion: String? = null,
+    isCanonicalNum: Boolean = false,
+) {
     IconInfo(
         modifier = modifier,
         icon = MeshtasticIcons.NodeId,
@@ -295,7 +301,9 @@ fun NodeIdInfo(id: String, modifier: Modifier = Modifier, contentColor: Color = 
         text = id,
         style = MaterialTheme.typography.labelSmall,
         contentColor = contentColor,
-    )
+    ) {
+        FirmwareVersionBadge(firmwareVersion = firmwareVersion, isCanonicalNum = isCanonicalNum)
+    }
 }
 
 @Composable

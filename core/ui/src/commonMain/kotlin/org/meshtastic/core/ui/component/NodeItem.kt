@@ -55,34 +55,55 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.vectorResource
 import org.meshtastic.core.common.util.MeasurementSystem
 import org.meshtastic.core.common.util.MetricFormatter
+import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.isUnmessageableRole
+import org.meshtastic.core.model.packetCountToday
 import org.meshtastic.core.model.util.toDistanceString
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.air_utilization
 import org.meshtastic.core.resources.channel_utilization
+import org.meshtastic.core.resources.coding_rate
 import org.meshtastic.core.resources.current
 import org.meshtastic.core.resources.elevation_suffix
+import org.meshtastic.core.resources.frequency_error
 import org.meshtastic.core.resources.node_list_click_label
 import org.meshtastic.core.resources.node_list_long_click_label
 import org.meshtastic.core.resources.node_not_heard_on_current_lora
+import org.meshtastic.core.resources.node_packet_count
+import org.meshtastic.core.resources.node_packet_today
+import org.meshtastic.core.resources.not_ok_to_mqtt
+import org.meshtastic.core.resources.not_ok_to_mqtt_emoji
+import org.meshtastic.core.resources.ok_to_mqtt
+import org.meshtastic.core.resources.ok_to_mqtt_emoji
+import org.meshtastic.core.resources.relay_node
 import org.meshtastic.core.resources.signal_quality
 import org.meshtastic.core.resources.unknown_username
 import org.meshtastic.core.resources.voltage
 import org.meshtastic.core.ui.icon.AirUtilization
 import org.meshtastic.core.ui.icon.ChannelUtilization
+import org.meshtastic.core.ui.icon.Chart
 import org.meshtastic.core.ui.icon.MapCompass
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Notes
+import org.meshtastic.core.ui.icon.Route
 import org.meshtastic.core.ui.icon.SignalOff
+import org.meshtastic.core.ui.icon.Speed
+import org.meshtastic.core.ui.icon.Upload
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
 import org.meshtastic.core.ui.util.LocalModemPreset
 
 private const val GRID_COLUMNS = 3
+
+/** `relay_node` only carries the low byte of the relay's node number. */
+private const val RELAY_NODE_MASK = 0xFF
+
+/** Nexus reports the raw LoRa header rate; the display denominator is that value + 4. */
+private const val CODING_RATE_DISPLAY_OFFSET = 4
 
 const val NODE_ITEM_ELEVATION_TAG = "NodeItemElevation"
 
@@ -101,6 +122,8 @@ fun NodeItem(
     isActive: Boolean = false,
     showTelemetry: Boolean = true,
     deviceImageUrl: String? = null,
+    /** Full node list, used to turn a raw relay byte into a short name. */
+    nodes: List<Node> = emptyList(),
 ) {
     val originalLongName = thatNode.effectiveLongName.ifEmpty { stringResource(Res.string.unknown_username) }
     val isMuted = remember(thatNode) { thatNode.isMuted }
@@ -108,6 +131,16 @@ fun NodeItem(
     val isFavorite = thatNode.isFavorite
 
     val isThisNode = remember(thisNode, thatNode) { thisNode?.num == thatNode.num }
+    val relayLabel =
+        remember(thatNode.relayNode, thatNode.hopsAway, thatNode.viaMqtt, nodes, thisNode?.num) {
+            thatNode.relayNode
+                ?.takeIf { it != 0 && thatNode.hopsAway > 0 && !thatNode.viaMqtt }
+                ?.let { id ->
+                    val hex = (id and RELAY_NODE_MASK).toString(16).uppercase().padStart(2, '0')
+                    val shortName = Node.getRelayNode(id, nodes, thisNode?.num)?.user?.short_name
+                    if (shortName.isNullOrBlank()) "0x$hex" else "$shortName 0x$hex"
+                }
+        }
     val system = distanceUnits
     val distance =
         remember(thisNode, thatNode, system) {
@@ -221,7 +254,12 @@ fun NodeItem(
                 contentColor = contentColor,
             )
 
-            NodeSignalRow(thatNode = thatNode, isThisNode = isThisNode, contentColor = contentColor)
+            NodeSignalRow(
+                thatNode = thatNode,
+                isThisNode = isThisNode,
+                contentColor = contentColor,
+                relayLabel = relayLabel,
+            )
 
             if (showTelemetry) {
                 val sensorItems = gatherSensors(thatNode, tempInFahrenheit, contentColor)
@@ -287,7 +325,7 @@ private fun NodeBatteryPositionRow(
 // signalChip is assigned once while the list is built, in the same composition that reads it.
 @Suppress("CyclomaticComplexMethod", "LongMethod", "VarsWithoutStateBacking")
 @Composable
-private fun NodeSignalRow(thatNode: Node, isThisNode: Boolean, contentColor: Color) {
+private fun NodeSignalRow(thatNode: Node, isThisNode: Boolean, contentColor: Color, relayLabel: String? = null) {
     // The signal pill bundles SNR + RSSI + quality into one row. It's wider than a 1/3 grid cell, so it renders on
     // its own line at natural width; the short metrics flow in the grid.
     var signalChip: (@Composable () -> Unit)? = null
@@ -313,32 +351,98 @@ private fun NodeSignalRow(thatNode: Node, isThisNode: Boolean, contentColor: Col
                     )
                 }
             } else {
-                if (thatNode.hopsAway > 0) {
-                    add { HopsInfo(hops = thatNode.hopsAway, contentColor = contentColor) }
-                } else if (thatNode.hopsAway == 0 && !thatNode.viaMqtt) {
-                    val snr = thatNode.snrOrNull
-                    val rssi = thatNode.rssiOrNull
-                    if (snr != null || rssi != null) {
-                        signalChip = {
-                            // Full-width row: SNR left, RSSI center, quality right.
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Snr(snr)
-                                Rssi(rssi)
-                                if (snr != null) {
-                                    val quality = determineSignalQuality(snr, LocalModemPreset.current)
-                                    IconInfo(
-                                        icon = vectorResource(quality.icon),
-                                        contentDescription = stringResource(Res.string.signal_quality),
-                                        contentColor = quality.color.invoke(),
-                                        text = stringResource(quality.nameRes),
-                                    )
-                                }
+                val snr = thatNode.snrOrNull
+                val rssi = thatNode.rssiOrNull
+                if (!thatNode.viaMqtt && (snr != null || rssi != null)) {
+                    signalChip = {
+                        // Full-width row: SNR left, RSSI center, quality right.
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Snr(snr)
+                            Rssi(rssi)
+                            if (snr != null) {
+                                val quality = determineSignalQuality(snr, LocalModemPreset.current)
+                                IconInfo(
+                                    icon = vectorResource(quality.icon),
+                                    contentDescription = stringResource(Res.string.signal_quality),
+                                    contentColor = quality.color.invoke(),
+                                    text = stringResource(quality.nameRes),
+                                )
                             }
                         }
+                    }
+                }
+                if (thatNode.hopsAway > 0) {
+                    add {
+                        HopsInfo(hops = thatNode.hopsAway, hopStart = thatNode.hopStart, contentColor = contentColor)
+                    }
+                }
+                if (relayLabel != null) {
+                    add {
+                        IconInfo(
+                            icon = MeshtasticIcons.Route,
+                            contentDescription = stringResource(Res.string.relay_node),
+                            label = stringResource(Res.string.relay_node),
+                            text = relayLabel,
+                            contentColor = contentColor,
+                        )
+                    }
+                }
+                // Nexus diagnostics are only meaningful for a packet we heard directly.
+                if (!thatNode.viaMqtt && thatNode.hopsAway == 0) {
+                    thatNode.frequencyError?.let { frequencyError ->
+                        add {
+                            IconInfo(
+                                icon = MeshtasticIcons.Speed,
+                                contentDescription = stringResource(Res.string.frequency_error, ""),
+                                text =
+                                stringResource(
+                                    Res.string.frequency_error,
+                                    MetricFormatter.frequencyError(frequencyError),
+                                ),
+                                contentColor = contentColor,
+                            )
+                        }
+                    }
+                    thatNode.codingRate?.let { codingRate ->
+                        add {
+                            IconInfo(
+                                icon = MeshtasticIcons.Chart,
+                                contentDescription = stringResource(Res.string.coding_rate, 0),
+                                text = stringResource(Res.string.coding_rate, codingRate + CODING_RATE_DISPLAY_OFFSET),
+                                contentColor = contentColor,
+                            )
+                        }
+                    }
+                }
+                if (thatNode.packetCount > 0) {
+                    add {
+                        val today = thatNode.packetCountToday(nowSeconds.toInt())
+                        IconInfo(
+                            icon = MeshtasticIcons.Chart,
+                            contentDescription =
+                            stringResource(Res.string.node_packet_count, thatNode.packetCount.toInt()),
+                            label = stringResource(Res.string.node_packet_count, thatNode.packetCount.toInt()),
+                            text = "${thatNode.packetCount} · ${stringResource(Res.string.node_packet_today, today)}",
+                            contentColor = contentColor,
+                        )
+                    }
+                }
+                thatNode.okToMqtt?.let { okToMqtt ->
+                    add {
+                        IconInfo(
+                            icon = MeshtasticIcons.Upload,
+                            contentDescription =
+                            stringResource(if (okToMqtt) Res.string.ok_to_mqtt else Res.string.not_ok_to_mqtt),
+                            text =
+                            stringResource(
+                                if (okToMqtt) Res.string.ok_to_mqtt_emoji else Res.string.not_ok_to_mqtt_emoji,
+                            ),
+                            contentColor = contentColor,
+                        )
                     }
                 }
                 if (thatNode.channel > 0) {
@@ -591,6 +695,11 @@ private fun NodeItemFooter(thatNode: Node, contentColor: Color, deviceImageUrl: 
             contentColor = contentColor,
         )
         RoleInfo(role = thatNode.user.role, contentColor = contentColor)
-        NodeIdInfo(id = thatNode.user.id.ifEmpty { "???" }, contentColor = contentColor)
+        NodeIdInfo(
+            id = thatNode.user.id.ifEmpty { "???" },
+            contentColor = contentColor,
+            firmwareVersion = thatNode.metadata?.firmware_version,
+            isCanonicalNum = thatNode.hasCanonicalNum,
+        )
     }
 }

@@ -17,7 +17,12 @@
 package org.meshtastic.core.repository
 
 import kotlinx.coroutines.flow.Flow
+import org.meshtastic.core.model.ChannelTraffic
 import org.meshtastic.core.model.MeshLog
+import org.meshtastic.core.model.PortTraffic
+import org.meshtastic.core.model.PortTrafficByNode
+import org.meshtastic.core.model.RelayDirectSender
+import org.meshtastic.core.model.RelayNodeTraffic
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.MyNodeInfo
 import org.meshtastic.proto.PortNum
@@ -48,6 +53,29 @@ interface MeshLogRepository {
     /** Retrieves all [MeshLog]s associated with a specific [nodeNum] and [portNum]. */
     fun getLogsFrom(nodeNum: Int, portNum: Int): Flow<List<MeshLog>>
 
+    /** Retrieves up to [maxItem] logs for [portNum] across all senders, newest first. */
+    fun getLogsByPort(portNum: PortNum, maxItem: Int = DEFAULT_MAX_LOGS): Flow<List<MeshLog>>
+
+    /** Packet counts per sender, channel index/hash and encrypted flag. */
+    fun getChannelTraffic(): Flow<List<ChannelTraffic>>
+
+    /** Packet counts per port for one sender. */
+    fun getPortTraffic(nodeNum: Int): Flow<List<PortTraffic>>
+
+    /**
+     * Packet counts per port and sender across all nodes. Encrypted packets are excluded because their port is unknown.
+     */
+    fun getPortTraffic(): Flow<List<PortTrafficByNode>>
+
+    /** Radio-received packet totals and signal figures per relay byte, for packets received at or after [since]. */
+    fun getRelayTraffic(since: Long): Flow<List<RelayNodeTraffic>>
+
+    /** Zero-hop packets per relay byte and sender, the evidence for which node a relay byte belongs to. */
+    fun getRelayDirectSenders(since: Long): Flow<List<RelayDirectSender>>
+
+    /** Converted-to-Meshtastic JenCore packets, newest first. */
+    fun getJenCoreLogs(limit: Int = DEFAULT_MAX_LOGS): Flow<List<MeshLog>>
+
     /** Retrieves all [MeshLog]s containing [MeshPacket]s for a specific [nodeNum]. */
     fun getMeshPacketsFrom(nodeNum: Int, portNum: Int = -1): Flow<List<MeshPacket>>
 
@@ -63,6 +91,12 @@ interface MeshLogRepository {
 
     /** Retrieves the request logs other nodes sent on [portNum], where `want_response` is true. */
     fun getInboundRequestLogs(portNum: PortNum): Flow<List<MeshLog>>
+
+    /** Every request this app sent on [portNum] with `want_response` set, to any node, newest first. */
+    fun getOutgoingRequestLogs(portNum: PortNum): Flow<List<MeshLog>>
+
+    /** Every log other nodes sent on [portNum], requests and responses alike, newest first. */
+    fun getRemoteLogsOnPort(portNum: PortNum): Flow<List<MeshLog>>
 
     /** Returns the cached [MyNodeInfo] from the system logs. */
     fun getMyNodeInfo(): Flow<MyNodeInfo?>

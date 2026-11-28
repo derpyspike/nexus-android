@@ -474,11 +474,13 @@ class FakeRadioController :
 
     override suspend fun removeByNodenum(packetId: Int, nodeNum: Int) {}
 
-    override suspend fun requestPosition(destNum: Int, currentPosition: Position, requestId: Int) {}
+    override suspend fun requestPosition(destNum: Int, currentPosition: Position, requestId: Int, channel: Int?) {}
 
     override suspend fun requestUserInfo(destNum: Int, requestId: Int) {}
 
-    override suspend fun requestTraceroute(requestId: Int, destNum: Int) {}
+    override suspend fun requestTraceroute(requestId: Int, destNum: Int, channel: Int?) {}
+
+    override suspend fun requestZeroHopTraceroute(requestId: Int) {}
 
     override suspend fun requestTelemetry(requestId: Int, destNum: Int, typeValue: Int) {}
 

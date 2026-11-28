@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.Single
+import org.meshtastic.core.common.util.DEFAULT_MESHVVIEW_BASE_URL
 import org.meshtastic.core.di.CoroutineDispatchers
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.prefs.cachedFlow
@@ -141,6 +142,64 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
     override fun setEventThemeEnabled(enabled: Boolean) {
         scope.launch { dataStore.edit { it[KEY_EVENT_THEME_ENABLED] = enabled } }
     }
+
+    override val meshviewBaseUrl: StateFlow<String> =
+        dataStore.data
+            .map { it[KEY_MESHVVIEW_BASE_URL] ?: DEFAULT_MESHVVIEW_BASE_URL }
+            .stateIn(scope, SharingStarted.Eagerly, DEFAULT_MESHVVIEW_BASE_URL)
+
+    override fun setMeshviewBaseUrl(url: String) {
+        scope.launch { dataStore.edit { it[KEY_MESHVVIEW_BASE_URL] = url.trim() } }
+    }
+
+    override val nexusChannelName: StateFlow<String> =
+        dataStore.data.map { it[KEY_NEXUS_CHANNEL_NAME].orEmpty() }.stateIn(scope, SharingStarted.Eagerly, "")
+
+    override fun setNexusChannelName(name: String) {
+        scope.launch { dataStore.edit { it[KEY_NEXUS_CHANNEL_NAME] = name.trim() } }
+    }
+
+    override val nexusCommandHistory: StateFlow<List<String>> =
+        dataStore.data
+            .map { it[KEY_NEXUS_COMMAND_HISTORY].toCommandList() }
+            .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    override fun addNexusCommandHistory(command: String) {
+        val entry = command.toCommandEntry() ?: return
+        scope.launch {
+            dataStore.edit { prefs ->
+                val kept = prefs[KEY_NEXUS_COMMAND_HISTORY].toCommandList().filterNot { it == entry }
+                prefs[KEY_NEXUS_COMMAND_HISTORY] = (listOf(entry) + kept).take(MAX_COMMAND_HISTORY).joinToString("\n")
+            }
+        }
+    }
+
+    override val nexusFavouriteCommands: StateFlow<List<String>> =
+        dataStore.data
+            .map { it[KEY_NEXUS_FAVOURITE_COMMANDS].toCommandList() }
+            .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    override fun setNexusFavouriteCommand(command: String, favourite: Boolean) {
+        val entry = command.toCommandEntry() ?: return
+        scope.launch {
+            dataStore.edit { prefs ->
+                val kept = prefs[KEY_NEXUS_FAVOURITE_COMMANDS].toCommandList().filterNot { it == entry }
+                prefs[KEY_NEXUS_FAVOURITE_COMMANDS] = (if (favourite) kept + entry else kept).joinToString("\n")
+            }
+        }
+    }
+
+    override val scheduledSends: StateFlow<String> =
+        dataStore.data.map { it[KEY_SCHEDULED_SENDS].orEmpty() }.stateIn(scope, SharingStarted.Eagerly, "")
+
+    override fun setScheduledSends(json: String) {
+        scope.launch { dataStore.edit { it[KEY_SCHEDULED_SENDS] = json } }
+    }
+
+    /** One command per line; a command never holds a line break. */
+    private fun String?.toCommandList(): List<String> = orEmpty().lines().filter { it.isNotBlank() }
+
+    private fun String.toCommandEntry(): String? = replace('\n', ' ').trim().takeIf { it.isNotEmpty() }
 
     override val bleAutoScan: StateFlow<Boolean> =
         dataStore.data.map { it[KEY_BLE_AUTO_SCAN] ?: false }.stateIn(scope, SharingStarted.Eagerly, false)
@@ -332,7 +391,7 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
 
     private fun PrefsSnapshot.toNodeFilterPrefs() = NodeFilterPrefs(
         includeUnknown = this[KEY_INCLUDE_UNKNOWN] ?: NodeFilterPrefs().includeUnknown,
-        excludeInfrastructure = this[KEY_EXCLUDE_INFRASTRUCTURE] ?: false,
+        onlyInfrastructure = this[KEY_ONLY_INFRASTRUCTURE] ?: false,
         onlyOnline = this[KEY_ONLY_ONLINE] ?: false,
         onlyDirect = this[KEY_ONLY_DIRECT] ?: false,
         showIgnored = this[KEY_SHOW_IGNORED] ?: false,
@@ -340,11 +399,14 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         onlyEncrypted = this[KEY_ONLY_ENCRYPTED] ?: false,
         excludeMqtt = this[KEY_EXCLUDE_MQTT] ?: false,
         excludeUnheard = this[KEY_EXCLUDE_UNHEARD] ?: false,
+        onlyJenCore = this[KEY_ONLY_JENCORE] ?: false,
+        excludedRoles =
+        this[KEY_EXCLUDED_ROLES]?.split(ROLE_SEPARATOR)?.filter { it.isNotBlank() }?.toSet().orEmpty(),
     )
 
     private fun PrefsSnapshot.Editor.writeNodeFilterPrefs(prefs: NodeFilterPrefs) {
         this[KEY_INCLUDE_UNKNOWN] = prefs.includeUnknown
-        this[KEY_EXCLUDE_INFRASTRUCTURE] = prefs.excludeInfrastructure
+        this[KEY_ONLY_INFRASTRUCTURE] = prefs.onlyInfrastructure
         this[KEY_ONLY_ONLINE] = prefs.onlyOnline
         this[KEY_ONLY_DIRECT] = prefs.onlyDirect
         this[KEY_SHOW_IGNORED] = prefs.showIgnored
@@ -352,6 +414,8 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         this[KEY_ONLY_ENCRYPTED] = prefs.onlyEncrypted
         this[KEY_EXCLUDE_MQTT] = prefs.excludeMqtt
         this[KEY_EXCLUDE_UNHEARD] = prefs.excludeUnheard
+        this[KEY_ONLY_JENCORE] = prefs.onlyJenCore
+        this[KEY_EXCLUDED_ROLES] = prefs.excludedRoles.joinToString(ROLE_SEPARATOR)
     }
 
     companion object {
@@ -359,6 +423,12 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         val KEY_SHOW_QUICK_CHAT_PREF = booleanPrefsKey("show-quick-chat")
         val KEY_SHOW_FULL_MESSAGE_TIMESTAMPS = booleanPrefsKey("show-full-message-timestamps")
         val KEY_EVENT_THEME_ENABLED = booleanPrefsKey("event-theme-enabled")
+        val KEY_MESHVVIEW_BASE_URL = stringPrefsKey("meshview-base-url")
+        val KEY_NEXUS_CHANNEL_NAME = stringPrefsKey("nexus-channel-name")
+        val KEY_NEXUS_COMMAND_HISTORY = stringPrefsKey("nexus-command-history")
+        val KEY_NEXUS_FAVOURITE_COMMANDS = stringPrefsKey("nexus-favourite-commands")
+        val KEY_SCHEDULED_SENDS = stringPrefsKey("scheduled-sends")
+        const val MAX_COMMAND_HISTORY = 20
         val KEY_RADIO_SETUP_OFFERED = stringSetPrefsKey("radio-setup-offered-nodes")
 
         val KEY_APP_INTRO_COMPLETED = booleanPrefsKey("app_intro_completed")
@@ -368,7 +438,7 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         val KEY_NODE_SORT = intPrefsKey("node-sort-option")
         val KEY_CHIRPY_HOP_BEST_SCORE = intPrefsKey("chirpy-hop-best-score")
         val KEY_INCLUDE_UNKNOWN = booleanPrefsKey("include-unknown")
-        val KEY_EXCLUDE_INFRASTRUCTURE = booleanPrefsKey("exclude-infrastructure")
+        val KEY_ONLY_INFRASTRUCTURE = booleanPrefsKey("only-infrastructure")
         val KEY_ONLY_ONLINE = booleanPrefsKey("only-online")
         val KEY_ONLY_DIRECT = booleanPrefsKey("only-direct")
         val KEY_ONLY_SIGNED = booleanPrefsKey("only-signed")
@@ -376,6 +446,8 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         val KEY_SHOW_IGNORED = booleanPrefsKey("show-ignored")
         val KEY_EXCLUDE_MQTT = booleanPrefsKey("exclude-mqtt")
         val KEY_EXCLUDE_UNHEARD = booleanPrefsKey("exclude-unheard")
+        val KEY_ONLY_JENCORE = booleanPrefsKey("only-jencore")
+        val KEY_EXCLUDED_ROLES = stringPrefsKey("excluded-roles")
         val KEY_BLE_AUTO_SCAN = booleanPrefsKey("ble-auto-scan")
         val KEY_NETWORK_AUTO_SCAN = booleanPrefsKey("network-auto-scan")
         val KEY_SELECTED_CONNECTION_TRANSPORT = stringPrefsKey("selected-connection-transport")
@@ -389,6 +461,7 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         // Kept nums leave only when heard again; this bounds the ones deleted from the DB while still kept.
         private const val MAX_KEPT_UNHEARD_NODES = 1000
         private const val SHOW_QUICK_CHAT_BY_DEFAULT = false
+        private const val ROLE_SEPARATOR = ","
 
         private fun parseDeviceType(name: String): DeviceType? = DeviceType.entries.firstOrNull { it.name == name }
 

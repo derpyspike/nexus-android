@@ -41,6 +41,7 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeListDensity
 import org.meshtastic.core.repository.FileService
 import org.meshtastic.core.repository.MeshLogPrefs
+import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.NotificationPrefs
 import org.meshtastic.core.repository.RadioConfigRepository
@@ -56,6 +57,7 @@ class SettingsViewModel(
     radioConfigRepository: RadioConfigRepository,
     private val radioController: RadioController,
     private val nodeRepository: NodeRepository,
+    private val nodeManager: NodeManager,
     private val uiPrefs: UiPrefs,
     private val buildConfigProvider: BuildConfigProvider,
     private val databaseManager: DatabaseManager,
@@ -244,6 +246,11 @@ class SettingsViewModel(
     fun setShouldShowTelemetry(value: Boolean) = uiPrefs.setShouldShowTelemetry(value)
 
     // Aggregated node list settings — nested combines because typed overloads max at 5 args
+    fun resetPacketCounters() = safeLaunch(tag = "resetPacketCounters") {
+        nodeRepository.resetPacketCounters()
+        nodeManager.resetPacketCounters()
+    }
+
     val nodeListSettings =
         combine(
             combine(

@@ -39,13 +39,16 @@ import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.FromRadioPacketHandler
+import org.meshtastic.core.repository.JenCoreRawRepository
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.ReceivedRadioFrame
+import org.meshtastic.core.repository.WardriveRepository
 import org.meshtastic.core.testing.FakeMeshLogRepository
 import org.meshtastic.core.testing.FakeNodeRepository
+import org.meshtastic.core.testing.FakeRadioConfigRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.core.testing.FakeServiceRepository
 import org.meshtastic.core.testing.FakeTracerouteSnapshotRepository
@@ -138,6 +141,7 @@ class TracerouteFreshnessTest {
                 nodeRepository = nodeRepository,
                 radioInterfaceService = radio,
                 meshLogRepository = lazy { FakeMeshLogRepository() },
+                radioConfigRepository = lazy { FakeRadioConfigRepository() },
                 scope = handlerScope.asServiceScope(),
             )
                 .apply { renderResponse = { "route" } }
@@ -159,6 +163,8 @@ class TracerouteFreshnessTest {
                 dataHandler = lazy { dataHandler },
                 fromRadioDispatcher = mock<FromRadioPacketHandler>(MockMode.autofill),
                 radioInterfaceService = radio,
+                jenCoreRawRepository = lazy { mock<JenCoreRawRepository>(MockMode.autofill) },
+                wardriveRepository = lazy { mock<WardriveRepository>(MockMode.autofill) },
                 scope = backgroundScope.asServiceScope(),
             )
 

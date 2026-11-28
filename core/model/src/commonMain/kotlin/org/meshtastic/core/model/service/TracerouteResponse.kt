@@ -23,6 +23,14 @@ data class TracerouteResponse(
     val forwardRoute: List<Int> = emptyList(),
     val returnRoute: List<Int> = emptyList(),
     val logUuid: String? = null,
+    val rssi: Int? = null,
+    val snr: Float? = null,
+    val frequencyError: Float? = null,
+    val codingRate: Int? = null,
+    /** Local channel index the response arrived on, or null when it is not known. */
+    val channel: Int? = null,
+    /** Name of [channel] in the radio's channel set, or null when that slot is not configured. */
+    val channelName: String? = null,
 ) {
     val hasOverlay: Boolean
         get() = forwardRoute.isNotEmpty() || returnRoute.isNotEmpty()

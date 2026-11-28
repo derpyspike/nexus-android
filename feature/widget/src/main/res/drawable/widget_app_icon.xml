@@ -15,20 +15,13 @@
      You should have received a copy of the GNU General Public License
      along with this program.  If not, see <https://www.gnu.org/licenses/>.
 -->
-
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-  <group android:scaleX="0.24"
-      android:scaleY="0.24"
-      android:translateY="5.4">
-    <path
-        android:pathData="M64.716,13.073L37.867,52.447L32.204,48.585L61.878,5.068C62.516,4.132 63.575,3.572 64.707,3.571C65.839,3.57 66.899,4.128 67.538,5.063L97.281,48.512L91.625,52.384L64.716,13.073Z"
-        android:fillColor="#ffffff"/>
-    <path
-        android:pathData="M8.379,52.406L39.741,6.415L34.078,2.553L2.716,48.544L8.379,52.406Z"
-        android:fillColor="#ffffff"/>
-  </group>
+    android:viewportWidth="108"
+    android:viewportHeight="108"
+    android:alpha="0.8">
+  <path
+      android:pathData="M52.79 26H64.12V65.67Q64.12 73.88 59.66 77.94Q55.21 82 46.17 82H43.88V73.44H45.64Q49.17 73.44 50.98 71.47Q52.79 69.49 52.79 65.67Z"
+      android:fillColor="#FFFFFFFF"/>
 </vector>

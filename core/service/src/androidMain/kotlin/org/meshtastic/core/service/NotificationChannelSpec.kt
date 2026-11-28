@@ -58,7 +58,7 @@ import org.meshtastic.core.resources.messages
 import org.meshtastic.core.resources.notification_group_mesh
 
 /** Meshtastic brand accent (Green 500, see .skills/design-standards): the small-icon tint and the LED colour. */
-internal val NOTIFICATION_COLOR = 0xFF67EA94.toInt()
+internal val NOTIFICATION_COLOR = 0xFFC9A7FF.toInt()
 
 /**
  * Every notification channel the app owns. The platform lets an app change a channel's name, description and (once)

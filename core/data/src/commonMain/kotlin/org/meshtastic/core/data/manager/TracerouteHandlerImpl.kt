@@ -25,8 +25,10 @@ import org.meshtastic.core.model.fullRouteDiscovery
 import org.meshtastic.core.model.getTracerouteResponse
 import org.meshtastic.core.model.service.TracerouteResponse
 import org.meshtastic.core.model.tracerouteHopName
+import org.meshtastic.core.model.util.getChannel
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeRepository
+import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.ServiceStateWriter
@@ -48,6 +50,7 @@ class TracerouteHandlerImpl(
     private val nodeRepository: NodeRepository,
     private val radioInterfaceService: RadioInterfaceService,
     private val meshLogRepository: Lazy<MeshLogRepository>,
+    private val radioConfigRepository: Lazy<RadioConfigRepository>,
     private val scope: ServiceScope,
 ) : TracerouteHandler {
 
@@ -79,6 +82,10 @@ class TracerouteHandlerImpl(
         logUuid: String?,
         logInsertJob: Job?,
         session: RadioSessionContext,
+        rssi: Int?,
+        snr: Float?,
+        frequencyError: Float?,
+        codingRate: Int?,
     ) {
         // Decode the route discovery once — avoids triple protobuf decode.
         val routeDiscovery = packet.fullRouteDiscovery ?: return
@@ -120,10 +127,20 @@ class TracerouteHandlerImpl(
                     forwardRoute = forwardRoute,
                     returnRoute = returnRoute,
                     logUuid = logUuid,
+                    rssi = rssi,
+                    snr = snr,
+                    frequencyError = frequencyError,
+                    codingRate = codingRate,
+                    channel = packet.channel,
+                    channelName = channelName(packet.channel),
                 ),
             )
         }
     }
+
+    /** The configured name of a channel slot; null for a slot the radio has no settings for. */
+    private suspend fun channelName(index: Int): String? =
+        radioConfigRepository.value.channelSetFlow.first().getChannel(index)?.name?.takeIf { it.isNotBlank() }
 
     /**
      * The in-memory timer covers requests sent since this process started; the request's MeshLog row covers one sent

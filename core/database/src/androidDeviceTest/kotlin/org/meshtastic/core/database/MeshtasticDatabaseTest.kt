@@ -63,14 +63,17 @@ class MeshtasticDatabaseTest {
     @Throws(IOException::class)
     fun migrateAll(): Unit = runBlocking {
         helper.createDatabase(EARLIEST_SCHEMA_VERSION).close()
-        // Every bump is an @AutoMigration except 52→53, 63→64 and 67→68, which are hand-written and must be passed in.
+        // Every bump is an @AutoMigration except 52→53, 63→64, 75→76, 76→77 and 79→80, which are hand-written and
+        // must be passed in.
         helper
             .runMigrationsAndValidate(
                 latestSchemaVersion(),
                 listOf(
                     MeshtasticDatabase.MIGRATION_52_53,
                     MeshtasticDatabase.MIGRATION_63_64,
-                    MeshtasticDatabase.MIGRATION_67_68,
+                    MeshtasticDatabase.MIGRATION_75_76,
+                    MeshtasticDatabase.MIGRATION_76_77,
+                    MeshtasticDatabase.MIGRATION_79_80,
                 ),
             )
             .close()

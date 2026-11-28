@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.koin.core.annotation.Single
 import org.meshtastic.core.common.util.nowMillis
+import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.repository.LocalNodeUnavailableException
@@ -44,6 +45,7 @@ import org.meshtastic.core.resources.requesting_from
 import org.meshtastic.core.resources.requesting_neighbor_info_from
 import org.meshtastic.core.resources.traceroute
 import org.meshtastic.core.resources.user_info
+import org.meshtastic.core.resources.zero_hop_traceroute_requested
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.feature.node.component.COOL_DOWN_TIME_MS
 
@@ -99,12 +101,15 @@ constructor(
         showFeedback(UiText.Resource(Res.string.requesting_neighbor_info_from, longName))
     }
 
-    override suspend fun requestPosition(destNum: Int, longName: String, position: Position) = runRequest {
-        Logger.i { "Requesting position for '$destNum'" }
-        nakWatcher.watch(Res.string.position, longName) { id -> radioController.requestPosition(destNum, position, id) }
-        analytics.trackAction("position_request")
-        showFeedback(UiText.Resource(Res.string.requesting_from, Res.string.position, longName))
-    }
+    override suspend fun requestPosition(destNum: Int, longName: String, position: Position, channel: Int?) =
+        runRequest {
+            Logger.i { "Requesting position for '$destNum'${channel?.let { " on channel $it" }.orEmpty()}" }
+            nakWatcher.watch(Res.string.position, longName) { id ->
+                radioController.requestPosition(destNum, position, id, channel)
+            }
+            analytics.trackAction("position_request")
+            showFeedback(UiText.Resource(Res.string.requesting_from, Res.string.position, longName))
+        }
 
     override suspend fun requestTelemetry(destNum: Int, longName: String, type: TelemetryType) = runRequest {
         Logger.i { "Requesting telemetry for '$destNum'" }
@@ -124,34 +129,51 @@ constructor(
         showFeedback(UiText.Resource(Res.string.requesting_from, typeRes, longName))
     }
 
-    override suspend fun requestTraceroute(destNum: Int, longName: String) = runRequest {
-        // Firmware allows one traceroute per 30 s window per app connection, whatever the destination.
-        // The window is claimed before the suspending send so concurrent callers cannot both pass the guard.
-        val claimed = nowMillis
-        var previous: Long?
-        do {
-            previous = _lastTracerouteTime.value
-            if (previous != null && claimed - previous < COOL_DOWN_TIME_MS) {
-                Logger.d { "Traceroute for '$destNum' skipped, cooldown running" }
-                return@runRequest
+    override suspend fun requestTraceroute(destNum: Int, longName: String, channel: Int?) =
+        sendTraceroute(destNum = destNum, longName = longName, zeroHop = false, channel = channel)
+
+    override suspend fun requestZeroHopTraceroute(longName: String) =
+        sendTraceroute(destNum = NodeAddress.NODENUM_BROADCAST, longName = longName, zeroHop = true)
+
+    @Suppress("CyclomaticComplexMethod")
+    private suspend fun sendTraceroute(destNum: Int, longName: String, zeroHop: Boolean, channel: Int? = null) =
+        runRequest {
+            // Firmware allows one traceroute per 30 s window per app connection, whatever the destination.
+            // The window is claimed before the suspending send so concurrent callers cannot both pass the guard.
+            val claimed = nowMillis
+            var previous: Long?
+            do {
+                previous = _lastTracerouteTime.value
+                if (previous != null && claimed - previous < COOL_DOWN_TIME_MS) {
+                    Logger.d { "Traceroute for '$destNum' skipped, cooldown running" }
+                    return@runRequest
+                }
+            } while (!_lastTracerouteTime.compareAndSet(previous, claimed))
+            Logger.i { "Requesting ${if (zeroHop) "zero-hop " else ""}traceroute for '$destNum'" }
+            var sent = false
+            try {
+                if (zeroHop) {
+                    // A broadcast has no single target to refuse it, so there is no NAK to watch for.
+                    radioController.requestZeroHopTraceroute(radioController.generatePacketId())
+                } else {
+                    nakWatcher.watch(
+                        Res.string.traceroute,
+                        longName,
+                        onNak = { id, error -> _tracerouteNaks.update { it + (id to error) } },
+                    ) { id ->
+                        radioController.requestTraceroute(id, destNum, channel)
+                    }
+                }
+                sent = true
+            } finally {
+                // A failed or canceled send must not start the cooldown; only undo our own claim.
+                if (!sent) _lastTracerouteTime.compareAndSet(claimed, previous)
             }
-        } while (!_lastTracerouteTime.compareAndSet(previous, claimed))
-        Logger.i { "Requesting traceroute for '$destNum'" }
-        var sent = false
-        try {
-            nakWatcher.watch(
-                Res.string.traceroute,
-                longName,
-                onNak = { id, error -> _tracerouteNaks.update { it + (id to error) } },
-            ) { id ->
-                radioController.requestTraceroute(id, destNum)
+            analytics.trackAction("traceroute_request")
+            if (zeroHop) {
+                showFeedback(UiText.Resource(Res.string.zero_hop_traceroute_requested))
+            } else {
+                showFeedback(UiText.Resource(Res.string.requesting_from, Res.string.traceroute, longName))
             }
-            sent = true
-        } finally {
-            // A failed or canceled send must not start the cooldown; only undo our own claim.
-            if (!sent) _lastTracerouteTime.compareAndSet(claimed, previous)
         }
-        analytics.trackAction("traceroute_request")
-        showFeedback(UiText.Resource(Res.string.requesting_from, Res.string.traceroute, longName))
-    }
 }

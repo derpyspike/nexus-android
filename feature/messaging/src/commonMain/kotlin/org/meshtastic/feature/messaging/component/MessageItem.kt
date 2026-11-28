@@ -25,9 +25,11 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -76,6 +78,10 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.DateFormatter
+import org.meshtastic.core.common.util.MetricFormatter
+import org.meshtastic.core.common.util.formatString
+import org.meshtastic.core.model.JenCorePayloadType
+import org.meshtastic.core.model.JenCoreRouteType
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
@@ -85,8 +91,33 @@ import org.meshtastic.core.model.isAckProofForged
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.a11y_message_from
 import org.meshtastic.core.resources.action_show_message_status
+import org.meshtastic.core.resources.coding_rate
 import org.meshtastic.core.resources.filter_message_label
+import org.meshtastic.core.resources.frequency_error
+import org.meshtastic.core.resources.jencore_hops
+import org.meshtastic.core.resources.jencore_hops_truncated
+import org.meshtastic.core.resources.jencore_marker
+import org.meshtastic.core.resources.jencore_metadata
+import org.meshtastic.core.resources.jencore_path
+import org.meshtastic.core.resources.jencore_payload
+import org.meshtastic.core.resources.jencore_payload_ack
+import org.meshtastic.core.resources.jencore_payload_advert
+import org.meshtastic.core.resources.jencore_payload_grp_txt
+import org.meshtastic.core.resources.jencore_payload_path
+import org.meshtastic.core.resources.jencore_payload_txt_msg
+import org.meshtastic.core.resources.jencore_region
+import org.meshtastic.core.resources.jencore_relay
+import org.meshtastic.core.resources.jencore_route_direct
+import org.meshtastic.core.resources.jencore_route_flood
+import org.meshtastic.core.resources.jencore_route_transport_direct
+import org.meshtastic.core.resources.jencore_route_transport_flood
+import org.meshtastic.core.resources.message_relay_node
 import org.meshtastic.core.resources.message_translated_label
+import org.meshtastic.core.resources.not_ok_to_mqtt
+import org.meshtastic.core.resources.not_ok_to_mqtt_emoji
+import org.meshtastic.core.resources.ok_to_mqtt
+import org.meshtastic.core.resources.ok_to_mqtt_emoji
+import org.meshtastic.core.resources.repeated_by
 import org.meshtastic.core.resources.reply
 import org.meshtastic.core.resources.security_signed_verified
 import org.meshtastic.core.ui.component.AutoLinkText
@@ -107,11 +138,16 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Reply
 import org.meshtastic.core.ui.icon.ShieldCheck
 import org.meshtastic.core.ui.theme.MessageItemColors
+import org.meshtastic.core.ui.theme.StatusColors.DirectSignalPink
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.util.createClipEntry
 import org.meshtastic.feature.messaging.receivedRelayNode
+import org.meshtastic.feature.messaging.showsRepeatedBy
 
 internal const val MESSAGE_STATUS_LABEL_TEST_TAG = "message_status_label"
+
+/** Nexus reports the raw LoRa header rate; the display denominator is that value + 4. */
+private const val CODING_RATE_DISPLAY_OFFSET = 4
 
 /** Selects the persisted compact label or formats the raw display instant with platform date/time conventions. */
 internal fun formatMessageTimestamp(
@@ -160,11 +196,21 @@ fun MessageItem(
     resolveMention: (String) -> Node? = { null },
     onNavigateToOriginalMessage: (Int) -> Unit = {},
     onStatusClick: () -> Unit = {},
+    /** Null when the message has no packet id or Meshview is disabled. */
+    onViewOnMeshview: (() -> Unit)? = null,
+    /** Null unless this is a direct conversation and starting a game is possible. */
+    onOpenGames: (() -> Unit)? = null,
+    onOpenMines: (() -> Unit)? = null,
+    onOpenFleet: (() -> Unit)? = null,
     hasSamePrev: Boolean = false,
     hasSameNext: Boolean = false,
     searchQuery: String = "",
     translationAvailable: Boolean = false,
     isDirectMessage: Boolean = false,
+    /** Resolved relay for this packet's `relay_node`, or its hex suffix when the node is unknown. */
+    relayName: String? = null,
+    /** Pre-formatted ACK relay list for sent messages. */
+    ackSummary: String? = null,
     /** Names the node behind a relay byte; called only when the actions sheet opens. */
     resolveRelay: (Int?) -> String? = { null },
     onTranslate: () -> Unit = {},
@@ -183,6 +229,8 @@ fun MessageItem(
             },
         ),
 ) {
+    val directSignalColor =
+        if (!message.viaMqtt && message.hopsAway == 0) MaterialTheme.colorScheme.DirectSignalPink else null
     var activeSheet by remember { mutableStateOf<ActiveSheet?>(null) }
     val clipboardManager = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
@@ -194,6 +242,13 @@ fun MessageItem(
     val isLocal = node.num == ourNode.num
     val timestamp = formatMessageTimestamp(message, showFullMessageTimestamp)
     val statusString = message.getStatusStringRes(isDirectMessage)
+    val statusText =
+        if (message.showsRepeatedBy()) {
+            val header = stringResource(Res.string.repeated_by, message.acks.size)
+            if (ackSummary != null) "$header $ackSummary" else header
+        } else {
+            stringResource(statusString.second)
+        }
     val isDirectImplicitAck = message.status == MessageStatus.DELIVERED && isDirectMessage
     val isRetryableFailure = message.status == MessageStatus.ERROR && message.isStatusRetryable(isDirectMessage)
     val isForgedAck = isAckProofForged(message.ackProofStatus)
@@ -220,6 +275,34 @@ fun MessageItem(
                             activeSheet = null
                             coroutineScope.launch {
                                 clipboardManager.setClipEntry(createClipEntry(bodyText, "message"))
+                            }
+                        },
+                        onViewOnMeshview =
+                        onViewOnMeshview?.let { callback ->
+                            {
+                                activeSheet = null
+                                callback()
+                            }
+                        },
+                        onOpenGames =
+                        onOpenGames?.let { callback ->
+                            {
+                                activeSheet = null
+                                callback()
+                            }
+                        },
+                        onOpenMines =
+                        onOpenMines?.let { callback ->
+                            {
+                                activeSheet = null
+                                callback()
+                            }
+                        },
+                        onOpenFleet =
+                        onOpenFleet?.let { callback ->
+                            {
+                                activeSheet = null
+                                callback()
                             }
                         },
                         onSelect = {
@@ -520,10 +603,34 @@ fun MessageItem(
                                     modifier = Modifier.size(14.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                if (message.hopsAway == 0 && !message.viaMqtt) {
-                                    Snr(message.snr)
-                                    Rssi(message.rssi)
-                                } else {
+                                message.okToMqtt?.let { okToMqtt ->
+                                    val mqttDescription =
+                                        stringResource(
+                                            if (okToMqtt) Res.string.ok_to_mqtt else Res.string.not_ok_to_mqtt,
+                                        )
+                                    Text(
+                                        text =
+                                        stringResource(
+                                            if (okToMqtt) {
+                                                Res.string.ok_to_mqtt_emoji
+                                            } else {
+                                                Res.string.not_ok_to_mqtt_emoji
+                                            },
+                                        ),
+                                        modifier = Modifier.semantics { contentDescription = mqttDescription },
+                                        style = metadataStyle,
+                                    )
+                                }
+                                // RF metrics are per reception, so they stay meaningful for relayed packets too.
+                                // MQTT packets carry no local radio measurement.
+                                if (!message.viaMqtt) {
+                                    Snr(message.snr, colorOverride = directSignalColor)
+                                    Rssi(message.rssi, colorOverride = directSignalColor)
+                                }
+                                if (
+                                    message.jenCoreMetadata?.isJenCore != true &&
+                                    (message.hopsAway > 0 || message.hopStart > 0)
+                                ) {
                                     Icon(
                                         imageVector = MeshtasticIcons.HopCount,
                                         contentDescription = null,
@@ -531,11 +638,54 @@ fun MessageItem(
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Text(
-                                        text = if (message.hopsAway >= 0) message.hopsAway.toString() else "?",
+                                        text =
+                                        if (message.hopStart > 0) {
+                                            "${message.hopsAway.coerceAtLeast(0)}/${message.hopStart}"
+                                        } else {
+                                            message.hopsAway.toString()
+                                        },
                                         style = metadataStyle,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
+                                if (relayName != null) {
+                                    Text(
+                                        text = stringResource(Res.string.message_relay_node, relayName),
+                                        style = metadataStyle,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                // Nexus-only diagnostics. Both are optional, so upstream firmware and packets where
+                                // the radio measured nothing simply render no chip.
+                                message.frequencyError?.let { frequencyError ->
+                                    Text(
+                                        text =
+                                        stringResource(
+                                            Res.string.frequency_error,
+                                            MetricFormatter.frequencyError(frequencyError),
+                                        ),
+                                        style = metadataStyle,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                message.codingRate?.let { codingRate ->
+                                    Text(
+                                        text =
+                                        stringResource(
+                                            Res.string.coding_rate,
+                                            codingRate + CODING_RATE_DISPLAY_OFFSET,
+                                        ),
+                                        style = metadataStyle,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                message.jenCoreMetadata
+                                    ?.takeIf { it.isJenCore }
+                                    ?.let { jenCore ->
+                                        JenCoreChips(jenCore, metadataStyle)
+                                    }
                             }
                         }
                         if (containsBel) {
@@ -558,10 +708,11 @@ fun MessageItem(
                         if (message.fromLocal) {
                             MessageStatusLabel(
                                 status = message.status ?: MessageStatus.UNKNOWN,
-                                text = stringResource(statusString.second),
+                                text = statusText,
                                 metadataStyle = metadataStyle,
                                 isWarning = isDirectImplicitAck || isRetryableFailure || isForgedAck,
                                 onStatusClick = onStatusClick,
+                                maxLines = if (message.showsRepeatedBy()) 4 else 1,
                             )
                         }
                     }
@@ -613,12 +764,13 @@ private enum class ActiveSheet {
 
 internal val MessageStatusColorKey = SemanticsPropertyKey<Color>("MessageStatusColor")
 
-/** Row grouping a received message's mesh diagnostics (signature, signal or hops, transport). */
+/** Row grouping a received message's mesh diagnostics (signature, signal, hops, relay, transport). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DiagnosticsRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    Row(
+private fun DiagnosticsRow(modifier: Modifier = Modifier, content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         content = content,
     )
@@ -632,6 +784,7 @@ private fun MessageStatusLabel(
     isWarning: Boolean,
     onStatusClick: () -> Unit,
     modifier: Modifier = Modifier,
+    maxLines: Int = 1,
 ) {
     val statusColor = messageStatusColor(status, isWarning = isWarning)
     Row(
@@ -659,7 +812,7 @@ private fun MessageStatusLabel(
             modifier = Modifier.weight(1f, fill = false),
             style = metadataStyle,
             color = statusColor,
-            maxLines = 1,
+            maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -727,6 +880,89 @@ private fun OriginalMessageSnippet(
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Suppress("LongMethod")
+@Composable
+private fun JenCoreChips(
+    jenCore: org.meshtastic.core.model.JenCoreMetadata,
+    style: androidx.compose.ui.text.TextStyle,
+) {
+    val marker = stringResource(Res.string.jencore_marker)
+    val description = stringResource(Res.string.jencore_metadata)
+    val route =
+        stringResource(
+            when (jenCore.routeType) {
+                JenCoreRouteType.TRANSPORT_FLOOD -> Res.string.jencore_route_transport_flood
+                JenCoreRouteType.FLOOD -> Res.string.jencore_route_flood
+                JenCoreRouteType.DIRECT -> Res.string.jencore_route_direct
+                JenCoreRouteType.TRANSPORT_DIRECT -> Res.string.jencore_route_transport_direct
+            },
+        )
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = marker,
+            style = style,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { contentDescription = description },
+        )
+        Text(text = route, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text = "${jenCore.hashSize}B", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (jenCore.pathHops > 0) {
+            Text(
+                text =
+                stringResource(
+                    if (jenCore.pathTruncated) Res.string.jencore_hops_truncated else Res.string.jencore_hops,
+                    jenCore.pathHops,
+                ),
+                style = style,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        jenCore.regionIndex?.let { region ->
+            Text(
+                text = stringResource(Res.string.jencore_region, region),
+                style = style,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val relay =
+            jenCore.relayNode?.takeIf { it != 0 }?.let { formatString("0x%04X", it) } ?: jenCore.relayHash?.hex()
+        relay?.let {
+            Text(
+                text = stringResource(Res.string.jencore_relay, it),
+                style = style,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val payload =
+            when (jenCore.payloadType) {
+                JenCorePayloadType.GRP_TXT -> stringResource(Res.string.jencore_payload_grp_txt)
+                JenCorePayloadType.TXT_MSG -> stringResource(Res.string.jencore_payload_txt_msg)
+                JenCorePayloadType.ACK -> stringResource(Res.string.jencore_payload_ack)
+                JenCorePayloadType.PATH -> stringResource(Res.string.jencore_payload_path)
+                JenCorePayloadType.ADVERT -> stringResource(Res.string.jencore_payload_advert)
+                JenCorePayloadType.OTHER -> formatString("0x%02X", jenCore.payloadCode)
+            }
+        Text(
+            text = stringResource(Res.string.jencore_payload, payload),
+            style = style,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (jenCore.path != null) {
+            val hashes = jenCore.hashes().joinToString(" ") { it.hex() }
+            if (hashes.isNotBlank()) {
+                Text(
+                    text = stringResource(Res.string.jencore_path, (if (jenCore.pathTruncated) "… " else "") + hashes),
+                    style = style,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

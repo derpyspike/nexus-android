@@ -48,6 +48,10 @@ class SwitchingNodeInfoWriteDataSource(
         withContext(dispatchers.io) { dbManager.withDb { it.nodeInfoDao().clearNodeInfo(preserveFavorites) } }
     }
 
+    override suspend fun resetPacketCounters() {
+        withContext(dispatchers.io) { dbManager.withDb { it.nodeInfoDao().resetPacketCounters() } }
+    }
+
     override suspend fun clearMyNodeInfo() {
         withContext(dispatchers.io) { dbManager.withDb { it.nodeInfoDao().clearMyNodeInfo() } }
     }

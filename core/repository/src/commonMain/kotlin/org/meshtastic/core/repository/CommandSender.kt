@@ -136,8 +136,11 @@ interface CommandSender {
     /** Sends our current position to the mesh, or throws if the outbound queue rejects it. */
     suspend fun sendPosition(pos: ProtoPosition, destNum: Int? = null, wantResponse: Boolean = false)
 
-    /** Requests the position of a specific node, or throws if the outbound queue rejects it. */
-    suspend fun requestPosition(destNum: Int, currentPosition: ModelPosition, requestId: Int = 0)
+    /**
+     * Requests the position of a specific node, or throws if the outbound queue rejects it. [channel] sends the request
+     * on that channel index instead of the one the node was last heard on.
+     */
+    suspend fun requestPosition(destNum: Int, currentPosition: ModelPosition, requestId: Int = 0, channel: Int? = null)
 
     /** Sets a fixed position for a node, or throws if the outbound queue rejects the admin command. */
     suspend fun setFixedPosition(destNum: Int, pos: ModelPosition)
@@ -145,8 +148,11 @@ interface CommandSender {
     /** Requests user info from a specific node, or throws if the outbound queue rejects it. */
     suspend fun requestUserInfo(destNum: Int, requestId: Int = 0)
 
-    /** Requests a traceroute to a specific node, or throws if the outbound queue rejects it. */
-    suspend fun requestTraceroute(requestId: Int, destNum: Int)
+    /**
+     * Requests a traceroute to a specific node, or throws if the outbound queue rejects it. [channel] sends the request
+     * on that channel index instead of the one the node was last heard on.
+     */
+    suspend fun requestTraceroute(requestId: Int, destNum: Int, hopLimit: Int? = null, channel: Int? = null)
 
     /** Requests telemetry from a specific node, or throws if the outbound queue rejects it. */
     suspend fun requestTelemetry(requestId: Int, destNum: Int, typeValue: Int)

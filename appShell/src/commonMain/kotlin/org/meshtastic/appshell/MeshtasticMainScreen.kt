@@ -24,6 +24,7 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import org.meshtastic.core.navigation.ContactsRoute
 import org.meshtastic.core.navigation.MultiBackstack
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.navigation.TopLevelDestination
@@ -36,7 +37,9 @@ import org.meshtastic.feature.connections.navigation.connectionsGraph
 import org.meshtastic.feature.discovery.navigation.discoveryGraph
 import org.meshtastic.feature.docs.navigation.docsEntries
 import org.meshtastic.feature.firmware.navigation.firmwareGraph
+import org.meshtastic.feature.messaging.games.GameInvitationHosts
 import org.meshtastic.feature.messaging.navigation.contactsGraph
+import org.meshtastic.feature.node.navigation.jenCoreGraph
 import org.meshtastic.feature.node.navigation.nodesGraph
 import org.meshtastic.feature.settings.navigation.rememberSettingsRadioConfigViewModelProvider
 import org.meshtastic.feature.settings.navigation.settingsGraph
@@ -68,6 +71,11 @@ fun MeshtasticMainScreen(
     LockdownPrompt(uiViewModel)
 
     MeshtasticAppShell(multiBackstack = multiBackstack, uiViewModel = uiViewModel, hostModifier = hostModifier) {
+        GameInvitationHosts(
+            onOpenChess = { gameId -> backStack.add(ContactsRoute.ChessGame(gameId)) },
+            onOpenMines = { gameId -> backStack.add(ContactsRoute.MinesGame(gameId)) },
+            onOpenFleet = { gameId -> backStack.add(ContactsRoute.FleetGame(gameId)) },
+        )
         MeshtasticNavigationSuite(
             multiBackstack = multiBackstack,
             uiViewModel = uiViewModel,
@@ -106,6 +114,7 @@ fun EntryProviderScope<NavKey>.sharedNavGraph(
         onHandleDeepLink = uiViewModel::handleDeepLink,
         onNavigateToConnections = { multiBackstack.navigateTopLevel(TopLevelDestination.Connect.route) },
     )
+    jenCoreGraph(backStack)
     contactsGraph(
         backStack = backStack,
         scrollToTopEvents = uiViewModel.scrollToTopEventFlow,

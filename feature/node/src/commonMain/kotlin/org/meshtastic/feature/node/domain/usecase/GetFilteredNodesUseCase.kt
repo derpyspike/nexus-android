@@ -20,9 +20,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import org.koin.core.annotation.Single
+import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeSortOption
-import org.meshtastic.core.model.isEffectivelyUnmessageable
+import org.meshtastic.core.model.packetCountToday
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.feature.node.list.NodeFilterState
 import org.meshtastic.proto.Config
@@ -43,7 +44,7 @@ open class GetFilteredNodesUseCase constructor(private val nodeRepository: NodeR
             list
                 .filter { node -> node.isIgnored == filter.showIgnored }
                 .filter { node ->
-                    if (filter.excludeInfrastructure) {
+                    if (filter.onlyInfrastructure) {
                         val role = node.user.role
 
                         @Suppress("DEPRECATION")
@@ -54,7 +55,7 @@ open class GetFilteredNodesUseCase constructor(private val nodeRepository: NodeR
                                 Config.DeviceConfig.Role.ROUTER_LATE,
                                 Config.DeviceConfig.Role.CLIENT_BASE,
                             )
-                        role !in infrastructureRoles && !node.isEffectivelyUnmessageable
+                        role in infrastructureRoles
                     } else {
                         true
                     }
@@ -67,6 +68,25 @@ open class GetFilteredNodesUseCase constructor(private val nodeRepository: NodeR
                 // The connected node is never unreachable from itself, and both row renderers already exempt it.
                 .filter { node ->
                     if (filter.excludeUnheard) !node.isUnheardOnCurrentLora || node.num == ourNum else true
+                }
+                .filter { node -> if (filter.onlyJenCore) node.isJenCore else true }
+                .filter { node -> node.user.role.name !in filter.excludedRoles }
+                .let { nodes ->
+                    val now = nowSeconds.toInt()
+                    when (sort) {
+                        NodeSortOption.PACKET_COUNT ->
+                            nodes.sortedWith(
+                                compareByDescending<Node> { it.num == ourNum }.thenByDescending { it.packetCount },
+                            )
+
+                        NodeSortOption.PACKET_RATE ->
+                            nodes.sortedWith(
+                                compareByDescending<Node> { it.num == ourNum }
+                                    .thenByDescending { it.packetCountToday(now) },
+                            )
+
+                        else -> nodes
+                    }
                 }
         }
 }

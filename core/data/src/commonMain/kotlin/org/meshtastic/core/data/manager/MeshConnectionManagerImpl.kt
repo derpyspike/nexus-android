@@ -68,6 +68,7 @@ import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.SessionManager
 import org.meshtastic.core.repository.UiPrefs
+import org.meshtastic.core.repository.usecase.ScheduledSendManager
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.error_recovery_exhausted
 import org.meshtastic.core.resources.getStringSuspend
@@ -106,7 +107,14 @@ class MeshConnectionManagerImpl(
     private val lockdownCoordinator: LockdownCoordinator,
     private val scope: ServiceScope,
     private val nodeRestartTracker: NodeRestartTracker,
+    scheduledSends: Lazy<ScheduledSendManager>,
 ) : MeshConnectionManager {
+    init {
+        // Texts held for later are only sent while their manager exists, so it is created with the service rather
+        // than with whichever screen first asks for it. Lazily, after the graph is built, to stay out of its cycles.
+        scope.launch { scheduledSends.value }
+    }
+
     /**
      * Serializes [onConnectionChanged] to prevent TOCTOU races when multiple coroutines emit state transitions
      * concurrently (e.g. flow collector vs. sleep-timeout coroutine).

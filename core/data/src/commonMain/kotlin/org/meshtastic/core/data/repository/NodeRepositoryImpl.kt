@@ -166,7 +166,7 @@ class NodeRepositoryImpl(
             if (isLocal) {
                 ourNodeInfo.value?.user?.long_name?.takeIf { it.isNotBlank() } ?: "Local"
             } else {
-                "Meshtastic $fallbackId"
+                "No NodeInfo $fallbackId"
             }
         val defaultShort =
             if (isLocal) {
@@ -264,6 +264,9 @@ class NodeRepositoryImpl(
 
     override suspend fun markAllHeardOnCurrentLora() =
         withContext(dispatchers.io) { nodeInfoWriteDataSource.markAllHeardOnCurrentLora() }
+
+    override suspend fun resetPacketCounters() =
+        withContext(dispatchers.io) { nodeInfoWriteDataSource.resetPacketCounters() }
 
     override suspend fun updatePowerChannelLabel(num: Int, channelIndex: Int, label: String) =
         withContext(dispatchers.io) { nodeInfoWriteDataSource.updatePowerChannelLabel(num, channelIndex, label) }

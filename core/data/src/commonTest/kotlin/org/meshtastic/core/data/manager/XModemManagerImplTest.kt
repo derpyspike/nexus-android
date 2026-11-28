@@ -20,6 +20,7 @@ import app.cash.turbine.test
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.matcher.any
+import dev.mokkery.matcher.matches
 import dev.mokkery.mock
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode.Companion.exactly
@@ -50,6 +51,76 @@ class XModemManagerImplTest {
             repeat(8) { crc = if (crc and 0x8000 != 0) (crc shl 1) xor 0x1021 else crc shl 1 }
         }
         return crc and 0xFFFF
+    }
+
+    @Test
+    fun `requestFile sends an STX init packet carrying the path`() {
+        xmodemManager.requestFile("/nexus.bin")
+
+        verify {
+            packetHandler.sendToRadio(
+                matches<ToRadio> { toRadio ->
+                    toRadio.xmodemPacket?.let { packet ->
+                        packet.control == XModem.Control.STX && packet.seq == 0 && packet.buffer.utf8() == "/nexus.bin"
+                    } == true
+                },
+            )
+        }
+    }
+
+    /** One padded 128-byte block whose real content is [content]; the rest is CTRL-Z padding. */
+    private fun paddedBlock(content: ByteArray): XModem {
+        val block = ByteArray(128) { 0x1A }
+        content.copyInto(block)
+        return XModem.Builder()
+            .also { wb ->
+                wb.control = XModem.Control.SOH
+                wb.seq = 1
+                wb.crc16 = calculateExpectedCrc(block)
+                wb.buffer = block.toByteString()
+            }
+            .build()
+    }
+
+    @Test
+    fun `a known size keeps real trailing 0x1A bytes and drops only the padding`() = runTest {
+        // A binary file whose last two bytes are genuinely 0x1A, e.g. a vault whose CRC ends that way.
+        val content = byteArrayOf(1, 2, 3, 0x1A, 0x1A)
+
+        xmodemManager.fileTransferFlow.test {
+            xmodemManager.requestFile("/nexus.bin", expectedSize = content.size)
+            xmodemManager.handleIncomingXModem(paddedBlock(content))
+            xmodemManager.handleIncomingXModem(XModem.Builder().also { wb -> wb.control = XModem.Control.EOT }.build())
+
+            assertEquals(content.toList(), awaitItem().data.toList())
+        }
+    }
+
+    @Test
+    fun `an unknown size still strips trailing padding`() = runTest {
+        val content = byteArrayOf(1, 2, 3)
+
+        xmodemManager.fileTransferFlow.test {
+            xmodemManager.requestFile("/notes.txt")
+            xmodemManager.handleIncomingXModem(paddedBlock(content))
+            xmodemManager.handleIncomingXModem(XModem.Builder().also { wb -> wb.control = XModem.Control.EOT }.build())
+
+            assertEquals(content.toList(), awaitItem().data.toList())
+        }
+    }
+
+    @Test
+    fun `a size that disagrees with the received data falls back to stripping`() = runTest {
+        val content = byteArrayOf(1, 2, 3)
+
+        xmodemManager.fileTransferFlow.test {
+            // The manifest claims more bytes than a single block can carry.
+            xmodemManager.requestFile("/stale.bin", expectedSize = 4096)
+            xmodemManager.handleIncomingXModem(paddedBlock(content))
+            xmodemManager.handleIncomingXModem(XModem.Builder().also { wb -> wb.control = XModem.Control.EOT }.build())
+
+            assertEquals(content.toList(), awaitItem().data.toList())
+        }
     }
 
     @Test

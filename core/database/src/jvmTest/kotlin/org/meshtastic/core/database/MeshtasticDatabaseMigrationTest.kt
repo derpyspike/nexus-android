@@ -21,6 +21,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import kotlinx.coroutines.test.runTest
+import org.meshtastic.proto.MeshPacket
 import java.io.File
 import kotlin.io.path.Path
 import kotlin.test.AfterTest
@@ -62,9 +63,167 @@ class MeshtasticDatabaseMigrationTest {
     }
 
     @Test
+    fun jencoreColumnsAddedWithoutLosingLogRows() = runTest {
+        helper.createDatabase(JENCORE_FROM_VERSION).use { connection ->
+            connection.execSQL(
+                "INSERT INTO log (uuid, type, received_date, message) VALUES ('jencore-row', 'Packet', 1000, 'hello')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(JENCORE_TO_VERSION, MANUAL_MIGRATIONS).use { connection ->
+            assertEquals(listOf("jencore-row"), queryColumn(connection, "SELECT uuid FROM log"))
+            assertEquals(listOf("hello"), queryColumn(connection, "SELECT message FROM log"))
+            assertTrue(queryColumn(connection, "SELECT jencore_flags FROM log").single() == null)
+            assertTrue(queryColumn(connection, "SELECT jencore_path FROM log").single() == null)
+        }
+    }
+
+    @Test
+    fun nodePacketCountersAndJenCoreColumnDefaultWithoutLosingNodes() = runTest {
+        helper.createDatabase(NODE_COUNTERS_FROM_VERSION).use { connection ->
+            connection.execSQL(
+                "INSERT INTO nodes (num, user, position, latitude, longitude, snr, rssi, last_heard, " +
+                    "device_metrics, channel, via_mqtt, hops_away, is_favorite, environment_metrics, " +
+                    "power_metrics, paxcounter) VALUES (42, x'', x'', 0, 0, 0, 0, 1000, x'', 0, 0, -1, 0, " +
+                    "x'', x'', x'')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(NODE_COUNTERS_TO_VERSION, MANUAL_MIGRATIONS).use { connection ->
+            assertEquals(listOf("42"), queryColumn(connection, "SELECT num FROM nodes"))
+            assertEquals(listOf("0"), queryColumn(connection, "SELECT packet_count FROM nodes"))
+            assertEquals(listOf("0"), queryColumn(connection, "SELECT packet_window_count FROM nodes"))
+            assertEquals(listOf("0"), queryColumn(connection, "SELECT is_jencore FROM nodes"))
+        }
+    }
+
+    @Test
+    fun logChannelAndEncryptedColumnsDefaultWithoutLosingRows() = runTest {
+        helper.createDatabase(LOG_CHANNEL_FROM_VERSION).use { connection ->
+            connection.execSQL(
+                "INSERT INTO log (uuid, type, received_date, message) VALUES ('traffic-row', 'Packet', 1000, 'hello')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(LOG_CHANNEL_TO_VERSION, MANUAL_MIGRATIONS).use { connection ->
+            assertEquals(listOf("traffic-row"), queryColumn(connection, "SELECT uuid FROM log"))
+            assertEquals(listOf("0"), queryColumn(connection, "SELECT channel FROM log"))
+            assertEquals(listOf("0"), queryColumn(connection, "SELECT encrypted FROM log"))
+        }
+    }
+
+    @Test
+    fun rawTunnelTableIsAddedWithoutLosingRows() = runTest {
+        helper.createDatabase(RAW_TUNNEL_FROM_VERSION).use { connection ->
+            connection.execSQL(
+                "INSERT INTO log (uuid, type, received_date, message) VALUES ('raw-row', 'Packet', 1000, 'hello')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(RAW_TUNNEL_TO_VERSION, MANUAL_MIGRATIONS).use { connection ->
+            assertEquals(listOf("raw-row"), queryColumn(connection, "SELECT uuid FROM log"))
+            assertTrue(queryColumn(connection, "SELECT uuid FROM jencore_raw_packet").isEmpty())
+        }
+    }
+
+    @Test
+    fun contactsAreBackfilledFromStoredAdvertsWithoutLosingRows() = runTest {
+        helper.createDatabase(CONTACTS_FROM_VERSION).use { connection ->
+            connection.execSQL(
+                "INSERT INTO log (uuid, type, received_date, message) VALUES ('kept-log', 'Packet', 1000, 'hello')",
+            )
+            // Two ADVERTs for key AABB (the later one must win), one for CCDD, and a frame with no key at all.
+            connection.execSQL(
+                "INSERT INTO jencore_raw_packet " +
+                    "(uuid, received_date, type, sequence, frame, from_num, channel, node_name, public_key, " +
+                    "node_type, sender_hash, rssi, snr) VALUES " +
+                    "('a-old', 100, 1, 1, x'00', 0, 0, 'old name', x'AABB', 1, 'aa', -90, 1.5), " +
+                    "('c-only', 200, 1, 2, x'00', 0, 0, NULL, x'CCDD', 2, 'cc', NULL, NULL), " +
+                    "('a-new', 300, 1, 3, x'00', 0, 0, 'new name', x'AABB', 1, 'aa', 0, 0.0)",
+            )
+            connection.execSQL(
+                "INSERT INTO jencore_raw_packet (uuid, received_date, type, sequence, frame, from_num, channel) " +
+                    "VALUES ('no-key', 400, 1, 4, x'00', 0, 0)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(CONTACTS_TO_VERSION, MANUAL_MIGRATIONS).use { connection ->
+            assertEquals(listOf("kept-log"), queryColumn(connection, "SELECT uuid FROM log"))
+            assertEquals(
+                listOf("a-new", "a-old", "c-only", "no-key"),
+                queryColumn(connection, "SELECT uuid FROM jencore_raw_packet ORDER BY uuid"),
+            )
+            assertEquals(
+                listOf("aabb|new name|1|300|aa", "ccdd|Unknown|2|200|cc"),
+                queryColumn(
+                    connection,
+                    "SELECT public_key || '|' || name || '|' || node_type || '|' || last_heard || '|' || sender_hash " +
+                        "FROM jencore_contact ORDER BY public_key",
+                ),
+            )
+            // A real 0 dBm / 0 dB reading survives as 0; a reading that was never taken stays NULL.
+            assertEquals(
+                listOf("0"),
+                queryColumn(connection, "SELECT rssi FROM jencore_contact WHERE public_key = 'aabb'"),
+            )
+            assertEquals(
+                listOf<String?>(null),
+                queryColumn(connection, "SELECT rssi FROM jencore_contact WHERE public_key = 'ccdd'"),
+            )
+            assertEquals(
+                listOf<String?>(null),
+                queryColumn(connection, "SELECT path_hex FROM jencore_contact WHERE public_key = 'aabb'"),
+            )
+        }
+    }
+
+    @Test
+    fun relayNodeAndHopsAreBackfilledFromThePacketText() = runTest {
+        fun text(packet: MeshPacket) = packet.toString().replace("'", "''")
+        fun packet(from: Int, relay: Int, hopStart: Int, hopLimit: Int, viaMqtt: Boolean = false) = MeshPacket.Builder()
+            .also { wb ->
+                wb.from = from
+                wb.relay_node = relay
+                wb.hop_start = hopStart
+                wb.hop_limit = hopLimit
+                wb.via_mqtt = viaMqtt
+            }
+            .build()
+        val relayed = packet(from = 1, relay = 0xAB, hopStart = 5, hopLimit = 3)
+        val direct = packet(from = 2, relay = 0x02, hopStart = 3, hopLimit = 3)
+        val noRelay = packet(from = 3, relay = 0, hopStart = 0, hopLimit = 0)
+        val mqtt = packet(from = 4, relay = 0x10, hopStart = 4, hopLimit = 2, viaMqtt = true)
+        helper.createDatabase(RELAY_FROM_VERSION).use { connection ->
+            listOf("relayed" to relayed, "direct" to direct, "none" to noRelay, "mqtt" to mqtt).forEach { (uuid, p) ->
+                connection.execSQL(
+                    "INSERT INTO log (uuid, type, received_date, message) " +
+                        "VALUES ('$uuid', 'Packet', 1000, '${text(p)}')",
+                )
+            }
+            // Not a packet row: the text must be ignored even though it names the fields.
+            connection.execSQL(
+                "INSERT INTO log (uuid, type, received_date, message) " +
+                    "VALUES ('other', 'NodeInfo', 1000, 'relay_node=9, hop_start=2, hop_limit=1')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(RELAY_TO_VERSION, MANUAL_MIGRATIONS).use { connection ->
+            assertEquals(
+                listOf("direct|2|0", "mqtt|16|", "none||", "other||", "relayed|171|2"),
+                queryColumn(
+                    connection,
+                    "SELECT uuid || '|' || COALESCE(relay_node, '') || '|' || COALESCE(hops_away, '') " +
+                        "FROM log ORDER BY uuid",
+                ),
+            )
+        }
+    }
+
+    @Test
     fun migrateAll() = runTest {
         helper.createDatabase(EARLIEST_SCHEMA_VERSION).close()
-        // Every bump is an @AutoMigration except the manual 52→53 (FTS rebuild) and 63→64 (no log table rebuild).
+        // Every bump is an @AutoMigration except the manual 52→53 (FTS rebuild), 63→64 (no log table rebuild) and
+        // 75→76 (contact table backfilled from stored ADVERTs) and 76→77 (log relay columns backfilled).
         helper.runMigrationsAndValidate(latestSchemaVersion(), MANUAL_MIGRATIONS).close()
     }
 
@@ -614,8 +773,8 @@ class MeshtasticDatabaseMigrationTest {
     }
 
     /**
-     * 66→67 adds `reactions.via_mqtt` and `reactions.transport_mechanism`. A stored reaction reads as not via MQTT with
-     * a NULL transport, so it gets no transport badge rather than TRANSPORT_INTERNAL's.
+     * 79→80 (upstream's 66→67) adds `reactions.via_mqtt` and `reactions.transport_mechanism`. A stored reaction reads
+     * as not via MQTT with a NULL transport, so it gets no transport badge rather than TRANSPORT_INTERNAL's.
      */
     @Test
     fun reactionTransportColumnsAddedWithoutDisturbingReactions() = runTest {
@@ -721,7 +880,7 @@ class MeshtasticDatabaseMigrationTest {
     }
 
     /**
-     * [MeshtasticDatabase.MIGRATION_67_68] indexes `log` in place. The rows keep their rowids, one node's logs on one
+     * [MeshtasticDatabase.MIGRATION_79_80] indexes `log` in place. The rows keep their rowids, one node's logs on one
      * port come newest first from the three-column index with no sort, and the newest log of a type comes from the type
      * index with no sort.
      */
@@ -741,7 +900,7 @@ class MeshtasticDatabaseMigrationTest {
         helper
             .runMigrationsAndValidate(
                 LOG_INDEXES_TO_VERSION,
-                listOf(MeshtasticDatabase.MIGRATION_67_68),
+                listOf(MeshtasticDatabase.MIGRATION_79_80),
             )
             .use { connection ->
                 val logs = "FROM log ORDER BY received_date"
@@ -767,8 +926,8 @@ class MeshtasticDatabaseMigrationTest {
     }
 
     /**
-     * 68 → 69 adds the empty signal survey tables and leaves existing rows alone. A reading belongs to a session, takes
-     * a null snr and accuracy, and goes when its session is deleted.
+     * 79→80 (upstream's 68→69) adds the empty signal survey tables and leaves existing rows alone. A reading belongs to
+     * a session, takes a null snr and accuracy, and goes when its session is deleted.
      */
     @Test
     fun signalSurveyTablesAddedEmptyWithoutDisturbingQuickChat() = runTest {
@@ -850,20 +1009,34 @@ class MeshtasticDatabaseMigrationTest {
         const val REACTION_AUTH_TO_VERSION = 63
         const val SCHEMA_64_FROM_VERSION = 63
         const val SCHEMA_64_TO_VERSION = 64
-        const val REACTION_TRANSPORT_FROM_VERSION = 66
-        const val REACTION_TRANSPORT_TO_VERSION = 67
-        const val LOG_INDEXES_FROM_VERSION = 67
-        const val LOG_INDEXES_TO_VERSION = 68
-        const val SIGNAL_SAMPLE_FROM_VERSION = 68
-        const val SIGNAL_SAMPLE_TO_VERSION = 69
+        const val REACTION_TRANSPORT_FROM_VERSION = 79
+        const val REACTION_TRANSPORT_TO_VERSION = 80
+        const val LOG_INDEXES_FROM_VERSION = 79
+        const val LOG_INDEXES_TO_VERSION = 80
+        const val SIGNAL_SAMPLE_FROM_VERSION = 79
+        const val SIGNAL_SAMPLE_TO_VERSION = 80
         const val QUERY_PLAN_DETAIL_COLUMN = 3
+        const val JENCORE_FROM_VERSION = 71
+        const val JENCORE_TO_VERSION = 72
+        const val NODE_COUNTERS_FROM_VERSION = 72
+        const val NODE_COUNTERS_TO_VERSION = 73
+        const val LOG_CHANNEL_FROM_VERSION = 73
+        const val LOG_CHANNEL_TO_VERSION = 74
+        const val RAW_TUNNEL_FROM_VERSION = 74
+        const val RAW_TUNNEL_TO_VERSION = 75
+        const val CONTACTS_FROM_VERSION = 75
+        const val CONTACTS_TO_VERSION = 76
+        const val RELAY_FROM_VERSION = 76
+        const val RELAY_TO_VERSION = 77
 
-        /** Every hand-written migration, which a walk across 52→53, 63→64 or 67→68 must be given. */
+        /** Every hand-written migration, which a walk across 52→53, 63→64, 75→76, 76→77 or 79→80 must be given. */
         val MANUAL_MIGRATIONS =
             listOf(
                 MeshtasticDatabase.MIGRATION_52_53,
                 MeshtasticDatabase.MIGRATION_63_64,
-                MeshtasticDatabase.MIGRATION_67_68,
+                MeshtasticDatabase.MIGRATION_75_76,
+                MeshtasticDatabase.MIGRATION_76_77,
+                MeshtasticDatabase.MIGRATION_79_80,
             )
         const val PUBLIC_KEY_BYTES = 32
         const val STORED_CHANNEL_SET_HEX = "0A0612044D657368"

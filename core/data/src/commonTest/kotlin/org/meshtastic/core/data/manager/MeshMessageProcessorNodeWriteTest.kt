@@ -36,6 +36,7 @@ import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.repository.FromRadioPacketHandler
+import org.meshtastic.core.repository.JenCoreRawRepository
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.MeshNotificationManager
@@ -43,6 +44,7 @@ import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.ReceivedRadioFrame
 import org.meshtastic.core.repository.ServiceRepository
+import org.meshtastic.core.repository.WardriveRepository
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioInterfaceService
 import org.meshtastic.proto.Data
@@ -108,6 +110,8 @@ class MeshMessageProcessorNodeWriteTest {
                 dataHandler = lazy { dataHandler },
                 fromRadioDispatcher = mock<FromRadioPacketHandler>(MockMode.autofill),
                 radioInterfaceService = radio,
+                jenCoreRawRepository = lazy { mock<JenCoreRawRepository>(MockMode.autofill) },
+                wardriveRepository = lazy { mock<WardriveRepository>(MockMode.autofill) },
                 scope = scope.asServiceScope(),
             )
 

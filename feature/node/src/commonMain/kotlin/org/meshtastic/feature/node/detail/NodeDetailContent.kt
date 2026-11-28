@@ -62,6 +62,9 @@ fun NodeDetailContent(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     trackedInLiveUpdate: Boolean? = null,
+    trafficStats: org.meshtastic.feature.node.domain.usecase.NodeTrafficStats? = null,
+    nodeLinks: org.meshtastic.feature.node.metrics.NodeLinksState? = null,
+    nexusExchanges: List<org.meshtastic.feature.node.model.NexusExchange> = emptyList(),
 ) {
     Crossfade(targetState = uiState.node != null, label = "NodeDetailContent", modifier = modifier) { isNodePresent ->
         if (isNodePresent && uiState.node != null) {
@@ -75,6 +78,9 @@ fun NodeDetailContent(
                 onSaveNotes = onSaveNotes,
                 onSaveDisplayName = onSaveDisplayName,
                 trackedInLiveUpdate = trackedInLiveUpdate,
+                trafficStats = trafficStats,
+                nodeLinks = nodeLinks,
+                nexusExchanges = nexusExchanges,
             )
         } else {
             val loadingDescription = stringResource(Res.string.loading)
@@ -101,6 +107,9 @@ fun NodeDetailList(
     onSaveDisplayName: (Int, String) -> Unit,
     modifier: Modifier = Modifier,
     trackedInLiveUpdate: Boolean? = null,
+    trafficStats: org.meshtastic.feature.node.domain.usecase.NodeTrafficStats? = null,
+    nodeLinks: org.meshtastic.feature.node.metrics.NodeLinksState? = null,
+    nexusExchanges: List<org.meshtastic.feature.node.model.NexusExchange> = emptyList(),
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -124,6 +133,11 @@ fun NodeDetailList(
         if (uiState.metricsState.deviceLinks.isNotEmpty()) {
             item { DeviceLinksSection(links = uiState.metricsState.deviceLinks) }
         }
+        trafficStats?.let { item { NodeTrafficSection(stats = it) } }
+        nodeLinks?.takeIf { it.links.isNotEmpty() }?.let { item { NodeLinksSection(node = node, state = it) } }
+        if (nexusExchanges.isNotEmpty()) {
+            item { org.meshtastic.feature.node.component.NexusRepliesSection(nexusExchanges) }
+        }
         item {
             DeviceActions(
                 node = node,
@@ -139,6 +153,7 @@ fun NodeDetailList(
                 hasConversation = uiState.hasConversation,
                 airQualityHistory = uiState.metricsState.airQualityMetrics,
                 trackedInLiveUpdate = trackedInLiveUpdate,
+                channels = uiState.channels,
             )
         }
         item { DisplayNameSection(node = node, onSaveDisplayName = onSaveDisplayName) }

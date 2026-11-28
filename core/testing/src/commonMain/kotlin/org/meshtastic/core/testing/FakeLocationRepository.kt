@@ -28,15 +28,15 @@ class FakeLocationRepository : LocationRepository {
     private val _receivingLocationUpdates = MutableStateFlow(false)
     override val receivingLocationUpdates: StateFlow<Boolean> = _receivingLocationUpdates
 
-    private val _locations = MutableSharedFlow<Location>(replay = 1)
+    private val locationUpdates = MutableSharedFlow<Location>(replay = 1)
 
-    override fun getLocations(): Flow<Location> = _locations
+    override fun getLocations(intervalMillis: Long): Flow<Location> = locationUpdates
 
     fun setReceivingLocationUpdates(receiving: Boolean) {
         _receivingLocationUpdates.value = receiving
     }
 
     suspend fun emitLocation(location: Location) {
-        _locations.emit(location)
+        locationUpdates.emit(location)
     }
 }

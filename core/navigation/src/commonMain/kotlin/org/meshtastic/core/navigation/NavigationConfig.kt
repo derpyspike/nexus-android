@@ -34,6 +34,7 @@ val MeshtasticNavSavedStateConfig = SavedStateConfiguration {
             subclassesOfSealed<ConnectionsRoute>()
             subclassesOfSealed<ContactsRoute>()
             subclassesOfSealed<MapRoute>()
+            subclassesOfSealed<JenCoreRoute>()
             subclassesOfSealed<NodesRoute>()
             subclassesOfSealed<NodeDetailRoute>()
             subclassesOfSealed<SettingsRoute>()

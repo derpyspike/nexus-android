@@ -48,6 +48,8 @@ class TracerouteChartTest {
 
         /** Dummy SNR value used to satisfy the snr_back requirement. */
         private const val DUMMY_SNR = 10
+
+        private const val BROADCAST = -1
     }
 
     /**
@@ -272,6 +274,17 @@ class TracerouteChartTest {
     }
 
     @Test
+    fun zeroHopReply_isExcludedFromObserved() {
+        val requests = listOf(makeRequest(id = 1, receivedDateMillis = 1000L * MS_PER_SEC))
+        val zeroHopReply = makeResult(requestId = 77, receivedDateMillis = 2000L * MS_PER_SEC)
+
+        val observed =
+            observedTracerouteResponses(requests, listOf(zeroHopReply), excludedLogUuids = setOf(zeroHopReply.uuid))
+
+        assertEquals(emptyList(), observed)
+    }
+
+    @Test
     fun responseToARequestWeSent_isNotObserved() {
         val requests = listOf(makeRequest(id = 5, receivedDateMillis = 1000L * MS_PER_SEC))
         val results = listOf(makeResult(requestId = 5, receivedDateMillis = 1002L * MS_PER_SEC))
@@ -311,6 +324,54 @@ class TracerouteChartTest {
         val inbound = makeInboundRequest(to = LOCAL_NODE, relays = emptyList(), receivedDateMillis = 1L)
 
         assertEquals(emptyList(), tracedByTracerouteRequests(listOf(inbound), ourNodeNum = null))
+    }
+
+    @Test
+    fun history_splitsOurTracesFromTracesOfUs() {
+        val request = makeRequest(id = 9, receivedDateMillis = 1000L * MS_PER_SEC)
+        val answer = makeResult(requestId = 9, receivedDateMillis = 1002L * MS_PER_SEC)
+        val inbound = makeInboundRequest(to = LOCAL_NODE, relays = listOf(3), receivedDateMillis = 1500L * MS_PER_SEC)
+
+        val history = buildTracerouteHistory(listOf(request), listOf(answer, inbound), ourNodeNum = LOCAL_NODE)
+
+        val ours = history.ours.single()
+        assertEquals(TracerouteKind.REQUESTED, ours.kind)
+        assertEquals(answer, ours.result)
+        assertEquals(REMOTE_NODE, ours.otherNodeNum)
+        val tracedBy = history.tracedBy.single()
+        assertEquals(TracerouteKind.TRACED_BY, tracedBy.kind)
+        assertEquals(REMOTE_NODE, tracedBy.otherNodeNum)
+    }
+
+    @Test
+    fun history_leavesZeroHopBroadcastsAndTheirRepliesToTheirOwnTab() {
+        val broadcast =
+            makeRequest(id = 5, receivedDateMillis = 1000L * MS_PER_SEC).let { log ->
+                val packet = log.fromRadio.packet!!.newBuilder().also { it.to = BROADCAST }.build()
+                log.copy(fromRadio = log.fromRadio.newBuilder().also { it.packet = packet }.build())
+            }
+        val reply = makeResult(requestId = 5, receivedDateMillis = 1001L * MS_PER_SEC)
+
+        val history =
+            buildTracerouteHistory(
+                outgoingRequests = listOf(broadcast),
+                remoteLogs = listOf(reply),
+                ourNodeNum = LOCAL_NODE,
+                zeroHopReplyUuids = setOf(reply.uuid),
+            )
+
+        assertEquals(emptyList(), history.ours)
+        assertEquals(emptyList(), history.tracedBy)
+    }
+
+    @Test
+    fun history_keepsAnUnansweredRequestAsNoResponse() {
+        val request = makeRequest(id = 9, receivedDateMillis = 1000L * MS_PER_SEC)
+
+        val point = buildTracerouteHistory(listOf(request), emptyList(), ourNodeNum = LOCAL_NODE).ours.single()
+
+        assertNull(point.result)
+        assertEquals(REMOTE_NODE, point.otherNodeNum)
     }
 
     /** A traceroute request from [REMOTE_NODE] as it reaches the phone: every relay appended itself and its SNR. */

@@ -90,7 +90,9 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.meshtastic.core.common.util.HomoglyphCharacterStringTransformer
+import org.meshtastic.core.common.util.meshviewPacketUrl
 import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.MENTION_TOKEN_REGEX
@@ -98,13 +100,18 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.QuickChatAction
 import org.meshtastic.core.model.effectiveLongName
+import org.meshtastic.core.model.nexus.nexusCompletions
 import org.meshtastic.core.model.util.getChannel
+import org.meshtastic.core.repository.usecase.ScheduledSendManager
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.archived_channel_read_only
 import org.meshtastic.core.resources.send
+import org.meshtastic.core.resources.send_later
 import org.meshtastic.core.resources.type_a_message
 import org.meshtastic.core.resources.unknown_channel
 import org.meshtastic.core.ui.component.InlineStyle
+import org.meshtastic.core.ui.component.NexusCompletionList
+import org.meshtastic.core.ui.component.SendLaterDialog
 import org.meshtastic.core.ui.component.ShareContactDialog
 import org.meshtastic.core.ui.component.smartScrollToIndex
 import org.meshtastic.core.ui.icon.History
@@ -113,6 +120,7 @@ import org.meshtastic.core.ui.icon.Send
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.util.createClipEntry
 import org.meshtastic.core.ui.util.isFromSoftKeyboard
+import org.meshtastic.core.ui.util.rememberOpenUrl
 import org.meshtastic.feature.messaging.component.ActionModeTopBar
 import org.meshtastic.feature.messaging.component.DeleteMessageDialog
 import org.meshtastic.feature.messaging.component.FormattingToolbar
@@ -156,6 +164,9 @@ fun MessageScreen(
     navigateToQuickChatOptions: () -> Unit,
     navigateToFilterSettings: () -> Unit,
     onNavigateBack: () -> Unit,
+    onOpenGames: ((String) -> Unit)? = null,
+    onOpenMines: ((String) -> Unit)? = null,
+    onOpenFleet: ((String) -> Unit)? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboard.current
@@ -196,6 +207,9 @@ fun MessageScreen(
     val currentSearchResult by viewModel.currentSearchResult.collectAsStateWithLifecycle()
     val translationAvailable by viewModel.translationAvailable.collectAsStateWithLifecycle()
     val translationDialogState by viewModel.translationDialogState.collectAsStateWithLifecycle()
+    val meshviewBaseUrl by viewModel.meshviewBaseUrl.collectAsStateWithLifecycle()
+    val openUrl = rememberOpenUrl()
+    val meshviewEnabled = remember(meshviewBaseUrl) { meshviewPacketUrl(meshviewBaseUrl, 1) != null }
 
     // Read the stored draft before wiring the composer up, so its initial empty value cannot erase one.
     LaunchedEffect(contactKey) { viewModel.loadDraft(contactKey) }
@@ -226,6 +240,29 @@ fun MessageScreen(
 
     // Derived state, memoized for performance
     val isRetiredChannel = remember(contactKey) { ContactKey(contactKey).isRetired }
+    // Games are only meaningful in a direct conversation; a channel has many possible opponents.
+    val gamesNodeId =
+        remember(contactKey) {
+            ContactKey(contactKey).addressString.takeIf { !isRetiredChannel && it.startsWith("!") }
+        }
+    val openGames: (() -> Unit)? =
+        if (onOpenGames != null && gamesNodeId != null) {
+            { onOpenGames(gamesNodeId) }
+        } else {
+            null
+        }
+    val openMines: (() -> Unit)? =
+        if (onOpenMines != null && gamesNodeId != null) {
+            { onOpenMines(gamesNodeId) }
+        } else {
+            null
+        }
+    val openFleet: (() -> Unit)? =
+        if (onOpenFleet != null && gamesNodeId != null) {
+            { onOpenFleet(gamesNodeId) }
+        } else {
+            null
+        }
     val channelInfo =
         remember(contactKey, channels) {
             val parsedKey = ContactKey(contactKey)
@@ -337,8 +374,26 @@ fun MessageScreen(
             }
         }
 
+    // A message held for later: the text waiting for its time to be picked, then handed to the app-wide holder.
+    var sendLaterText by rememberSaveable { mutableStateOf<String?>(null) }
+    val scheduledSends = koinInject<ScheduledSendManager>()
+    sendLaterText
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { held ->
+            SendLaterDialog(
+                text = held,
+                onPick = { dueAt ->
+                    scheduledSends.schedule(held, contactKey, dueAt)
+                    sendLaterText = null
+                    messageInputState.clearText()
+                    viewModel.clearDraftMessage()
+                },
+                onDismiss = { sendLaterText = null },
+            )
+        }
+
     val onEvent: (MessageScreenEvent) -> Unit =
-        remember(viewModel, contactKey, messageInputState, ourNode) {
+        remember(viewModel, contactKey, messageInputState, ourNode, meshviewBaseUrl, openUrl) {
             fun handle(event: MessageScreenEvent) {
                 when (event) {
                     is MessageScreenEvent.SendMessage -> {
@@ -376,6 +431,9 @@ fun MessageScreen(
                     is MessageScreenEvent.TranslateMessage -> viewModel.translateMessage(event.message)
 
                     is MessageScreenEvent.ToggleShowTranslated -> viewModel.toggleShowTranslated(event.message)
+
+                    is MessageScreenEvent.ViewOnMeshview ->
+                        meshviewPacketUrl(meshviewBaseUrl, event.packetId)?.let(openUrl)
                 }
             }
 
@@ -507,6 +565,9 @@ fun MessageScreen(
                         isHomoglyphEncodingEnabled = homoglyphEncodingEnabled,
                         textFieldState = messageInputState,
                         mentionCandidates = mentionCandidates,
+                        onSendLater = {
+                            sendLaterText = messageInputState.text.toString().trim { it.isWhitespace() }
+                        },
                         onSendMessage = {
                             val messageText = messageInputState.text.toString().trim { it.isWhitespace() }
                             if (messageText.isNotEmpty()) {
@@ -559,6 +620,15 @@ fun MessageScreen(
                         viewModel.resendMessage(message.uuid, contactKey)
                     },
                     onReply = { message -> if (!isRetiredChannel) replyingToPacketId = message?.packetId },
+                    onViewOnMeshview =
+                    if (meshviewEnabled) {
+                        { packetId -> onEvent(MessageScreenEvent.ViewOnMeshview(packetId)) }
+                    } else {
+                        null
+                    },
+                    onOpenGames = openGames,
+                    onOpenMines = openMines,
+                    onOpenFleet = openFleet,
                     onTranslate = { onEvent(MessageScreenEvent.TranslateMessage(it)) },
                     onToggleTranslation = { onEvent(MessageScreenEvent.ToggleShowTranslated(it)) },
                 ),
@@ -829,6 +899,7 @@ internal fun MessageInput(
     mentionCandidates: ImmutableMap<String, MentionCandidate>,
     modifier: Modifier = Modifier,
     maxByteSize: Int = MESSAGE_CHARACTER_LIMIT_BYTES,
+    onSendLater: (() -> Unit)? = null,
     onSendMessage: () -> Unit,
 ) {
     val currentTextRaw = textFieldState.text.toString()
@@ -883,9 +954,30 @@ internal fun MessageInput(
 
     var isFocused by remember { mutableStateOf(false) }
 
+    val nexusCompletions by
+        remember(textFieldState) {
+            derivedStateOf {
+                // Only while typing at the end of the line: a completion replaces everything from the word on.
+                val text = textFieldState.text.toString()
+                val atEnd = textFieldState.selection.collapsed && textFieldState.selection.end == text.length
+                if (atEnd) nexusCompletions(text) else emptyList()
+            }
+        }
+
     Column(modifier = modifier.fillMaxWidth()) {
         if (mentionActive) {
             MentionSuggestions(suggestions = suggestions, onPick = ::insertMention)
+        } else {
+            NexusCompletionList(
+                completions = nexusCompletions,
+                onPick = { completion ->
+                    textFieldState.edit {
+                        replace(completion.replaceFrom, length, completion.insert)
+                        selection = TextRange(length)
+                    }
+                },
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
         }
         OutlinedTextField(
             modifier =
@@ -939,6 +1031,17 @@ internal fun MessageInput(
             // The current approach (show error, disable send) is generally preferred for UX.
             // If strict real-time byte trimming is required, it needs careful handling of
             // cursor position and multi-byte characters, likely outside simple inputTransformation.
+            leadingIcon =
+            onSendLater?.let { later ->
+                {
+                    IconButton(onClick = later, enabled = canSend && !mentionActive) {
+                        Icon(
+                            imageVector = MeshtasticIcons.History,
+                            contentDescription = stringResource(Res.string.send_later),
+                        )
+                    }
+                }
+            },
             trailingIcon = {
                 // Colour, not just enablement, carries "this will send" — a greyed-out icon reads as broken rather
                 // than as waiting for input.

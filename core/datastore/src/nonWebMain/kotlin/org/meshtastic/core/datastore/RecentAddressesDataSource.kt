@@ -79,7 +79,7 @@ open class RecentAddressesDataSource(private val dataStore: CorePreferencesDataS
         is JsonPrimitive -> {
             val address = item.contentOrNull
             if (address != null) {
-                RecentAddress(address = address, name = "Meshtastic")
+                RecentAddress(address = address, name = "Jentastic")
             } else {
                 Logger.w { "Skipping malformed recent address primitive" }
                 null
@@ -112,4 +112,4 @@ open class RecentAddressesDataSource(private val dataStore: CorePreferencesDataS
     }
 }
 
-private const val CACHE_CAPACITY = 3
+private const val CACHE_CAPACITY = 8

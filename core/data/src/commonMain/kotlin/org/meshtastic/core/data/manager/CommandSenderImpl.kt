@@ -288,7 +288,7 @@ class CommandSenderImpl(
         }
     }
 
-    override suspend fun requestPosition(destNum: Int, currentPosition: Position, requestId: Int) {
+    override suspend fun requestPosition(destNum: Int, currentPosition: Position, requestId: Int, channel: Int?) {
         // Firmware coarsens a phone-originated position to the channel precision, so an explicit 0,0 goes out as a
         // real-looking coordinate. Leave the fields absent when we have none.
         val meshPosition =
@@ -306,7 +306,7 @@ class CommandSenderImpl(
             buildMeshPacket(
                 to = destNum,
                 id = requestId.nonZeroRequestId(),
-                channel = getChannelIndex(destNum),
+                channel = channel ?: getChannelIndex(destNum),
                 priority = MeshPacket.Priority.BACKGROUND,
                 decoded =
                 Data.Builder()
@@ -356,14 +356,15 @@ class CommandSenderImpl(
         )
     }
 
-    override suspend fun requestTraceroute(requestId: Int, destNum: Int) {
+    override suspend fun requestTraceroute(requestId: Int, destNum: Int, hopLimit: Int?, channel: Int?) {
         val effectiveRequestId = requestId.nonZeroRequestId()
         enqueueOrThrow(
             buildMeshPacket(
                 to = destNum,
-                wantAck = true,
+                wantAck = destNum != NodeAddress.NODENUM_BROADCAST,
                 id = effectiveRequestId,
-                channel = getChannelIndex(destNum),
+                hopLimitOverride = hopLimit,
+                channel = channel ?: getChannelIndex(destNum),
                 decoded =
                 Data.Builder()
                     .also { wb ->
@@ -585,11 +586,14 @@ class CommandSenderImpl(
         wantAck: Boolean = false,
         id: Int = generatePacketId(), // always assign a packet ID if we didn't already have one
         hopLimit: Int = 0,
+        hopLimitOverride: Int? = null,
         channel: Int = 0,
         priority: MeshPacket.Priority = MeshPacket.Priority.UNSET,
         decoded: Data,
     ): MeshPacket {
-        val actualHopLimit = if (hopLimit > 0) hopLimit else computeHopLimit()
+        // `hopLimit = 0` historically means "use the configured default"; an explicit override (including zero)
+        // lets callers ask for a true zero-hop broadcast without changing every existing call site.
+        val actualHopLimit = hopLimitOverride ?: if (hopLimit > 0) hopLimit else computeHopLimit()
 
         var pkiEncrypted = false
         var publicKey: ByteString = ByteString.EMPTY

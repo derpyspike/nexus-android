@@ -16,6 +16,7 @@
  */
 
 import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.variant.FilterConfiguration
 import org.meshtastic.buildlogic.DEFAULT_LOCALE_TAG
 import org.meshtastic.buildlogic.GenerateLocaleConfigTask
 import org.meshtastic.buildlogic.LocaleQualifiersValueSource
@@ -178,7 +179,21 @@ configurations
 
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
-        variant.flavorName?.let { flavor -> variant.applicationId.set("com.geeksville.mesh.$flavor.debug") }
+        variant.flavorName?.let { flavor ->
+            variant.applicationId.set("${configProperties.getProperty("APPLICATION_ID")}.$flavor.debug")
+        }
+    }
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.outputs.forEach { output ->
+            val abi = output.filters.firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
+            output.outputFileName.set(
+                if (abi == null) {
+                    "jentastic-release-${versionInfo.versionName}.apk"
+                } else {
+                    "jentastic-release-${versionInfo.versionName}-$abi.apk"
+                },
+            )
+        }
     }
     // Native libs are over half of the fdroid APK and deflate to under half their size. F-Droid and IzzyOnDroid ship
     // the APK itself, so compress them there; google ships an AAB and keeps them stored for mmap loading.

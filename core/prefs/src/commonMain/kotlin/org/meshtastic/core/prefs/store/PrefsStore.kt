@@ -58,11 +58,22 @@ interface PrefsSnapshot {
 
     operator fun contains(key: PrefsKey<*>): Boolean
 
+    /**
+     * Every stored value by key name, for backing the store up: Boolean, Int, Long, Double, String or Set<String>. A
+     * store that cannot list its keys returns nothing, and is then simply not part of a backup.
+     */
+    fun entries(): Map<String, Any> = emptyMap()
+
     /** Mutable view inside [PrefsStore.edit]; reads see values written earlier in the same transform. */
     interface Editor : PrefsSnapshot {
         operator fun <T> set(key: PrefsKey<T>, value: T)
 
         fun <T> remove(key: PrefsKey<T>)
+
+        /**
+         * Removes every value, for restoring a backup over the store. A store that cannot list its keys does nothing.
+         */
+        fun clear() = Unit
     }
 }
 
@@ -75,4 +86,15 @@ interface PrefsStore {
     val data: Flow<PrefsSnapshot>
 
     suspend fun edit(transform: (PrefsSnapshot.Editor) -> Unit)
+}
+
+/** The key for a value read back from a backup, typed by what the value is; null for a shape no store holds. */
+internal fun prefsKeyFor(name: String, value: Any): PrefsKey<*>? = when (value) {
+    is Boolean -> booleanPrefsKey(name)
+    is Int -> intPrefsKey(name)
+    is Long -> longPrefsKey(name)
+    is Double -> doublePrefsKey(name)
+    is String -> stringPrefsKey(name)
+    is Set<*> -> stringSetPrefsKey(name)
+    else -> null
 }

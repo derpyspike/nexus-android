@@ -32,6 +32,10 @@ Keep the last 5–8 entries and trim older ones from the bottom.
 
 **November 2026** — [Persistence](developer/persistence) — A file database serves reads from Room's reader pool, and `MeshLog` has indexes for its per-node and per-type queries (schema version 68).
 
+**October 2026** — [JenCore Metadata](developer/jencore-metadata) — Nexus-only `MeshPacket` tags 65-67 carry a JenCore relay, path tail and region, and every distinct repeater now gets its own delivery confirmation.
+
+**October 2026** — [Desktop on NixOS](developer/desktop-nixos) — How to build and run the Compose Desktop host on NixOS, including XWayland on niri, libnotify notifications, the status bridge and the packaging limits.
+
 **October 2026** — [Navigation & Deep Links](developer/navigation-and-deep-links) — The route table covers every pattern the router accepts, including the fallbacks that open the nearest nodes, map, or settings route for an unknown sub-path.
 
 **October 2026** — [Persistence](developer/persistence) — Each connected node has its own database, app data backup and restore are documented, and telemetry is read from `MeshLog` rather than `Packet`.

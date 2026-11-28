@@ -89,16 +89,17 @@ internal class DbusMenuExport(
     override fun Event(id: Int, eventId: String, data: Variant<*>, timestamp: UInt32) {
         if (eventId != EVENT_CLICKED) return
         val item = currentItems().itemForDbusMenuId(id)
-        if (item == null) {
+        when {
             // A stale id from a host whose cached layout predates the current menu; dropping it is correct.
-            Logger.d { "Ignoring dbusmenu click for unknown item id $id" }
-            return
+            item == null -> Logger.d { "Ignoring dbusmenu click for unknown item id $id" }
+
+            item.enabled -> onItemClicked(item)
         }
-        onItemClicked(item)
     }
 
     override fun AboutToShow(id: Int): Boolean {
         // Reading the menu here refreshes the revision, and returning true invites a fresh GetLayout.
+        Logger.d { "dbusmenu AboutToShow ($id)" }
         currentItems()
         return true
     }

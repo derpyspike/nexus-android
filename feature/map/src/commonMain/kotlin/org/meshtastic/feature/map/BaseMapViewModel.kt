@@ -30,6 +30,7 @@ import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.model.NodeKindFilter
 import org.meshtastic.core.model.NodeMapFilter
 import org.meshtastic.core.model.TracerouteOverlay
 import org.meshtastic.core.model.decodeExcludedRoles
@@ -173,6 +174,8 @@ open class BaseMapViewModel(
 
     fun toggleIncludeUnknown() = mapPrefs.updateMapFilters { it.copy(includeUnknown = !it.includeUnknown) }
 
+    fun setNodeKind(nodeKind: NodeKindFilter) = mapPrefs.updateMapFilters { it.copy(nodeKind = nodeKind) }
+
     /**
      * The nodes the map draws from.
      *
@@ -253,6 +256,7 @@ open class BaseMapViewModel(
         val excludeMqtt: Boolean = false,
         val showIgnored: Boolean = false,
         val includeUnknown: Boolean = true,
+        val nodeKind: NodeKindFilter = NodeKindFilter.ALL,
     ) {
         /** True when anything here is narrowing the node set, so the filter button can show it. */
         val isNarrowing: Boolean
@@ -265,6 +269,7 @@ open class BaseMapViewModel(
                     onlyEncrypted ||
                     excludeMqtt ||
                     !includeUnknown ||
+                    nodeKind != NodeKindFilter.ALL ||
                     lastHeardFilter != LastHeardFilter.Any
 
         fun toNodeMapFilter() = NodeMapFilter(
@@ -278,6 +283,7 @@ open class BaseMapViewModel(
             lastHeardSeconds = lastHeardFilter.seconds,
             onlySigned = onlySigned,
             onlyEncrypted = onlyEncrypted,
+            nodeKind = nodeKind,
         )
     }
 
@@ -299,6 +305,7 @@ open class BaseMapViewModel(
         excludeMqtt = prefs.excludeMqtt,
         showIgnored = prefs.showIgnored,
         includeUnknown = prefs.includeUnknown,
+        nodeKind = prefs.nodeKind,
     )
 }
 

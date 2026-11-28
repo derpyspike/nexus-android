@@ -39,6 +39,7 @@ import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
 import org.meshtastic.core.repository.FromRadioPacketHandler
+import org.meshtastic.core.repository.JenCoreRawRepository
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeManager
@@ -47,6 +48,7 @@ import org.meshtastic.core.repository.RadioSessionContext
 import org.meshtastic.core.repository.RadioSessionLease
 import org.meshtastic.core.repository.ReceivedRadioFrame
 import org.meshtastic.core.repository.ServiceRepository
+import org.meshtastic.core.repository.WardriveRepository
 import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.Config
 import org.meshtastic.proto.Data
@@ -143,6 +145,8 @@ class MeshMessageProcessorImplTest {
         dataHandler = lazy { dataHandler },
         fromRadioDispatcher = fromRadioDispatcher,
         radioInterfaceService = radioInterfaceService,
+        jenCoreRawRepository = lazy { mock<JenCoreRawRepository>() },
+        wardriveRepository = lazy { mock<WardriveRepository>(MockMode.autofill) },
         scope = scope.asServiceScope(),
     )
 

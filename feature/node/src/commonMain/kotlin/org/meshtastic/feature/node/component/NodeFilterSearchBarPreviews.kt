@@ -29,8 +29,8 @@ private val previewToggles =
     NodeFilterToggles(
         includeUnknown = true,
         onToggleIncludeUnknown = {},
-        excludeInfrastructure = false,
-        onToggleExcludeInfrastructure = {},
+        onlyInfrastructure = false,
+        onToggleOnlyInfrastructure = {},
         onlyOnline = false,
         onToggleOnlyOnline = {},
         onlyDirect = false,
@@ -46,6 +46,10 @@ private val previewToggles =
         onToggleOnlySigned = {},
         onlyEncrypted = false,
         onToggleOnlyEncrypted = {},
+        onlyJenCore = false,
+        onToggleOnlyJenCore = {},
+        excludedRoles = emptySet(),
+        onToggleRole = {},
     )
 
 @Suppress("PreviewPublic")

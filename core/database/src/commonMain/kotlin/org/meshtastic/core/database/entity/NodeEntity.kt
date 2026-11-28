@@ -37,6 +37,8 @@ import org.meshtastic.proto.Telemetry
 import org.meshtastic.proto.User
 import org.meshtastic.proto.Position as WirePosition
 
+private val PLACEHOLDER_LONG_NAME = Regex("^(?:Meshtastic|Jentastic|No NodeInfo) ([0-9a-fA-F]{4})$")
+
 data class NodeWithRelations(
     @Embedded val node: NodeEntity,
     @Relation(entity = MetadataEntity::class, parentColumns = ["num"], entityColumns = ["num"])
@@ -59,6 +61,11 @@ fun Node.toEntity() = NodeEntity(
     channel = channel,
     viaMqtt = viaMqtt,
     hopsAway = hopsAway,
+    hopStart = hopStart,
+    relayNode = relayNode,
+    frequencyError = frequencyError,
+    codingRate = codingRate,
+    okToMqtt = okToMqtt,
     isFavorite = isFavorite,
     isIgnored = isIgnored,
     isMuted = isMuted,
@@ -78,6 +85,10 @@ fun Node.toEntity() = NodeEntity(
     heardOnCurrentLora = heardOnCurrentLora,
     keyMatch = keyMatch,
     newPublicKey = newPublicKey,
+    packetCount = packetCount,
+    packetWindowStart = packetWindowStart,
+    packetWindowCount = packetWindowCount,
+    isJenCore = isJenCore,
 )
 
 @Entity(tableName = "metadata", indices = [Index(value = ["num"])])
@@ -117,6 +128,11 @@ data class NodeEntity(
     var channel: Int = 0,
     @ColumnInfo(name = "via_mqtt") var viaMqtt: Boolean = false,
     @ColumnInfo(name = "hops_away") var hopsAway: Int = -1,
+    @ColumnInfo(name = "hop_start", defaultValue = "0") var hopStart: Int = 0,
+    @ColumnInfo(name = "relay_node") var relayNode: Int? = null,
+    @ColumnInfo(name = "frequency_error") var frequencyError: Float? = null,
+    @ColumnInfo(name = "coding_rate") var codingRate: Int? = null,
+    @ColumnInfo(name = "ok_to_mqtt") var okToMqtt: Boolean? = null,
     @ColumnInfo(name = "is_favorite") var isFavorite: Boolean = false,
     @ColumnInfo(name = "is_ignored", defaultValue = "0") var isIgnored: Boolean = false,
     @ColumnInfo(name = "is_muted", defaultValue = "0") var isMuted: Boolean = false,
@@ -166,6 +182,10 @@ data class NodeEntity(
      * [publicKey], have no rejected key to report and stay null.
      */
     @ColumnInfo(name = "new_public_key") var newPublicKey: ByteString? = null,
+    @ColumnInfo(name = "packet_count", defaultValue = "0") var packetCount: Long = 0,
+    @ColumnInfo(name = "packet_window_start", defaultValue = "0") var packetWindowStart: Int = 0,
+    @ColumnInfo(name = "packet_window_count", defaultValue = "0") var packetWindowCount: Int = 0,
+    @ColumnInfo(name = "is_jencore", defaultValue = "0") var isJenCore: Boolean = false,
 ) {
     // Room 3.1 maps a property without a backing field as a column, so each derived value here must be ignored.
     @Ignore
@@ -221,36 +241,58 @@ data class NodeEntity(
     }
 
     /** The one [NodeEntity] to [Node] mapping. [metadata] comes from the node's [MetadataEntity] row, when joined. */
-    fun toModel(metadata: DeviceMetadata? = null) = Node(
-        num = num,
-        metadata = metadata,
-        user = user,
-        position = position,
-        snr = snr,
-        rssi = rssi,
-        lastHeard = lastHeard,
-        deviceMetrics = deviceMetrics ?: org.meshtastic.proto.DeviceMetrics.Builder().build(),
-        channel = channel,
-        viaMqtt = viaMqtt,
-        hopsAway = hopsAway,
-        isFavorite = isFavorite,
-        isIgnored = isIgnored,
-        isMuted = isMuted,
-        environmentMetrics = environmentMetrics ?: org.meshtastic.proto.EnvironmentMetrics.Builder().build(),
-        powerMetrics = powerMetrics ?: org.meshtastic.proto.PowerMetrics.Builder().build(),
-        airQualityMetrics = airQualityMetrics ?: org.meshtastic.proto.AirQualityMetrics.Builder().build(),
-        soilWaterMetrics = soilWaterMetrics ?: org.meshtastic.proto.SoilWaterMetrics.Builder().build(),
-        paxcounter = paxcounter,
-        publicKey = publicKey ?: user.public_key,
-        notes = notes,
-        displayName = displayName,
-        powerChannelLabels = powerChannelLabels,
-        manuallyVerified = manuallyVerified,
-        nodeStatus = nodeStatus,
-        lastTransport = lastTransport,
-        signsPackets = signsPackets,
-        heardOnCurrentLora = heardOnCurrentLora,
-        keyMatch = keyMatch,
-        newPublicKey = newPublicKey,
-    )
+    fun toModel(metadata: DeviceMetadata? = null): Node {
+        // Normalise placeholder names written by earlier builds (Meshtastic/Jentastic XXXX) without a DB rewrite.
+        val placeholderSuffix =
+            user.long_name
+                .takeIf { user.hw_model == HardwareModel.UNSET }
+                ?.let { PLACEHOLDER_LONG_NAME.matchEntire(it)?.groupValues?.get(1) }
+        val displayUser =
+            if (placeholderSuffix != null) {
+                user.newBuilder().also { wb -> wb.long_name = "No NodeInfo $placeholderSuffix" }.build()
+            } else {
+                user
+            }
+        return Node(
+            num = num,
+            metadata = metadata,
+            user = displayUser,
+            position = position,
+            snr = snr,
+            rssi = rssi,
+            lastHeard = lastHeard,
+            deviceMetrics = deviceMetrics ?: org.meshtastic.proto.DeviceMetrics.Builder().build(),
+            channel = channel,
+            viaMqtt = viaMqtt,
+            hopsAway = hopsAway,
+            hopStart = hopStart,
+            relayNode = relayNode,
+            frequencyError = frequencyError,
+            codingRate = codingRate,
+            okToMqtt = okToMqtt,
+            isFavorite = isFavorite,
+            isIgnored = isIgnored,
+            isMuted = isMuted,
+            environmentMetrics = environmentMetrics ?: org.meshtastic.proto.EnvironmentMetrics.Builder().build(),
+            powerMetrics = powerMetrics ?: org.meshtastic.proto.PowerMetrics.Builder().build(),
+            airQualityMetrics = airQualityMetrics ?: org.meshtastic.proto.AirQualityMetrics.Builder().build(),
+            soilWaterMetrics = soilWaterMetrics ?: org.meshtastic.proto.SoilWaterMetrics.Builder().build(),
+            paxcounter = paxcounter,
+            publicKey = publicKey ?: user.public_key,
+            notes = notes,
+            displayName = displayName,
+            powerChannelLabels = powerChannelLabels,
+            manuallyVerified = manuallyVerified,
+            nodeStatus = nodeStatus,
+            lastTransport = lastTransport,
+            signsPackets = signsPackets,
+            heardOnCurrentLora = heardOnCurrentLora,
+            keyMatch = keyMatch,
+            newPublicKey = newPublicKey,
+            packetCount = packetCount,
+            packetWindowStart = packetWindowStart,
+            packetWindowCount = packetWindowCount,
+            isJenCore = isJenCore,
+        )
+    }
 }

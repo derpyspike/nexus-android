@@ -26,12 +26,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.Single
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.NodeKindFilter
 import org.meshtastic.core.prefs.di.MapDataStore
 import org.meshtastic.core.prefs.store.PrefsSnapshot
 import org.meshtastic.core.prefs.store.booleanPrefsKey
 import org.meshtastic.core.prefs.store.doublePrefsKey
 import org.meshtastic.core.prefs.store.intPrefsKey
 import org.meshtastic.core.prefs.store.longPrefsKey
+import org.meshtastic.core.prefs.store.stringPrefsKey
 import org.meshtastic.core.prefs.store.stringSetPrefsKey
 import org.meshtastic.core.repository.MapCameraPosition
 import org.meshtastic.core.repository.MapFilterPrefs
@@ -76,6 +78,9 @@ class MapPrefsImpl(private val dataStore: MapDataStore, dispatchers: CoroutineDi
             lastHeardSeconds = this[KEY_LAST_HEARD_FILTER_PREF] ?: defaults.lastHeardSeconds,
             lastHeardTrackSeconds = this[KEY_LAST_HEARD_TRACK_FILTER_PREF] ?: defaults.lastHeardTrackSeconds,
             excludedRoles = this[KEY_EXCLUDED_ROLES_PREF] ?: defaults.excludedRoles,
+            nodeKind =
+            this[KEY_NODE_KIND_PREF]?.let { name -> NodeKindFilter.entries.firstOrNull { it.name == name } }
+                ?: defaults.nodeKind,
         )
     }
 
@@ -93,6 +98,7 @@ class MapPrefsImpl(private val dataStore: MapDataStore, dispatchers: CoroutineDi
         this[KEY_LAST_HEARD_FILTER_PREF] = prefs.lastHeardSeconds
         this[KEY_LAST_HEARD_TRACK_FILTER_PREF] = prefs.lastHeardTrackSeconds
         this[KEY_EXCLUDED_ROLES_PREF] = prefs.excludedRoles
+        this[KEY_NODE_KIND_PREF] = prefs.nodeKind.name
     }
 
     override val hiddenLayerUrls: StateFlow<Set<String>> =
@@ -184,6 +190,7 @@ class MapPrefsImpl(private val dataStore: MapDataStore, dispatchers: CoroutineDi
         val KEY_SHOW_IGNORED_PREF = booleanPrefsKey("map_show_ignored")
         val KEY_INCLUDE_UNKNOWN_PREF = booleanPrefsKey("map_include_unknown")
         val KEY_EXCLUDED_ROLES_PREF = stringSetPrefsKey("map_excluded_roles")
+        val KEY_NODE_KIND_PREF = stringPrefsKey("map_node_kind")
         val KEY_CAMERA_LATITUDE = doublePrefsKey("camera_latitude")
         val KEY_CAMERA_LONGITUDE = doublePrefsKey("camera_longitude")
         val KEY_CAMERA_ZOOM = doublePrefsKey("camera_zoom")

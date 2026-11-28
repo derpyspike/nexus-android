@@ -135,6 +135,9 @@ interface NodeManager : NodeIdLookup {
     /** Clears the in-memory node database. */
     fun clear()
 
+    /** Zeroes the in-memory packet counters for every node; the caller also resets the database. */
+    fun resetPacketCounters()
+
     /** Returns information about the local node. */
     fun getMyNodeInfo(): MyNodeInfo?
 

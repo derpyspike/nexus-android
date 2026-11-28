@@ -273,7 +273,7 @@ abstract class CommonNodeInfoDaoTest {
             User.Builder()
                 .also { wb ->
                     wb.id = "!1"
-                    wb.long_name = "Meshtastic 0001"
+                    wb.long_name = "No NodeInfo 0001"
                     wb.hw_model = org.meshtastic.proto.HardwareModel.UNSET
                 }
                 .build()

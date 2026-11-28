@@ -19,6 +19,7 @@ package org.meshtastic.core.testing
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import org.meshtastic.core.common.util.DEFAULT_MESHVVIEW_BASE_URL
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.repository.AnalyticsPrefs
 import org.meshtastic.core.repository.AppFunctionsPrefs
@@ -150,6 +151,36 @@ class FakeUiPrefs : UiPrefs {
 
     override fun setEventThemeEnabled(enabled: Boolean) {
         eventThemeEnabled.value = enabled
+    }
+
+    override val meshviewBaseUrl = MutableStateFlow(DEFAULT_MESHVVIEW_BASE_URL)
+
+    override fun setMeshviewBaseUrl(url: String) {
+        meshviewBaseUrl.value = url
+    }
+
+    override val nexusChannelName = MutableStateFlow("")
+
+    override fun setNexusChannelName(name: String) {
+        nexusChannelName.value = name
+    }
+
+    override val nexusCommandHistory = MutableStateFlow(emptyList<String>())
+
+    override fun addNexusCommandHistory(command: String) {
+        nexusCommandHistory.update { listOf(command) + (it - command) }
+    }
+
+    override val nexusFavouriteCommands = MutableStateFlow(emptyList<String>())
+
+    override fun setNexusFavouriteCommand(command: String, favourite: Boolean) {
+        nexusFavouriteCommands.update { if (favourite) (it - command) + command else it - command }
+    }
+
+    override val scheduledSends = MutableStateFlow("")
+
+    override fun setScheduledSends(json: String) {
+        scheduledSends.value = json
     }
 
     override val bleAutoScan = MutableStateFlow(false)

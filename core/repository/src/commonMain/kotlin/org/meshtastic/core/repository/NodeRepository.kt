@@ -171,6 +171,9 @@ interface NodeRepository {
     /** Clears the unheard flag on every node. See NodeInfoDao.markAllHeardOnCurrentLora. */
     suspend fun markAllHeardOnCurrentLora()
 
+    /** Zeroes the lifetime packet count and rate window for every node. */
+    suspend fun resetPacketCounters()
+
     /**
      * Sets one user-editable power-channel label (e.g. "Solar", "Battery"). The read-modify-write is atomic, so
      * concurrent edits to different channels don't clobber each other.

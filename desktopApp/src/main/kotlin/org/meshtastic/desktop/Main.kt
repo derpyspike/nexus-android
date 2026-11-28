@@ -23,6 +23,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -44,7 +45,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
-import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
@@ -69,7 +69,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.decodeToSvgPainter
-import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.context.GlobalContext
@@ -92,12 +91,8 @@ import org.meshtastic.core.navigation.rememberMultiBackstack
 import org.meshtastic.core.repository.Notification
 import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.desktop_tray_quit
-import org.meshtastic.core.resources.desktop_tray_show
-import org.meshtastic.core.resources.desktop_tray_tooltip
 import org.meshtastic.core.resources.desktop_update_available_message
 import org.meshtastic.core.resources.desktop_update_available_title
-import org.meshtastic.core.resources.desktop_update_download
 import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.service.MeshLogCleanup
 import org.meshtastic.core.ui.navigation.startDestination
@@ -112,6 +107,7 @@ import org.meshtastic.core.ui.util.LocalNodeTrackMapProvider
 import org.meshtastic.core.ui.util.LocalSitePlannerAvailable
 import org.meshtastic.core.ui.util.LocalTracerouteMapOverlayInsetsProvider
 import org.meshtastic.core.ui.util.LocalTracerouteMapProvider
+import org.meshtastic.core.ui.util.LocalWardriveMapProvider
 import org.meshtastic.core.ui.util.TracerouteMapOverlayInsets
 import org.meshtastic.core.ui.util.rememberOpenUrl
 import org.meshtastic.core.ui.viewmodel.UIViewModel
@@ -121,11 +117,12 @@ import org.meshtastic.desktop.map.desktopMapViewProvider
 import org.meshtastic.desktop.mcp.DesktopMcpLifecycle
 import org.meshtastic.desktop.notification.DesktopOS
 import org.meshtastic.desktop.notification.NativeNotificationSender
-import org.meshtastic.desktop.tray.SniTrayEffect
+import org.meshtastic.desktop.status.DesktopStatusExporter
+import org.meshtastic.desktop.tray.DesktopTray
 import org.meshtastic.desktop.tray.TRAY_ICON_DARK
 import org.meshtastic.desktop.tray.TRAY_ICON_LIGHT
-import org.meshtastic.desktop.tray.TrayMenuItem
 import org.meshtastic.desktop.tray.canHideToTray
+import org.meshtastic.desktop.tray.rememberDesktopTrayModel
 import org.meshtastic.desktop.ui.DesktopMainScreen
 import org.meshtastic.feature.map.MapScreen
 import org.meshtastic.feature.map.SharedMapViewModel
@@ -133,6 +130,7 @@ import org.meshtastic.feature.map.maplibre.MapLibreDiscoveryMap
 import org.meshtastic.feature.map.maplibre.MapLibreInlineMap
 import org.meshtastic.feature.map.maplibre.MapLibreNodeTrackMap
 import org.meshtastic.feature.map.maplibre.MapLibreTracerouteMapSlot
+import org.meshtastic.feature.map.maplibre.MapLibreWardriveMap
 import java.awt.Desktop
 import java.io.File
 import java.util.Locale
@@ -147,7 +145,7 @@ private const val DISK_CACHE_MAX_BYTES = 32L * 1024L * 1024L // 32 MiB
 private const val SKIP_CONNECT_CONFIRM_ARG = "--skip-connect-confirm"
 
 /** The window title, and the title the Linux tray item reports to its host. */
-private const val APP_WINDOW_TITLE = "Meshtastic Desktop"
+private const val APP_WINDOW_TITLE = "Jentastic Desktop"
 
 /**
  * Loads an SVG from JVM classpath resources and returns a [Painter].
@@ -195,6 +193,9 @@ fun main(args: Array<String>) {
 
         DeepLinkHandler(args, uiViewModel, remember { koinApp.koin.get<LaunchOptions>() })
         MeshServiceLifecycle()
+        // Bar/widget status bridge: a JSON snapshot other processes (jentastic-ctl, Noctalia, Waybar) can read.
+        val statusExporter = remember { koinApp.koin.get<DesktopStatusExporter>() }
+        LaunchedEffect(Unit) { statusExporter.run() }
         DesktopMcpLifecycle()
         // Desktop has no WorkManager, so the hourly mesh log cleanup lives as long as the application composition.
         LaunchedEffect(Unit) { withContext(ioDispatcher) { koinApp.koin.get<MeshLogCleanup>().runHourly() } }
@@ -276,6 +277,7 @@ private fun ApplicationScope.ThemeAndLocaleProvider(uiViewModel: UIViewModel) {
 @OptIn(ExperimentalCoilApi::class)
 private fun ApplicationScope.MeshtasticDesktopApp(uiViewModel: UIViewModel, isDarkTheme: Boolean) {
     var isAppVisible by remember { mutableStateOf(true) }
+    var raiseRequest by remember { mutableIntStateOf(0) }
     var isWindowReady by remember { mutableStateOf(false) }
     val trayState = rememberTrayState()
     val density = LocalDensity.current
@@ -296,51 +298,45 @@ private fun ApplicationScope.MeshtasticDesktopApp(uiViewModel: UIViewModel, isDa
 
     WindowBoundsManager(desktopPrefs, windowState) { isWindowReady = true }
 
-    // One menu model for both tray backends, so the rows cannot drift apart between platforms.
-    val trayTooltip = stringResource(Res.string.desktop_tray_tooltip)
-    val updateLabel = updateInfo?.let { stringResource(Res.string.desktop_update_download, it.versionName) }
-    val showLabel = stringResource(Res.string.desktop_tray_show)
-    val quitLabel = stringResource(Res.string.desktop_tray_quit)
-    val trayMenuItems = buildList {
-        if (updateInfo != null && updateLabel != null) {
-            add(TrayMenuItem(updateLabel) { openUrl(updateInfo.releaseUrl) })
-        }
-        add(TrayMenuItem(showLabel) { isAppVisible = true })
-        add(TrayMenuItem(quitLabel) { exitApplication() })
-    }
+    val trayModel =
+        rememberDesktopTrayModel(
+            openUrl = openUrl,
+            updateInfo = updateInfo,
+            onShow = { isAppVisible = true },
+            onQuit = { exitApplication() },
+        )
 
     var isSniTrayRegistered by remember { mutableStateOf(false) }
 
-    if (DesktopOS.current() == DesktopOS.Linux) {
-        // AWT's tray is XEmbed, which GNOME and Plasma only proxy — and the proxy drops clicks. Speak
-        // StatusNotifierItem directly instead; Compose's Tray would just plant an inert icon here.
-        SniTrayEffect(
-            isDarkTheme = isSystemInDarkTheme(),
-            title = APP_WINDOW_TITLE,
-            tooltip = trayTooltip,
-            menuItems = trayMenuItems,
-            onActivate = { isAppVisible = true },
-            onRegistrationChange = { registered ->
-                isSniTrayRegistered = registered
-                // Losing the tray while hidden strands the window just as hiding into no tray would — a panel
-                // crash or a disabled extension gets there after the fact. Bring the window back so close quits.
-                if (!registered) isAppVisible = true
-            },
-        )
-    } else {
-        Tray(
-            state = trayState,
-            icon = trayIcon,
-            tooltip = trayTooltip,
-            onAction = { isAppVisible = true },
-            menu = { trayMenuItems.forEach { item -> Item(item.label, onClick = item.onClick) } },
-        )
-    }
+    DesktopTray(
+        title = APP_WINDOW_TITLE,
+        trayState = trayState,
+        trayIcon = trayIcon,
+        tooltip = trayModel.tooltip,
+        items = trayModel.items,
+        onActivate = {
+            isAppVisible = true
+            raiseRequest += 1
+        },
+        onRegistrationChange = { registered ->
+            isSniTrayRegistered = registered
+            // Losing the tray while hidden strands the window just as hiding into no tray would — a panel
+            // crash or a disabled extension gets there after the fact. Bring the window back so close quits.
+            if (!registered) isAppVisible = true
+        },
+    )
 
     if (isWindowReady) {
         // Hide via `visible` rather than dropping the Window from composition so the UI tree
         // (navigation backstack, scroll positions) survives a hide-to-tray round trip.
-        MeshtasticWindow(uiViewModel, isDarkTheme, appIcon, windowState, visible = isAppVisible) {
+        MeshtasticWindow(
+            uiViewModel = uiViewModel,
+            isDarkTheme = isDarkTheme,
+            appIcon = appIcon,
+            windowState = windowState,
+            visible = isAppVisible,
+            raiseRequest = raiseRequest,
+        ) {
             // Minimize to the tray on close — but only where the tray icon can actually be clicked
             // back. Where it cannot, there is nowhere to minimize to, so quit instead; otherwise the
             // process is stranded with no window, no reachable tray menu and no key handler either.
@@ -367,7 +363,10 @@ private fun rememberAvailableUpdate(notificationManager: DesktopNotificationMana
     val httpClient = koinInject<HttpClient>()
     val updateInfo by
         produceState<UpdateChecker.UpdateInfo?>(initialValue = null) {
-            if (!buildConfig.isDebug && System.getenv("FLATPAK_ID") == null) {
+            // Fork: UpdateChecker still points at upstream Meshtastic releases, which would offer a non-Jentastic
+            // build. Opt in with JENTASTIC_UPDATE_CHECK=1 once the check points at the fork's own release feed.
+            val updateCheckEnabled = System.getenv("JENTASTIC_UPDATE_CHECK") == "1"
+            if (!buildConfig.isDebug && System.getenv("FLATPAK_ID") == null && updateCheckEnabled) {
                 value = UpdateChecker(httpClient).check(buildConfig.versionName)
             }
         }
@@ -435,6 +434,7 @@ private fun ApplicationScope.MeshtasticWindow(
     appIcon: Painter,
     windowState: WindowState,
     visible: Boolean,
+    raiseRequest: Int,
     onCloseRequest: () -> Unit,
 ) {
     val multiBackstack = rememberMultiBackstack(startDestination(uiViewModel.currentDeviceAddressFlow.value))
@@ -447,6 +447,16 @@ private fun ApplicationScope.MeshtasticWindow(
         visible = visible,
         onPreviewKeyEvent = { event -> handleKeyboardShortcut(event, multiBackstack, ::exitApplication) },
     ) {
+        // A tray/bar click must surface the window even when it is already mapped behind other windows;
+        // toggling `visible` alone only handles the hidden case. Niri needs its own focus call because a
+        // raise arriving over D-Bus has no Wayland activation token.
+        LaunchedEffect(raiseRequest) {
+            if (raiseRequest > 0) {
+                window.toFront()
+                window.requestFocus()
+                raiseWindowOnNiri()
+            }
+        }
         val eventEdition by uiViewModel.eventEdition.collectAsStateWithLifecycle()
 
         CoilImageLoaderSetup()
@@ -485,6 +495,7 @@ private fun ApplicationScope.MeshtasticWindow(
                     { userLatitude, userLongitude, nodes, modifier ->
                         MapLibreDiscoveryMap(userLatitude, userLongitude, nodes, modifier)
                     },
+                LocalWardriveMapProvider provides { p, e, m -> MapLibreWardriveMap(p, e, m) },
                 LocalTracerouteMapProvider provides
                     { overlay, nodePositions, onMappableCountChanged, modifier ->
                         MapLibreTracerouteMapSlot(overlay, nodePositions, onMappableCountChanged, modifier)

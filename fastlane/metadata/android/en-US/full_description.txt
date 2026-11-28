@@ -1,21 +1,13 @@
-Meshtastic is a tool for using Android devices with open-source, off-grid mesh radios. This app is the main client for the Meshtastic project, allowing you to manage your mesh devices and communicate with other users.
+Jentastic is an unofficial community client for Meshtastic® off-grid LoRa mesh radios. It is a fork of the open-source Meshtastic-Android app with extra diagnostics for the Nexus and JenCore firmware lines: per-packet signal details, traffic statistics, relay information and a raw packet log.
 
-For more information about the Meshtastic project, please visit our website: <a href="https://www.meshtastic.org">meshtastic.org</a>. The firmware that runs on the radio devices is a separate open-source project, which you can find here: <a href="https://github.com/meshtastic/Meshtastic-device">https://github.com/meshtastic/Meshtastic-device</a>.
+<b>Not the official app</b>
 
-<b>Community and Support</b>
+Jentastic is an independent community project. It is not affiliated with or endorsed by the Meshtastic project or Meshtastic LLC. Meshtastic® is a registered trademark of Meshtastic LLC. For the official app and project, visit <a href="https://meshtastic.org">meshtastic.org</a>.
 
-This project is currently in beta. We would love to hear from you! If you have questions, feedback, or encounter any problems, please join our friendly and active community:
+<b>Source code and issues</b>
 
-• <b>Discussion Forum:</b> <a href="https://github.com/orgs/meshtastic/discussions">https://github.com/orgs/meshtastic/discussions</a>
-• <b>Discord:</b> <a href="https://discord.gg/meshtastic">https://discord.gg/meshtastic</a>
-• <b>Report an Issue:</b> <a href="https://github.com/meshtastic/Meshtastic-Android/issues">https://github.com/meshtastic/Meshtastic-Android/issues</a>
+Jentastic is free software under the GNU GPL v3 or later. Source code and the issue tracker:
+<a href="https://github.com/derpyspike/nexus-android">https://github.com/derpyspike/nexus-android</a>
 
-<b>Documentation</b>
-
-To learn more about the features and capabilities of this app and Meshtastic, please view our official documentation:
-<a href="https://meshtastic.org/docs/">View Documentation</a>
-
-<b>Translations</b>
-
-You can help translate the app into your native language using Crowdin:
-<a href="https://crowdin.meshtastic.org/android">https://crowdin.meshtastic.org/android</a>
+Based on Meshtastic-Android, Copyright (c) Meshtastic LLC:
+<a href="https://github.com/meshtastic/Meshtastic-Android">https://github.com/meshtastic/Meshtastic-Android</a>

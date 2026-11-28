@@ -254,4 +254,98 @@ class MeshLogDaoTest {
         assertEquals(2, snapshot.size, "only telemetry logs should match")
         assertEquals(listOf("log-1", "log-2"), snapshot.map { it.uuid }, "telemetry logs in DESC order")
     }
+
+    @Test
+    fun testGetLogsByPortReturnsNewestFirstAcrossSenders() = runTest {
+        meshLogDao.insert(logEntry("tr-1", portNum = PortNum.TRACEROUTE_APP.value, time = 100))
+        meshLogDao.insert(logEntry("other", portNum = PortNum.POSITION_APP.value, time = 400))
+        meshLogDao.insert(
+            MeshLog(
+                uuid = "tr-2",
+                message_type = "Packet",
+                received_date = 300,
+                raw_message = "",
+                fromNum = 77,
+                portNum = PortNum.TRACEROUTE_APP.value,
+            ),
+        )
+
+        val logs = meshLogDao.getLogsByPort(PortNum.TRACEROUTE_APP.value, 10).first()
+
+        assertEquals(listOf("tr-2", "tr-1"), logs.map { it.uuid })
+    }
+
+    private fun radioLog(
+        uuid: String,
+        relayNode: Int?,
+        hopsAway: Int?,
+        rssi: Int?,
+        fromNum: Int = testFromNum,
+        snr: Float? = null,
+        frequencyError: Float? = null,
+        time: Long = 1_000,
+    ) = MeshLog(
+        uuid = uuid,
+        message_type = "Packet",
+        received_date = time,
+        raw_message = "",
+        fromNum = fromNum,
+        rssi = rssi,
+        snr = snr,
+        frequencyError = frequencyError,
+        relayNode = relayNode,
+        hopsAway = hopsAway,
+    )
+
+    @Test
+    fun relayTrafficAggregatesRadioPacketsPerRelayByte() = runTest {
+        meshLogDao.insert(radioLog("a1", 0xAB, hopsAway = 0, rssi = -100, snr = 2f, frequencyError = 100f, time = 10))
+        meshLogDao.insert(radioLog("a2", 0xAB, hopsAway = 2, rssi = -80, snr = 6f, frequencyError = 300f, time = 30))
+        meshLogDao.insert(radioLog("a3", 0xAB, hopsAway = null, rssi = -90, time = 20))
+        meshLogDao.insert(radioLog("b1", 0x10, hopsAway = 1, rssi = -70, time = 40))
+        // Not heard over the radio (no RSSI, or the 0 an MQTT/own packet carries) and packets with no relay byte.
+        meshLogDao.insert(radioLog("mqtt", 0xAB, hopsAway = null, rssi = 0))
+        meshLogDao.insert(radioLog("local", 0xAB, hopsAway = null, rssi = null))
+        meshLogDao.insert(radioLog("norelay", null, hopsAway = 0, rssi = -60))
+
+        val stats = meshLogDao.getRelayTraffic(since = 0).first()
+
+        assertEquals(listOf(0xAB, 0x10), stats.map { it.relayNode })
+        val ab = stats.first()
+        assertEquals(3, ab.count)
+        assertEquals(1, ab.directCount)
+        assertEquals(-90.0, ab.avgRssi)
+        assertEquals(-100, ab.minRssi)
+        assertEquals(-80, ab.maxRssi)
+        assertEquals(4.0, ab.avgSnr)
+        assertEquals(2f, ab.minSnr)
+        assertEquals(6f, ab.maxSnr)
+        assertEquals(200.0, ab.avgFrequencyError)
+        assertEquals(30, ab.lastHeard)
+        // A relay with no SNR or frequency-error reading reports null, never 0.
+        assertEquals(null, stats.last().avgSnr)
+        assertEquals(null, stats.last().avgFrequencyError)
+    }
+
+    @Test
+    fun relayTrafficHonoursTheWindowStart() = runTest {
+        meshLogDao.insert(radioLog("old", 0xAB, hopsAway = 0, rssi = -100, time = 10))
+        meshLogDao.insert(radioLog("new", 0xAB, hopsAway = 0, rssi = -50, time = 500))
+
+        val stats = meshLogDao.getRelayTraffic(since = 100).first()
+
+        assertEquals(1, stats.single().count)
+        assertEquals(-50, stats.single().minRssi)
+    }
+
+    @Test
+    fun relayDirectSendersCountOnlyZeroHopPackets() = runTest {
+        meshLogDao.insert(radioLog("d1", 0xAB, hopsAway = 0, rssi = -90, fromNum = 0x1AB))
+        meshLogDao.insert(radioLog("d2", 0xAB, hopsAway = 0, rssi = -91, fromNum = 0x1AB))
+        meshLogDao.insert(radioLog("r1", 0xAB, hopsAway = 1, rssi = -92, fromNum = 0x200))
+
+        val senders = meshLogDao.getRelayDirectSenders(since = 0).first()
+
+        assertEquals(listOf(Triple(0xAB, 0x1AB, 2)), senders.map { Triple(it.relayNode, it.nodeNum, it.count) })
+    }
 }

@@ -192,6 +192,9 @@ class MessageViewModel(
 
     val showFullMessageTimestamps = uiPrefs.showFullMessageTimestamps
 
+    /** Meshview instance used by the packet lookup action in the message sheet. */
+    val meshviewBaseUrl = uiPrefs.meshviewBaseUrl
+
     val messageFilterEnabled = filterPrefs.filterEnabled
 
     private val _showFiltered = MutableStateFlow(false)

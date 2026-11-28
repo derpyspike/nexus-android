@@ -34,11 +34,13 @@ sealed class NodeMenuAction {
 
     data class RequestNeighborInfo(val node: Node) : NodeMenuAction()
 
-    data class RequestPosition(val node: Node) : NodeMenuAction()
+    /** [channel] overrides the channel index the request goes out on; null keeps the default. */
+    data class RequestPosition(val node: Node, val channel: Int? = null) : NodeMenuAction()
 
     data class RequestTelemetry(val node: Node, val type: TelemetryType) : NodeMenuAction()
 
-    data class TraceRoute(val node: Node) : NodeMenuAction()
+    /** [channel] overrides the channel index the request goes out on; null keeps the default. */
+    data class TraceRoute(val node: Node, val channel: Int? = null) : NodeMenuAction()
 
     data class MoreDetails(val node: Node) : NodeMenuAction()
 

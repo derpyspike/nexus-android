@@ -23,6 +23,14 @@ interface LocationRepository {
     /** Status of whether the app is actively subscribed to location changes. */
     val receivingLocationUpdates: StateFlow<Boolean>
 
-    /** Observable flow for location updates */
-    fun getLocations(): Flow<Location>
+    /** Observable flow for location updates, asking the platform for a fix about every [intervalMillis]. */
+    fun getLocations(intervalMillis: Long = DEFAULT_INTERVAL_MILLIS): Flow<Location>
+
+    companion object {
+        /** Enough for sharing a position with the mesh. */
+        const val DEFAULT_INTERVAL_MILLIS = 30_000L
+
+        /** For logging while moving: one fix per second keeps a position within a few metres of the truth. */
+        const val TRACKING_INTERVAL_MILLIS = 1_000L
+    }
 }

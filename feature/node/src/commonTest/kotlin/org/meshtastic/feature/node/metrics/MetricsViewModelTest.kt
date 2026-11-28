@@ -46,6 +46,7 @@ import org.meshtastic.feature.node.detail.NodeDetailUiState
 import org.meshtastic.feature.node.detail.NodeRequestActions
 import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
 import org.meshtastic.feature.node.model.MetricsState
+import org.meshtastic.feature.node.model.SignalMetricSample
 import org.meshtastic.feature.node.model.TimeFrame
 import org.meshtastic.proto.AirQualityMetrics
 import org.meshtastic.proto.DeviceMetrics
@@ -437,7 +438,11 @@ class MetricsViewModelTest {
                 .build()
 
         val nodeDetailFlow =
-            MutableStateFlow(NodeDetailUiState(metricsState = MetricsState(signalMetrics = listOf(testPacket))))
+            MutableStateFlow(
+                NodeDetailUiState(
+                    metricsState = MetricsState(signalMetrics = listOf(SignalMetricSample(testPacket))),
+                ),
+            )
         every { getNodeDetailsUseCase(1234) } returns nodeDetailFlow.asStateFlow()
 
         val buffer = Buffer()

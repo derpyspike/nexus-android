@@ -3,19 +3,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-  <group android:scaleX="2.4944882"
-      android:scaleY="2.4944882"
-      android:translateX="18.36"
-      android:translateY="18.36">
-    <path
-        android:pathData="m17.5564,11.8482 l-5.208,7.6376 -1.5217,-1.0377 5.9674,-8.7512c0.1714,-0.2513 0.4558,-0.4019 0.76,-0.4022 0.3042,-0.0003 0.5889,0.1497 0.7608,0.4008l5.9811,8.7374 -1.5199,1.0404z"
-        android:strokeLineJoin="round"
-        android:fillColor="#ff000000"
-        android:fillType="evenOdd"/>
-    <path
-        android:pathData="m5.854,19.4956 l6.3707,-9.3423 -1.5749,-1.0739 -6.3707,9.3423z"
-        android:strokeLineJoin="round"
-        android:fillColor="#ff000000"
-        android:fillType="evenOdd"/>
-  </group>
+  <path
+      android:pathData="M52.79 26H64.12V65.67Q64.12 73.88 59.66 77.94Q55.21 82 46.17 82H43.88V73.44H45.64Q49.17 73.44 50.98 71.47Q52.79 69.49 52.79 65.67Z"
+      android:fillColor="#FF6750A4"/>
 </vector>

@@ -126,6 +126,10 @@ interface NodeInfoDao {
         to.isFavorite = to.isFavorite || from.isFavorite
         to.isIgnored = to.isIgnored || from.isIgnored
         to.isMuted = to.isMuted || from.isMuted
+        to.packetCount = to.packetCount + from.packetCount
+        to.packetWindowStart = maxOf(to.packetWindowStart, from.packetWindowStart)
+        to.packetWindowCount = to.packetWindowCount + from.packetWindowCount
+        to.isJenCore = to.isJenCore || from.isJenCore
         deleteNode(from.num)
         deleteMetadata(from.num)
         val oldId = from.user.id.ifEmpty { NodeAddress.numToDefaultId(from.num) }
@@ -378,6 +382,9 @@ interface NodeInfoDao {
         onlyDirect: Boolean,
         lastHeardMin: Int,
     ): Flow<List<NodeWithRelations>>
+
+    @Query("UPDATE nodes SET packet_count = 0, packet_window_start = 0, packet_window_count = 0")
+    suspend fun resetPacketCounters()
 
     @Transaction
     suspend fun clearNodeInfo(preserveFavorites: Boolean) {
@@ -690,4 +697,4 @@ interface NodeInfoDao {
 }
 
 /** The name firmware gives a node that has not set one, compiled once for the upsert path. */
-private val DEFAULT_NODE_NAME = Regex("^Meshtastic [0-9a-fA-F]{4}$")
+private val DEFAULT_NODE_NAME = Regex("^(?:Meshtastic|Jentastic|No NodeInfo) [0-9a-fA-F]{4}$")

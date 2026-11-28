@@ -346,7 +346,7 @@
     <string name="desc_node_filter_clear">limpar filtro de nodes</string>
     <string name="description">Descrição</string>
     <!-- DESKTOP -->
-    <string name="desktop_notification_title">Nome do nó de alternativo</string>
+    <string name="desktop_notification_title">Jentastic</string>
     <string name="desktop_tray_quit">Sair</string>
     <string name="desktop_tray_show">Mostrar Meshtastic</string>
     <string name="desktop_tray_tooltip">Meshtastic Desktop</string>
@@ -679,9 +679,9 @@
     <string name="mesh_beacon_target_channel_index">Canal</string>
     <string name="mesh_beacon_target_default">Predefinição</string>
     <!-- MESHTASTIC -->
-    <string name="meshtastic">Nome do nó de alternativo</string>
+    <string name="meshtastic">Jentastic</string>
     <string name="meshtastic_alerts_notifications">Notificações de alerta</string>
-    <string name="meshtastic_app_name">Nome do nó de alternativo</string>
+    <string name="meshtastic_app_name">Jentastic</string>
     <string name="meshtastic_low_battery_notifications">Notificação de bateria fraca</string>
     <string name="meshtastic_low_battery_temporary_remote_notifications">Notificações de bateria fraca (nodes favoritos)</string>
     <string name="meshtastic_new_nodes_notifications">Notificações de novos nodes</string>

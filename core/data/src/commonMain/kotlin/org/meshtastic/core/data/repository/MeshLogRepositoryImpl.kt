@@ -35,7 +35,12 @@ import org.meshtastic.core.database.DatabaseProvider
 import org.meshtastic.core.database.entity.asEntity
 import org.meshtastic.core.database.entity.asExternalModel
 import org.meshtastic.core.di.CoroutineDispatchers
+import org.meshtastic.core.model.ChannelTraffic
 import org.meshtastic.core.model.MeshLog
+import org.meshtastic.core.model.PortTraffic
+import org.meshtastic.core.model.PortTrafficByNode
+import org.meshtastic.core.model.RelayDirectSender
+import org.meshtastic.core.model.RelayNodeTraffic
 import org.meshtastic.core.model.util.TELEMETRY_CHANNEL_COUNT
 import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.core.model.util.adcVoltage
@@ -109,6 +114,33 @@ open class MeshLogRepositoryImpl(
         .distinctUntilChanged()
         .flowOn(dispatchers.io)
 
+    /** Retrieves up to [maxItem] logs for [portNum] across all senders, newest first. */
+    override fun getLogsByPort(portNum: PortNum, maxItem: Int): Flow<List<MeshLog>> = dbManager
+        .observeCurrentDb { it.meshLogDao().getLogsByPort(portNum.value, maxItem) }
+        .map { list -> list.map { it.asExternalModel() } }
+        .distinctUntilChanged()
+        .flowOn(dispatchers.io)
+
+    override fun getChannelTraffic(): Flow<List<ChannelTraffic>> =
+        dbManager.observeCurrentDb { it.meshLogDao().getChannelTraffic() }.flowOn(dispatchers.io)
+
+    override fun getPortTraffic(nodeNum: Int): Flow<List<PortTraffic>> =
+        dbManager.observeCurrentDb { it.meshLogDao().getPortTraffic(nodeNum) }.flowOn(dispatchers.io)
+
+    override fun getPortTraffic(): Flow<List<PortTrafficByNode>> =
+        dbManager.observeCurrentDb { it.meshLogDao().getAllPortTraffic() }.flowOn(dispatchers.io)
+
+    override fun getRelayTraffic(since: Long): Flow<List<RelayNodeTraffic>> =
+        dbManager.observeCurrentDb { it.meshLogDao().getRelayTraffic(since) }.flowOn(dispatchers.io)
+
+    override fun getRelayDirectSenders(since: Long): Flow<List<RelayDirectSender>> =
+        dbManager.observeCurrentDb { it.meshLogDao().getRelayDirectSenders(since) }.flowOn(dispatchers.io)
+
+    override fun getJenCoreLogs(limit: Int): Flow<List<MeshLog>> = dbManager
+        .observeCurrentDb { it.meshLogDao().getJenCoreLogs(limit) }
+        .map { list -> list.map { it.asExternalModel() } }
+        .flowOn(dispatchers.io)
+
     /** Retrieves all [MeshLog]s containing [MeshPacket]s for a specific [nodeNum]. */
     override fun getMeshPacketsFrom(nodeNum: Int, portNum: Int): Flow<List<MeshPacket>> =
         getLogsFrom(nodeNum, portNum).map { list -> list.mapNotNull { it.fromRadio.packet } }.flowOn(dispatchers.io)
@@ -156,6 +188,24 @@ open class MeshLogRepositoryImpl(
         .map { list ->
             list.map { it.asExternalModel() }.filter { it.fromRadio.packet?.decoded?.want_response == true }
         }
+        .distinctUntilChanged()
+        .flowOn(dispatchers.io)
+
+    override fun getOutgoingRequestLogs(portNum: PortNum): Flow<List<MeshLog>> = dbManager
+        .observeCurrentDb("MeshLogRepository.getOutgoingRequestLogs") {
+            it.meshLogDao().getLogsFromPort(MeshLog.NODE_NUM_LOCAL, portNum.value, DEFAULT_MAX_LOGS)
+        }
+        .map { list ->
+            list.map { it.asExternalModel() }.filter { it.fromRadio.packet?.decoded?.want_response == true }
+        }
+        .distinctUntilChanged()
+        .flowOn(dispatchers.io)
+
+    override fun getRemoteLogsOnPort(portNum: PortNum): Flow<List<MeshLog>> = dbManager
+        .observeCurrentDb("MeshLogRepository.getRemoteLogsOnPort") {
+            it.meshLogDao().getLogsOnPort(portNum.value, MeshLog.NODE_NUM_LOCAL, DEFAULT_MAX_LOGS)
+        }
+        .map { list -> list.map { it.asExternalModel() } }
         .distinctUntilChanged()
         .flowOn(dispatchers.io)
 

@@ -1,1 +1,0 @@
-Die offizielle App für Meshtastic, ein unabhängiges Open-Source-Mesh-Funknetz.

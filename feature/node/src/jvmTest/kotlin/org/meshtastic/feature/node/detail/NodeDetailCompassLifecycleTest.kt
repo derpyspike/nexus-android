@@ -66,6 +66,7 @@ import org.meshtastic.feature.node.compass.CompassHeadingProvider
 import org.meshtastic.feature.node.compass.CompassViewModel
 import org.meshtastic.feature.node.compass.HeadingState
 import org.meshtastic.feature.node.domain.usecase.GetNodeDetailsUseCase
+import org.meshtastic.feature.node.domain.usecase.SendNexusCommandUseCase
 import org.meshtastic.feature.node.model.MetricsState
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.User
@@ -183,6 +184,7 @@ class NodeDetailCompassLifecycleTest {
             nodeManagementActions = mock<NodeManagementActions>(),
             nodeRequestActions = mock<NodeRequestActions>(),
             queryController = mock<QueryController>(),
+            sendNexusCommandUseCase = mock<SendNexusCommandUseCase>(),
             getNodeDetailsUseCase = getNodeDetailsUseCase,
             packetRepository = packetRepository,
             ensureRemoteAdminSession = mock<EnsureRemoteAdminSessionUseCase>(),

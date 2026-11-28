@@ -44,6 +44,7 @@ import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.TelemetryType
+import org.meshtastic.core.model.schedule.ScheduledSend
 import org.meshtastic.core.repository.AdminRequestRegistry
 import org.meshtastic.core.repository.AppWidgetUpdater
 import org.meshtastic.core.repository.CommandSender
@@ -66,6 +67,7 @@ import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.ServiceRepository
 import org.meshtastic.core.repository.SessionManager
 import org.meshtastic.core.repository.UiPrefs
+import org.meshtastic.core.repository.usecase.ScheduledSendManager
 import org.meshtastic.core.testing.CapturingLogWriter
 import org.meshtastic.core.testing.FakeLockdownCoordinator
 import org.meshtastic.core.testing.FakeNodeRepository
@@ -184,7 +186,18 @@ class MeshConnectionManagerImplTest {
         lockdownCoordinator,
         scope.asServiceScope(),
         NodeRestartTracker(scope),
+        lazyOf(NoScheduledSends),
     )
+
+    private object NoScheduledSends : ScheduledSendManager {
+        override val items = MutableStateFlow(emptyList<ScheduledSend>())
+
+        override fun schedule(text: String, contactKey: String?, dueAt: Long) = Unit
+
+        override fun remove(id: Long) = Unit
+
+        override fun clearSettled() = Unit
+    }
 
     private fun applyConnectionState(state: ConnectionState) {
         connectionStateHolder.setConnectionState(state)

@@ -100,8 +100,8 @@ open class NodeFilterPreferences constructor(private val uiPrefs: UiPrefs) {
         uiPrefs.updateNodeFilters { it.copy(includeUnknown = !it.includeUnknown) }
     }
 
-    open fun toggleExcludeInfrastructure() {
-        uiPrefs.updateNodeFilters { it.copy(excludeInfrastructure = !it.excludeInfrastructure) }
+    open fun toggleOnlyInfrastructure() {
+        uiPrefs.updateNodeFilters { it.copy(onlyInfrastructure = !it.onlyInfrastructure) }
     }
 
     open fun toggleOnlyOnline() {
@@ -130,5 +130,20 @@ open class NodeFilterPreferences constructor(private val uiPrefs: UiPrefs) {
 
     open fun toggleExcludeUnheard() {
         uiPrefs.updateNodeFilters { it.copy(excludeUnheard = !it.excludeUnheard) }
+    }
+
+    open fun toggleOnlyJenCore() {
+        uiPrefs.updateNodeFilters { it.copy(onlyJenCore = !it.onlyJenCore) }
+    }
+
+    open fun toggleRoleExcluded(roleName: String) {
+        uiPrefs.updateNodeFilters {
+            val roles = if (roleName in it.excludedRoles) it.excludedRoles - roleName else it.excludedRoles + roleName
+            it.copy(excludedRoles = roles)
+        }
+    }
+
+    open fun clearExcludedRoles() {
+        uiPrefs.updateNodeFilters { it.copy(excludedRoles = emptySet()) }
     }
 }

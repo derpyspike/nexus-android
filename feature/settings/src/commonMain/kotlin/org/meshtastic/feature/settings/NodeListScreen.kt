@@ -16,20 +16,32 @@
  */
 package org.meshtastic.feature.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.node_layout_section_title
+import org.meshtastic.core.resources.reset_packet_counters
+import org.meshtastic.core.resources.reset_packet_counters_confirmation
+import org.meshtastic.core.resources.reset_packet_counters_title
 import org.meshtastic.core.ui.component.MainAppBar
 import org.meshtastic.feature.settings.component.NodeLayoutSettings
 
@@ -50,6 +62,7 @@ import org.meshtastic.feature.settings.component.NodeLayoutSettings
 @Composable
 fun NodeListScreen(settingsViewModel: SettingsViewModel, onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
     val settings by settingsViewModel.nodeListSettings.collectAsStateWithLifecycle()
+    var showResetCountersDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier,
@@ -82,6 +95,34 @@ fun NodeListScreen(settingsViewModel: SettingsViewModel, onNavigateUp: () -> Uni
                 onShowRoleChange = { settingsViewModel.setShouldShowRole(it) },
                 onShowTelemetryChange = { settingsViewModel.setShouldShowTelemetry(it) },
             )
+            ListItem(
+                headlineContent = { Text(stringResource(Res.string.reset_packet_counters)) },
+                supportingContent = { Text(stringResource(Res.string.reset_packet_counters_confirmation)) },
+                modifier = Modifier.clickable { showResetCountersDialog = true },
+            )
         }
+    }
+
+    if (showResetCountersDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetCountersDialog = false },
+            title = { Text(stringResource(Res.string.reset_packet_counters_title)) },
+            text = { Text(stringResource(Res.string.reset_packet_counters_confirmation)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        settingsViewModel.resetPacketCounters()
+                        showResetCountersDialog = false
+                    },
+                ) {
+                    Text(stringResource(Res.string.reset_packet_counters))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetCountersDialog = false }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
+        )
     }
 }

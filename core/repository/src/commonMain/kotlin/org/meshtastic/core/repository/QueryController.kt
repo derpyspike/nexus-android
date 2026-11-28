@@ -31,14 +31,20 @@ interface QueryController {
     /** Requests device metadata from a remote node. A [requestId] of 0 lets the sender assign one. */
     suspend fun refreshMetadata(destNum: Int, requestId: Int = 0)
 
-    /** Requests the current GPS position from a remote node. A [requestId] of 0 lets the sender assign one. */
-    suspend fun requestPosition(destNum: Int, currentPosition: Position, requestId: Int = 0)
+    /**
+     * Requests the current GPS position from a remote node. A [requestId] of 0 lets the sender assign one; [channel]
+     * sends it on that channel index when given.
+     */
+    suspend fun requestPosition(destNum: Int, currentPosition: Position, requestId: Int = 0, channel: Int? = null)
 
     /** Requests detailed user info from a remote node. A [requestId] of 0 lets the sender assign one. */
     suspend fun requestUserInfo(destNum: Int, requestId: Int = 0)
 
-    /** Initiates a traceroute request to a remote node. */
-    suspend fun requestTraceroute(requestId: Int, destNum: Int)
+    /** Initiates a traceroute request to a remote node, on [channel] when given. */
+    suspend fun requestTraceroute(requestId: Int, destNum: Int, channel: Int? = null)
+
+    /** Broadcasts a zero-hop traceroute so only directly heard nodes answer. */
+    suspend fun requestZeroHopTraceroute(requestId: Int)
 
     /** Requests telemetry data from a remote node. */
     suspend fun requestTelemetry(requestId: Int, destNum: Int, typeValue: Int)

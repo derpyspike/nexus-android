@@ -103,6 +103,28 @@ class CommonNodeRequestActionsTest {
     )
 
     @Test
+    fun `traceroute on a chosen channel passes the channel index to the radio`() = runTest {
+        every { radioController.generatePacketId() } returns 42
+        everySuspend { radioController.requestTraceroute(any(), any(), any()) } returns Unit
+        val sending = sendingActions()
+
+        sending.requestTraceroute(destNum = 1234, longName = "Test Node", channel = 3)
+
+        verifySuspend(exactly(1)) { radioController.requestTraceroute(42, 1234, 3) }
+    }
+
+    @Test
+    fun `position request on a chosen channel passes the channel index to the radio`() = runTest {
+        every { radioController.generatePacketId() } returns 42
+        everySuspend { radioController.requestPosition(any(), any(), any(), any()) } returns Unit
+        val sending = sendingActions()
+
+        sending.requestPosition(destNum = 1234, longName = "Test Node", channel = 2)
+
+        verifySuspend(exactly(1)) { radioController.requestPosition(1234, any(), 42, 2) }
+    }
+
+    @Test
     fun `traceroute request stamps the shared cooldown`() = runTest {
         every { radioController.generatePacketId() } returns 42
         everySuspend { radioController.requestTraceroute(any(), any()) } returns Unit

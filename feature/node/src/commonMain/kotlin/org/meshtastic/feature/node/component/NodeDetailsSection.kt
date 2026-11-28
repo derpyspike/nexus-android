@@ -88,6 +88,7 @@ import org.meshtastic.core.resources.status_message
 import org.meshtastic.core.resources.transport
 import org.meshtastic.core.resources.uptime
 import org.meshtastic.core.resources.user_id
+import org.meshtastic.core.ui.component.FirmwareVersionBadge
 import org.meshtastic.core.ui.component.Glyph
 import org.meshtastic.core.ui.component.NodeSecurityDialog
 import org.meshtastic.core.ui.component.determineSignalQuality
@@ -260,6 +261,12 @@ private fun NodeIdentificationRow(node: Node) {
             value = NodeAddress.numToDefaultId(node.num),
             icon = MeshtasticIcons.DeviceNumbers,
             modifier = Modifier.weight(1f),
+            valueTrailing = {
+                FirmwareVersionBadge(
+                    firmwareVersion = node.metadata?.firmware_version,
+                    isCanonicalNum = node.hasCanonicalNum,
+                )
+            },
         )
         InfoItem(
             label = stringResource(Res.string.node_number),

@@ -105,6 +105,7 @@ internal data class MapChipKey(
     val foreground: Int,
     val struckThrough: Boolean = false,
     val outlined: Boolean = false,
+    val jenCore: Boolean = false,
     val glyph: MapChipGlyph? = null,
 )
 
@@ -122,8 +123,9 @@ internal enum class MapChipGlyph {
  *
  * Every field that changes the pixels is in the key: a short name is not unique, and neither is a colour.
  */
-internal fun MapChipKey.featureValue(): String =
-    "$label ${background.toString(HEX_RADIX)} ${foreground.toString(HEX_RADIX)} $struckThrough $outlined $glyph"
+internal fun MapChipKey.featureValue(): String = "$label ${background.toString(
+    HEX_RADIX,
+)} ${foreground.toString(HEX_RADIX)} $struckThrough $outlined $jenCore $glyph"
 
 internal fun Node.toNodeChip(): MapChipKey {
     val (foreground, background) = colors
@@ -133,6 +135,7 @@ internal fun Node.toNodeChip(): MapChipKey {
         background = background,
         foreground = foreground,
         struckThrough = isIgnored,
+        jenCore = isJenCore,
     )
 }
 

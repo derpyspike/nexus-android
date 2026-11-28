@@ -135,11 +135,12 @@ private fun TopBarActions(
     actions: @Composable () -> Unit,
     onClickChip: (Node) -> Unit,
 ) {
+    // The actions come first so the node badge always sits at the right edge, whatever icons a screen adds.
+    actions()
+
     AnimatedVisibility(visible = showNodeChip, enter = fadeIn(), exit = fadeOut()) {
         ourNode?.let { node ->
-            NodeChip(modifier = Modifier.padding(horizontal = 16.dp), node = node, onClick = onClickChip)
+            NodeChip(modifier = Modifier.padding(start = 4.dp, end = 12.dp), node = node, onClick = onClickChip)
         }
     }
-
-    actions()
 }

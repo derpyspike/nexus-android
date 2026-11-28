@@ -17,6 +17,7 @@
 package org.meshtastic.core.model
 
 import okio.ByteString.Companion.toByteString
+import org.meshtastic.core.common.util.crc32
 import org.meshtastic.core.model.util.onlineTimeThreshold
 import org.meshtastic.proto.HardwareModel
 import org.meshtastic.proto.Position
@@ -180,6 +181,23 @@ class NodeTest {
 
         assertTrue(node.hasPKC)
         assertFalse(node.mismatchKey)
+    }
+
+    @Test
+    fun hasCanonicalNum_trueWhenNumIsCrc32OfPublicKey() {
+        val key = ByteArray(32) { (it + 1).toByte() }.toByteString()
+        val node = Node(num = key.crc32().toInt(), publicKey = key)
+
+        assertTrue(node.hasCanonicalNum)
+    }
+
+    @Test
+    fun hasCanonicalNum_falseForAnArbitraryNumOrMissingKey() {
+        val key = ByteArray(32) { (it + 1).toByte() }.toByteString()
+
+        assertFalse(Node(num = 1234, publicKey = key).hasCanonicalNum)
+        assertFalse(Node(num = 0).hasCanonicalNum)
+        assertFalse(Node(num = 0, publicKey = Node.ERROR_BYTE_STRING).hasCanonicalNum)
     }
 
     @Test

@@ -19,6 +19,8 @@ package org.meshtastic.feature.node.navigation
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
@@ -60,22 +62,35 @@ import org.meshtastic.core.resources.traceroute
 import org.meshtastic.core.ui.component.ScrollToTopEvent
 import org.meshtastic.core.ui.util.rememberMeshHudSupported
 import org.meshtastic.feature.node.compass.CompassViewModel
+import org.meshtastic.feature.node.component.NexusRepliesViewModel
 import org.meshtastic.feature.node.detail.NodeDetailScreen
 import org.meshtastic.feature.node.detail.NodeDetailViewModel
+import org.meshtastic.feature.node.detail.NodeTrafficViewModel
 import org.meshtastic.feature.node.metrics.AirQualityMetricsScreen
+import org.meshtastic.feature.node.metrics.ChannelStatsViewModel
 import org.meshtastic.feature.node.metrics.DeviceMetricsScreen
 import org.meshtastic.feature.node.metrics.EnvironmentMetricsScreen
 import org.meshtastic.feature.node.metrics.HostMetricsLogScreen
+import org.meshtastic.feature.node.metrics.MeshGraphScreen
+import org.meshtastic.feature.node.metrics.MeshGraphViewModel
 import org.meshtastic.feature.node.metrics.MetricsViewModel
 import org.meshtastic.feature.node.metrics.NeighborInfoLogScreen
+import org.meshtastic.feature.node.metrics.NodeLinksViewModel
+import org.meshtastic.feature.node.metrics.NodeStatsViewModel
+import org.meshtastic.feature.node.metrics.PacketStatsViewModel
 import org.meshtastic.feature.node.metrics.PaxMetricsScreen
 import org.meshtastic.feature.node.metrics.PositionLogScreen
 import org.meshtastic.feature.node.metrics.PowerMetricsScreen
+import org.meshtastic.feature.node.metrics.RelayStatsViewModel
 import org.meshtastic.feature.node.metrics.SignalMetricsScreen
 import org.meshtastic.feature.node.metrics.TracerouteLogScreen
 import org.meshtastic.feature.node.metrics.TracerouteMapScreen
+import org.meshtastic.feature.node.metrics.TraceroutesScreen
+import org.meshtastic.feature.node.metrics.TraceroutesViewModel
+import org.meshtastic.feature.node.metrics.TrafficStatsScreen
 import org.meshtastic.feature.node.metrics.terminal.RemoteShellScreen
 import org.meshtastic.feature.node.metrics.terminal.RemoteShellViewModel
+import org.meshtastic.feature.node.model.NexusTarget
 import kotlin.reflect.KClass
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
@@ -95,6 +110,38 @@ fun EntryProviderScope<NavKey>.nodesGraph(
         )
     }
 
+    entry<NodesRoute.TrafficStats>(metadata = { ListDetailSceneStrategy.detailPane() }) {
+        val channelStatsViewModel: ChannelStatsViewModel = koinViewModel()
+        val packetStatsViewModel: PacketStatsViewModel = koinViewModel()
+        val nodeStatsViewModel: NodeStatsViewModel = koinViewModel()
+        val relayStatsViewModel: RelayStatsViewModel = koinViewModel()
+        TrafficStatsScreen(
+            channelViewModel = channelStatsViewModel,
+            packetViewModel = packetStatsViewModel,
+            nodeViewModel = nodeStatsViewModel,
+            relayViewModel = relayStatsViewModel,
+            onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
+        )
+    }
+
+    entry<NodesRoute.Traceroutes>(metadata = { ListDetailSceneStrategy.detailPane() }) {
+        val traceroutesViewModel: TraceroutesViewModel = koinViewModel()
+        TraceroutesScreen(
+            viewModel = traceroutesViewModel,
+            onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
+            onOpenNodeTraceroutes = { nodeNum -> backStack.add(NodeDetailRoute.TracerouteLog(nodeNum)) },
+            onOpenGraph = { backStack.add(NodesRoute.MeshGraph) },
+        )
+    }
+
+    entry<NodesRoute.MeshGraph>(metadata = { ListDetailSceneStrategy.detailPane() }) {
+        val meshGraphViewModel: MeshGraphViewModel = koinViewModel()
+        MeshGraphScreen(
+            viewModel = meshGraphViewModel,
+            onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },
+        )
+    }
+
     nodeDetailGraph(backStack)
 }
 
@@ -104,13 +151,21 @@ fun EntryProviderScope<NavKey>.nodeDetailGraph(backStack: NavBackStack<NavKey>) 
     entry<NodesRoute.NodeDetail>(metadata = { ListDetailSceneStrategy.detailPane() }) { args ->
         val nodeDetailViewModel: NodeDetailViewModel = koinViewModel()
         val compassViewModel: CompassViewModel = koinViewModel()
+        val trafficViewModel: NodeTrafficViewModel = koinViewModel { parametersOf(args.destNum ?: 0) }
+        val trafficStats by trafficViewModel.stats.collectAsStateWithLifecycle()
+        val linksViewModel: NodeLinksViewModel = koinViewModel { parametersOf(args.destNum ?: 0) }
+        val nodeLinks by linksViewModel.state.collectAsStateWithLifecycle()
         val destNum = args.destNum ?: 0
+        val nexusExchanges by koinViewModel<NexusRepliesViewModel>().exchanges.collectAsStateWithLifecycle()
         NodeDetailScreen(
+            nexusExchanges = nexusExchanges.filter { it.target == NexusTarget.Device(destNum) },
             nodeId = destNum,
             viewModel = nodeDetailViewModel,
             compassViewModel = compassViewModel,
             openCompass = args.openCompass,
             liveUpdateViewModel = koinViewModel(),
+            trafficStats = trafficStats,
+            nodeLinks = nodeLinks,
             navigateToMessages = { key -> backStack.add(ContactsRoute.Messages(key)) },
             onNavigate = { route -> backStack.navigateFromNodeDetail(route) },
             onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() },

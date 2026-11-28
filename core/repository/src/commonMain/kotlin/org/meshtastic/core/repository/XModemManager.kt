@@ -19,6 +19,14 @@ package org.meshtastic.core.repository
 import kotlinx.coroutines.flow.Flow
 import org.meshtastic.proto.XModem
 
+/** Outcome of an XModem upload to the radio. */
+enum class XModemUploadResult {
+    SUCCESS,
+    FAILED,
+    TIMEOUT,
+    BUSY,
+}
+
 /**
  * Handles the XModem-CRC receive protocol for file transfers from the connected device.
  *
@@ -46,8 +54,21 @@ interface XModemManager {
      */
     fun setTransferName(name: String)
 
-    /** Routes an incoming XModem packet from the device to the receive state machine. */
+    /** Routes an incoming XModem packet from the device to the receive/upload state machine. */
     fun handleIncomingXModem(packet: XModem)
+
+    /**
+     * Requests [path] from the radio with an XModem STX init packet.
+     *
+     * XModem pads the last block to 128 bytes with CTRL-Z (0x1A) and carries no length, so the padding can only be told
+     * apart from file content when the size is known. Pass [expectedSize] (for example from the file manifest) for
+     * binary files: the result is then cut to exactly that many bytes. Without it, every trailing 0x1A is stripped,
+     * which also eats real trailing 0x1A bytes.
+     */
+    fun requestFile(path: String, expectedSize: Int? = null)
+
+    /** Uploads [data] to [path] on the radio with XModem-CRC. */
+    suspend fun uploadFile(path: String, data: ByteArray): XModemUploadResult
 
     /** Cancels any in-progress transfer and sends a CAN control byte to the device. */
     fun cancel()

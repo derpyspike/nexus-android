@@ -53,4 +53,7 @@ internal sealed interface MessageScreenEvent {
 
     /** Copy the given text to the clipboard. */
     data class CopyToClipboard(val text: String) : MessageScreenEvent
+
+    /** Open the packet on the configured Meshview instance. */
+    data class ViewOnMeshview(val packetId: Int) : MessageScreenEvent
 }

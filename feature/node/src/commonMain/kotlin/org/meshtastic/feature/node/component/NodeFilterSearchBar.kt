@@ -51,26 +51,30 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.NodeSortOption
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.node_filter_exclude_infrastructure
 import org.meshtastic.core.resources.node_filter_exclude_mqtt
 import org.meshtastic.core.resources.node_filter_exclude_unheard
 import org.meshtastic.core.resources.node_filter_ignored
 import org.meshtastic.core.resources.node_filter_include_unknown
 import org.meshtastic.core.resources.node_filter_only_direct
 import org.meshtastic.core.resources.node_filter_only_encrypted
+import org.meshtastic.core.resources.node_filter_only_infrastructure
+import org.meshtastic.core.resources.node_filter_only_jencore
 import org.meshtastic.core.resources.node_filter_only_online
 import org.meshtastic.core.resources.node_filter_only_signed
 import org.meshtastic.core.resources.node_filter_placeholder
+import org.meshtastic.core.resources.node_filter_roles
 import org.meshtastic.core.resources.node_filter_show_ignored
 import org.meshtastic.core.resources.node_filter_title
 import org.meshtastic.core.resources.node_sort_button
 import org.meshtastic.core.resources.node_sort_title
 import org.meshtastic.core.ui.component.MeshtasticSearchBar
 import org.meshtastic.core.ui.component.SignedNodeIcon
+import org.meshtastic.core.ui.component.label
 import org.meshtastic.core.ui.icon.Lock
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Sort
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
+import org.meshtastic.proto.Config
 
 /**
  * The node list's search field: a Material 3 [MeshtasticSearchBar] whose expanded surface shows the matching nodes,
@@ -127,8 +131,8 @@ const val NODE_FILTER_SEARCH_BAR_INPUT_FIELD_TAG = "NodeFilterSearchBarInputFiel
 data class NodeFilterToggles(
     val includeUnknown: Boolean,
     val onToggleIncludeUnknown: () -> Unit,
-    val excludeInfrastructure: Boolean,
-    val onToggleExcludeInfrastructure: () -> Unit,
+    val onlyInfrastructure: Boolean,
+    val onToggleOnlyInfrastructure: () -> Unit,
     val onlyOnline: Boolean,
     val onToggleOnlyOnline: () -> Unit,
     val onlyDirect: Boolean,
@@ -144,6 +148,10 @@ data class NodeFilterToggles(
     val onToggleOnlySigned: () -> Unit,
     val onlyEncrypted: Boolean,
     val onToggleOnlyEncrypted: () -> Unit,
+    val onlyJenCore: Boolean,
+    val onToggleOnlyJenCore: () -> Unit,
+    val excludedRoles: Set<String>,
+    val onToggleRole: (String) -> Unit,
 )
 
 @Suppress("LongMethod")
@@ -186,9 +194,9 @@ private fun NodeSortButton(
             DropdownMenuTitle(text = stringResource(Res.string.node_filter_title))
 
             DropdownMenuCheck(
-                text = stringResource(Res.string.node_filter_exclude_infrastructure),
-                checked = toggles.excludeInfrastructure,
-                onClick = toggles.onToggleExcludeInfrastructure,
+                text = stringResource(Res.string.node_filter_only_infrastructure),
+                checked = toggles.onlyInfrastructure,
+                onClick = toggles.onToggleOnlyInfrastructure,
             )
 
             DropdownMenuCheck(
@@ -259,6 +267,23 @@ private fun NodeSortButton(
                 checked = toggles.excludeUnheard,
                 onClick = toggles.onToggleExcludeUnheard,
             )
+
+            DropdownMenuCheck(
+                text = stringResource(Res.string.node_filter_only_jencore),
+                checked = toggles.onlyJenCore,
+                onClick = toggles.onToggleOnlyJenCore,
+            )
+
+            DropdownMenuTitle(text = stringResource(Res.string.node_filter_roles))
+            // Deprecated slots are still values on the wire, so a node can report one and has to be filterable.
+            @Suppress("DEPRECATION")
+            Config.DeviceConfig.Role.entries.forEach { role ->
+                DropdownMenuCheck(
+                    text = stringResource(role.label),
+                    checked = role.name !in toggles.excludedRoles,
+                    onClick = { toggles.onToggleRole(role.name) },
+                )
+            }
         }
     }
 }
