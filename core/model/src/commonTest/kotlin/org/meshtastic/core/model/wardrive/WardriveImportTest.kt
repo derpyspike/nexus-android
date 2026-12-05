@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -48,6 +48,7 @@ class WardriveImportTest {
             remoteSnr = 6.5f,
             frequencyError = -1200.5f,
             codingRate = 5,
+            sfTier = 0x27,
         )
 
     private val jenCore =

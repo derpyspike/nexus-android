@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.feature.messaging
 
 import androidx.lifecycle.SavedStateHandle
@@ -42,14 +59,19 @@ import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.common.util.currentLocaleCode
 import org.meshtastic.core.common.util.ioDispatcher
 import org.meshtastic.core.model.ContactSettings
+import org.meshtastic.core.model.MeshCoreEchoes
+import org.meshtastic.core.model.MeshCoreHashNames
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.model.meshCoreChannelsOf
+import org.meshtastic.core.model.meshCoreRegionsWith
 import org.meshtastic.core.repository.ActiveConversationTracker
 import org.meshtastic.core.repository.ConnectionStateProvider
 import org.meshtastic.core.repository.CustomEmojiPrefs
 import org.meshtastic.core.repository.FilterPrefs
 import org.meshtastic.core.repository.HomoglyphPrefs
+import org.meshtastic.core.repository.JenCoreRawRepository
 import org.meshtastic.core.repository.MeshNotificationManager
 import org.meshtastic.core.repository.MessagingController
 import org.meshtastic.core.repository.NodeRepository
@@ -110,6 +132,7 @@ class MessageViewModel(
     private val sendMessageUseCase: SendMessageUseCase,
     private val messageTranslationService: MessageTranslationService,
     private val snackbarManager: SnackbarManager,
+    jenCoreRawRepository: JenCoreRawRepository,
 ) : ViewModel() {
     private val _title = MutableStateFlow("")
     val title: StateFlow<String> = _title.asStateFlow()
@@ -185,6 +208,24 @@ class MessageViewModel(
     val connectionState = connectionStateProvider.connectionState
 
     val nodeList: StateFlow<List<Node>> = nodeRepository.getNodes().stateInWhileSubscribed(initialValue = emptyList())
+
+    /** Names for the MeshCore path hashes a bridged JenCore message carries, from every public key the app has seen. */
+    val meshCoreNames: StateFlow<MeshCoreHashNames> =
+        combine(jenCoreRawRepository.observeContacts(), nodeList) { contacts, nodes ->
+            MeshCoreHashNames.from(contacts, nodes)
+        }
+            .stateInWhileSubscribed(initialValue = MeshCoreHashNames.EMPTY)
+
+    /** Channel messages the raw tunnel heard, to fill in what a bridged JC message lacks (full path, region). */
+    val meshCoreEchoes: StateFlow<MeshCoreEchoes> =
+        combine(
+            jenCoreRawRepository.observePackets(),
+            radioConfigRepository.channelSetFlow,
+            uiPrefs.meshCoreRegions,
+        ) { packets, channelSet, regions ->
+            MeshCoreEchoes.from(packets, meshCoreChannelsOf(channelSet), meshCoreRegionsWith(regions))
+        }
+            .stateInWhileSubscribed(initialValue = MeshCoreEchoes.EMPTY)
 
     val channels = radioConfigRepository.channelSetFlow.stateInWhileSubscribed(ChannelSet.Builder().build())
 

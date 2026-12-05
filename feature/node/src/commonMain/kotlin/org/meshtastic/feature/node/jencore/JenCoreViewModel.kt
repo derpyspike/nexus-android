@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,25 +18,28 @@ package org.meshtastic.feature.node.jencore
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.common.util.CommonUri
-import org.meshtastic.core.model.MeshLog
+import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.NexusVaultInfo
 import org.meshtastic.core.model.NexusVaultParser
-import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.RawTunnelContact
-import org.meshtastic.core.model.RawTunnelPacket
+import org.meshtastic.core.model.meshCoreChannelsOf
+import org.meshtastic.core.model.meshCoreRegionsWith
 import org.meshtastic.core.repository.FileService
 import org.meshtastic.core.repository.JenCoreRawRepository
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.RadioConfigRepository
+import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.repository.XModemFile
 import org.meshtastic.core.repository.XModemManager
 import org.meshtastic.core.repository.XModemUploadResult
@@ -57,23 +60,11 @@ import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 import org.meshtastic.feature.node.domain.usecase.NexusCommandSendResult
 import org.meshtastic.feature.node.domain.usecase.SendNexusCommandUseCase
 import org.meshtastic.feature.node.model.JenCoreCommand
+import org.meshtastic.feature.node.model.NEXUS_SAVE_COMMAND
+import org.meshtastic.feature.node.model.RAW_MODE_CHECK_COMMAND
+import org.meshtastic.feature.node.model.RAW_MODE_ON_COMMAND
 import org.meshtastic.feature.node.model.jenCorePingCommand
 import org.meshtastic.feature.node.model.jenCorePingTargetOrNull
-import org.meshtastic.feature.node.model.jenCoreTraceCommand
-import org.meshtastic.feature.node.model.jenCoreTracePathOrNull
-
-/** One row in the combined JenCore packet log: firmware's converted packet or a raw JRAW frame. */
-sealed interface JenCorePacketLogEntry {
-    val timestamp: Long
-
-    data class Converted(val log: MeshLog) : JenCorePacketLogEntry {
-        override val timestamp: Long = log.received_date
-    }
-
-    data class Raw(val packet: RawTunnelPacket) : JenCorePacketLogEntry {
-        override val timestamp: Long = packet.receivedDate
-    }
-}
 
 @Suppress("LongParameterList")
 @KoinViewModel
@@ -86,31 +77,56 @@ class JenCoreViewModel(
     private val xModemManager: XModemManager,
     private val fileService: FileService,
     private val snackbarManager: SnackbarManager,
+    uiPrefs: UiPrefs,
     private val resolveUiText: suspend (UiText) -> String = { it.resolve() },
 ) : ViewModel() {
-
-    /** Nodes whose JenCore identity key is known, so their public-key prefix can seed a trace target. */
-    val knownContacts: StateFlow<List<Node>> =
-        nodeRepository
-            .getNodes()
-            .map { nodes ->
-                nodes
-                    .filter { node -> node.isJenCore && (node.publicKey ?: node.user.public_key).size >= MAX_HASH_SIZE }
-                    .sortedBy { node -> node.user.long_name.ifBlank { node.user.short_name } }
-            }
-            .stateInWhileSubscribed(initialValue = emptyList())
 
     /** Latest ADVERT per MeshCore public key from the raw tunnel. */
     val rawContacts: StateFlow<List<RawTunnelContact>> =
         rawRepository.observeContacts().stateInWhileSubscribed(initialValue = emptyList())
 
-    /** Converted JenCore packets and raw JRAW frames in one newest-first stream. */
-    val packetLog: StateFlow<List<JenCorePacketLogEntry>> =
-        combine(meshLogRepository.getJenCoreLogs(), rawRepository.observePackets()) { converted, raw ->
-            (converted.map { JenCorePacketLogEntry.Converted(it) } + raw.map { JenCorePacketLogEntry.Raw(it) })
-                .sortedByDescending { it.timestamp }
+    /** Everyone a trace or ping can be aimed at: the raw-tunnel contacts first, then keyed JenCore nodes. */
+    val traceContacts: StateFlow<List<TraceContact>> =
+        combine(rawRepository.observeContacts(), nodeRepository.getNodes()) { raw, nodes ->
+            traceContacts(raw, nodes)
         }
             .stateInWhileSubscribed(initialValue = emptyList())
+
+    /** Converted JenCore packets and raw tunnel frames in one newest-first list, decoded as far as the app can. */
+    val packetRows: StateFlow<List<JenCorePacketRow>> =
+        combine(
+            meshLogRepository.getJenCoreLogs(),
+            rawRepository.observePackets(),
+            radioConfigRepository.channelSetFlow.map(::meshCoreChannelsOf),
+            uiPrefs.meshCoreRegions.map(::meshCoreRegionsWith),
+        ) { converted, raw, channels, regions ->
+            (converted.map { it.toPacketRow() } + raw.map { it.toPacketRow(channels, regions) })
+                .sortedByDescending {
+                    it.time
+                }
+        }
+            .stateInWhileSubscribed(initialValue = emptyList())
+
+    /** When the newest raw tunnel frame arrived, or null when none is stored. */
+    val lastRawFrameTime: StateFlow<Long?> =
+        rawRepository
+            .observePackets()
+            .map { packets -> packets.maxOfOrNull { it.receivedDate } }
+            .stateInWhileSubscribed(initialValue = null)
+
+    /** The clock, ticking once a minute, so the "no raw frames lately" notice appears without new packets. */
+    val now: StateFlow<Long> = flow {
+        while (true) {
+            emit(nowMillis)
+            delay(CLOCK_TICK_MILLIS)
+        }
+    }
+        .stateInWhileSubscribed(initialValue = nowMillis)
+
+    private val _rawCheckRequestedAt = MutableStateFlow<Long?>(null)
+
+    /** When the user last asked to check RAW mode, until the answer has been handled; null otherwise. */
+    val rawCheckRequestedAt: StateFlow<Long?> = _rawCheckRequestedAt.asStateFlow()
 
     val fileManifest = radioConfigRepository.fileManifestFlow.stateInWhileSubscribed(initialValue = emptyList())
 
@@ -180,33 +196,52 @@ class JenCoreViewModel(
         }
     }
 
-    fun send(command: JenCoreCommand) = sendCommand(command.format())
-
-    // The buttons are disabled for invalid input, so a null here means a caller skipped the UI check: send nothing.
-    fun trace(hashSize: Int, pathHashesHex: String) {
-        val path = jenCoreTracePathOrNull(pathHashesHex, hashSize) ?: return
-        sendCommand(jenCoreTraceCommand(hashSize, path))
+    fun send(command: JenCoreCommand) {
+        viewModelScope.launch { sendAndReport(command.format()) }
     }
 
-    fun ping(target: String, hashSize: Int) {
-        val wireTarget = jenCorePingTargetOrNull(target) ?: return
-        sendCommand(jenCorePingCommand(wireTarget, hashSize))
+    /** Asks the connected radio for its feature mask; the answer decides whether to offer turning RAW on. */
+    fun checkRawMode() {
+        _rawCheckRequestedAt.value = nowMillis
+        viewModelScope.launch { sendAndReport(RAW_MODE_CHECK_COMMAND) }
     }
 
-    private fun sendCommand(command: String) {
+    /**
+     * Ends the RAW check. With [enable] (only after the user confirmed) it turns RAW on, then saves when [save] so it
+     * survives a reboot.
+     */
+    fun finishRawCheck(enable: Boolean = false, save: Boolean = false) {
+        _rawCheckRequestedAt.value = null
+        if (!enable) return
         viewModelScope.launch {
-            val text =
-                when (sendNexusCommandUseCase(command)) {
-                    NexusCommandSendResult.SENT -> Res.string.nexus_command_sent
-                    NexusCommandSendResult.REFUSED -> Res.string.nexus_command_refused
-                    NexusCommandSendResult.CHANNEL_MISSING -> Res.string.nexus_channel_missing
-                }
-            snackbarManager.showSnackbar(resolveUiText(UiText.Resource(text)))
+            sendAndReport(RAW_MODE_ON_COMMAND)
+            if (save) {
+                // A gap so the radio has answered the first command before the second arrives.
+                delay(SAVE_GAP_MILLIS)
+                sendAndReport(NEXUS_SAVE_COMMAND)
+            }
         }
     }
 
+    // The button is disabled for invalid input, so a null here means a caller skipped the UI check: send nothing.
+    fun ping(target: String, hashSize: Int) {
+        val wireTarget = jenCorePingTargetOrNull(target) ?: return
+        viewModelScope.launch { sendAndReport(jenCorePingCommand(wireTarget, hashSize)) }
+    }
+
+    private suspend fun sendAndReport(command: String) {
+        val text =
+            when (sendNexusCommandUseCase(command)) {
+                NexusCommandSendResult.SENT -> Res.string.nexus_command_sent
+                NexusCommandSendResult.REFUSED -> Res.string.nexus_command_refused
+                NexusCommandSendResult.CHANNEL_MISSING -> Res.string.nexus_channel_missing
+            }
+        snackbarManager.showSnackbar(resolveUiText(UiText.Resource(text)))
+    }
+
     private companion object {
-        const val MAX_HASH_SIZE = 4
         const val VAULT_FILE_NAME = "nexus.bin"
+        const val CLOCK_TICK_MILLIS = 60_000L
+        const val SAVE_GAP_MILLIS = 2_000L
     }
 }

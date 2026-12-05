@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -51,6 +51,7 @@ class RawTunnelAssembler {
         var snr: Float? = null
         var frequencyError: Float? = null
         var codingRate: Int? = null
+        var sfTier: Int? = null
         var fromNum: Int = 0
         var channel: Int = 0
         var rxTimeMillis: Long = receivedAt
@@ -88,6 +89,7 @@ class RawTunnelAssembler {
                         snr = packet.snrOrNull(),
                         frequencyError = diagnostics?.frequencyError,
                         codingRate = diagnostics?.codingRate,
+                        sfTier = diagnostics?.sfTier,
                         fromNum = packet.from,
                         channel = packet.channel,
                     ),
@@ -102,6 +104,7 @@ class RawTunnelAssembler {
             partial.snr = packet.snrOrNull()
             partial.frequencyError = diagnostics?.frequencyError
             partial.codingRate = diagnostics?.codingRate
+            partial.sfTier = diagnostics?.sfTier
             partial.fromNum = packet.from
             partial.channel = packet.channel
             partial.rxTimeMillis = packet.receivedDate()
@@ -119,6 +122,7 @@ class RawTunnelAssembler {
                     snr = partial.snr,
                     frequencyError = partial.frequencyError,
                     codingRate = partial.codingRate,
+                    sfTier = partial.sfTier,
                     fromNum = partial.fromNum,
                     channel = partial.channel,
                 ),

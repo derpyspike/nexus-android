@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,6 +21,7 @@ import org.meshtastic.core.model.AckInfo
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.RxSfTier
 
 /**
  * Whether an outgoing message's status line shows the "repeated by N" summary in place of its delivery status.
@@ -55,6 +56,7 @@ private fun formatAck(ack: AckInfo, nodes: List<Node>, ourNodeNum: Int?): String
         snr,
         "Δf ${MetricFormatter.frequencyError(ack.frequencyError)}",
         codingRate,
+        RxSfTier.of(ack.sfTier)?.compactLabel ?: "SF —",
         hops,
     )
         .joinToString(" · ")

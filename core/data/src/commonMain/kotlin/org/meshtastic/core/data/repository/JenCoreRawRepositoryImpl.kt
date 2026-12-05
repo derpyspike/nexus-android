@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,6 +17,8 @@
 package org.meshtastic.core.data.repository
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -38,6 +40,12 @@ class JenCoreRawRepositoryImpl(
     private val dbManager: DatabaseProvider,
     private val dispatchers: CoroutineDispatchers,
 ) : JenCoreRawRepository {
+    // Admin sessions wait for a reply that may arrive any moment, so they need each frame as it lands rather than
+    // the stored list. Nothing waits for a slow collector: a frame no one is listening for is not needed live.
+    private val frames = MutableSharedFlow<RawTunnelPacket>(extraBufferCapacity = FRAME_BUFFER)
+
+    override val incomingFrames: Flow<RawTunnelPacket> = frames.asSharedFlow()
+
     override fun observePackets(limit: Int): Flow<List<RawTunnelPacket>> = dbManager
         .observeCurrentDb { it.jenCoreRawPacketDao().observePackets(limit) }
         .map { rows -> rows.map { it.asExternalModel() } }
@@ -58,9 +66,14 @@ class JenCoreRawRepositoryImpl(
                 }
             }
         }
+        frames.tryEmit(packet)
     }
 
     override suspend fun deleteAll() {
         withContext(dispatchers.io) { dbManager.withDb { it.jenCoreRawPacketDao().deleteAll() } }
+    }
+
+    private companion object {
+        const val FRAME_BUFFER = 64
     }
 }

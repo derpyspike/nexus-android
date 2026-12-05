@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -40,6 +40,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.nexus_firmware_oximesh
 import org.meshtastic.core.resources.nexus_replies
 import org.meshtastic.core.resources.nexus_replies_show_all
 import org.meshtastic.core.resources.nexus_replies_show_fewer
@@ -50,8 +51,10 @@ import org.meshtastic.core.resources.nexus_reply_waiting
 import org.meshtastic.feature.node.model.NEXUS_REPLY_WINDOW_MS
 import org.meshtastic.feature.node.model.NexusAnswer
 import org.meshtastic.feature.node.model.NexusExchange
+import org.meshtastic.feature.node.model.NexusFirmware
 import org.meshtastic.feature.node.model.NexusReplyLine
 import org.meshtastic.feature.node.model.NexusTarget
+import org.meshtastic.feature.node.model.firmware
 import org.meshtastic.feature.node.model.parseNexusReplyLines
 
 private const val COLLAPSED_EXCHANGES = 2
@@ -131,9 +134,16 @@ private fun NoReplyLine(sentAt: Long) {
 @Composable
 private fun NexusAnswerBlock(answer: NexusAnswer, showSender: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (showSender) {
+        // An OxiMesh node answers the same commands with `OM` where Nexus writes `JT`; say which one this was.
+        val oxiMesh = answer.firmware == NexusFirmware.OXIMESH
+        if (showSender || oxiMesh) {
             Text(
-                text = answer.senderName,
+                text =
+                listOfNotNull(
+                    answer.senderName.takeIf { showSender },
+                    stringResource(Res.string.nexus_firmware_oximesh).takeIf { oxiMesh },
+                )
+                    .joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )

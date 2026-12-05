@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -73,6 +73,32 @@ class FromRadioDiagnosticsTest {
     }
 
     @Test
+    fun `accepts a JenCore path at the 20-byte cap of Nexus 2_8_301`() {
+        val meshPacket =
+            varintField(JENCORE_FLAGS_FIELD, 0x0001) + lengthDelimitedField(JENCORE_PATH_FIELD, ByteArray(20) { 2 })
+
+        assertEquals(20, FromRadioDiagnostics.parse(fromRadio(meshPacket))?.jenCorePath?.size)
+    }
+
+    @Test
+    fun `reads the SF and TIER byte on its own`() {
+        // SF8 on side detector 3, as TIER MADRID hears MeshCore.
+        val diagnostics = FromRadioDiagnostics.parse(fromRadio(varintField(SF_TIER_FIELD, 0x38)))
+
+        assertEquals(0x38, diagnostics?.sfTier)
+    }
+
+    @Test
+    fun `keeps an out-of-range SF and TIER byte so the UI can flag it`() {
+        assertEquals(0x4F, FromRadioDiagnostics.parse(fromRadio(varintField(SF_TIER_FIELD, 0x4F)))?.sfTier)
+    }
+
+    @Test
+    fun `treats a zero SF and TIER byte as absent`() {
+        assertNull(FromRadioDiagnostics.parse(fromRadio(varintField(SF_TIER_FIELD, 0))))
+    }
+
+    @Test
     fun `returns null when the firmware does not send the fields`() {
         assertNull(FromRadioDiagnostics.parse(fromRadio(varintField(1, 42))))
     }
@@ -138,5 +164,6 @@ class FromRadioDiagnosticsTest {
         const val JENCORE_FLAGS_FIELD = 65
         const val JENCORE_RELAY_FIELD = 66
         const val JENCORE_PATH_FIELD = 67
+        const val SF_TIER_FIELD = 68
     }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -87,6 +87,7 @@ data class WardrivePacketEntity(
     @ColumnInfo(name = "remote_snr") val remoteSnr: Float? = null,
     @ColumnInfo(name = "frequency_error") val frequencyError: Float? = null,
     @ColumnInfo(name = "coding_rate") val codingRate: Int? = null,
+    @ColumnInfo(name = "sf_tier") val sfTier: Int? = null,
     @ColumnInfo(name = "jc_route") val jcRoute: Int? = null,
     @ColumnInfo(name = "jc_payload") val jcPayload: Int? = null,
     @ColumnInfo(name = "jc_path") val jcPath: String? = null,
@@ -122,6 +123,7 @@ fun WardrivePacket.asEntity() = WardrivePacketEntity(
     remoteSnr = remoteSnr,
     frequencyError = frequencyError,
     codingRate = codingRate,
+    sfTier = sfTier,
     jcRoute = jcRoute,
     jcPayload = jcPayload,
     jcPath = jcPath,
@@ -157,6 +159,7 @@ fun WardrivePacketEntity.asExternalModel() = WardrivePacket(
     remoteSnr = remoteSnr,
     frequencyError = frequencyError,
     codingRate = codingRate,
+    sfTier = sfTier,
     jcRoute = jcRoute,
     jcPayload = jcPayload,
     jcPath = jcPath,

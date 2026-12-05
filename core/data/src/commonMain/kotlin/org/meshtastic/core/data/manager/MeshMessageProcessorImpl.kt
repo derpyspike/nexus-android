@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
@@ -51,6 +68,7 @@ import org.meshtastic.core.model.util.rxTimeOrNull
 import org.meshtastic.core.model.util.snrOrNull
 import org.meshtastic.core.model.util.toOneLineString
 import org.meshtastic.core.model.util.toPIIString
+import org.meshtastic.core.repository.AdsbRepository
 import org.meshtastic.core.repository.FromRadioPacketHandler
 import org.meshtastic.core.repository.JenCoreRawRepository
 import org.meshtastic.core.repository.MeshDataHandler
@@ -81,6 +99,7 @@ class MeshMessageProcessorImpl(
     private val radioInterfaceService: RadioInterfaceService,
     private val jenCoreRawRepository: Lazy<JenCoreRawRepository>,
     private val wardriveRepository: Lazy<WardriveRepository>,
+    private val adsbRepository: Lazy<AdsbRepository>,
     private val scope: ServiceScope,
 ) : MeshMessageProcessor {
     private val rawTunnelAssembler = RawTunnelAssembler()
@@ -332,7 +351,11 @@ class MeshMessageProcessorImpl(
         if (decoded == null) {
             when (val assembled = rawTunnelAssembler.accept(packet, diagnostics, myNodeNum)) {
                 is RawTunnelAssembler.Result.Complete -> {
-                    recordRawTunnelFrame(packet, assembled.frame, session)
+                    if (assembled.frame.kind == RawTunnelKind.ADSB) {
+                        receiveAdsb(assembled.frame, session)
+                    } else {
+                        recordRawTunnelFrame(packet, assembled.frame, session)
+                    }
                     return
                 }
 
@@ -354,6 +377,7 @@ class MeshMessageProcessorImpl(
                 fromRadio = FromRadio.Builder().also { wb -> wb.packet = loggedPacket }.build(),
                 frequencyError = diagnostics?.frequencyError,
                 codingRate = diagnostics?.codingRate,
+                sfTier = diagnostics?.sfTier,
                 rssi = packet.rx_rssi,
                 snr = packet.snrOrNull(),
                 jenCoreFlags = diagnostics?.jenCoreFlags,
@@ -437,6 +461,7 @@ class MeshMessageProcessorImpl(
             frequencyError =
             if (updateRadioMetrics) diagnostics?.frequencyError ?: node.frequencyError else node.frequencyError,
             codingRate = if (updateRadioMetrics) diagnostics?.codingRate ?: node.codingRate else node.codingRate,
+            sfTier = if (updateRadioMetrics) diagnostics?.sfTier ?: node.sfTier else node.sfTier,
             okToMqtt = decoded.bitfield?.let { (it and OK_TO_MQTT_MASK) != 0 } ?: node.okToMqtt,
             isJenCore = node.isJenCore || jenCore?.isJenCore == true,
         )
@@ -494,6 +519,14 @@ class MeshMessageProcessorImpl(
     private fun MeshPacket.portLabel(): String = decoded?.portnum?.name ?: "encrypted"
 
     /**
+     * An OxiMesh ADS-B batch goes to the live aircraft list only: about one a second while ADS-B is on, so it is kept
+     * out of the packet log and the JenCore raw table.
+     */
+    private fun receiveAdsb(frame: RawTunnelFrame, session: RadioSessionContext) {
+        launchSessionBound(session, "adsb batch") { adsbRepository.value.receive(frame.frame, frame.receivedDate) }
+    }
+
+    /**
      * Stores a reassembled raw JRAW frame next to the normal MeshLog row. The raw packet gets its own parsed row, while
      * the log row keeps it in the ordinary packet/debug stream and links the two by [RawTunnelPacket.logUuid].
      */
@@ -522,6 +555,7 @@ class MeshMessageProcessorImpl(
                 fromRadio = FromRadio.Builder().also { wb -> wb.packet = enclosing }.build(),
                 frequencyError = frame.frequencyError,
                 codingRate = frame.codingRate,
+                sfTier = frame.sfTier,
                 rssi = frame.rssi,
                 snr = frame.snr,
                 channel = enclosing.channel,
@@ -545,6 +579,7 @@ class MeshMessageProcessorImpl(
                     snr = frame.snr,
                     frequencyError = frame.frequencyError,
                     codingRate = frame.codingRate,
+                    sfTier = frame.sfTier,
                     fromNum = frame.fromNum,
                     channel = frame.channel,
                 ),
@@ -570,6 +605,7 @@ class MeshMessageProcessorImpl(
                 fromRadio = FromRadio.Builder().also { wb -> wb.packet = packet }.build(),
                 frequencyError = diagnostics?.frequencyError,
                 codingRate = diagnostics?.codingRate,
+                sfTier = diagnostics?.sfTier,
                 rssi = packet.rx_rssi,
                 snr = packet.snrOrNull(),
                 jenCoreFlags = diagnostics?.jenCoreFlags,

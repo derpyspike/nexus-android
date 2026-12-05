@@ -39,6 +39,7 @@ You are an expert Android/KMP engineer. Maintain architectural boundaries, use M
 - **Zero Lint Tolerance:** Task is incomplete if `detekt` or `spotlessCheck` fails.
 - **Verify Before Push:** Treat any "push" as verify-then-push. CI has failed repeatedly due to skipped local checks.
 - **Never Touch Protos or Secrets:** Protobuf models come from the upstream `org.meshtastic:protobufs` Maven dependency (pinned in `gradle/libs.versions.toml`) — bump the version upstream, never hand-edit generated proto. Secrets are git-ignored.
+- **Jentastic's Own Files:** A file this fork added starts with `Copyright (c) <year> Jentastic contributors` over the same GPL-3 text (`config/spotless/copyright-jentastic.kt`); write it by hand on a new file, since spotless gives a file with no header the Meshtastic one. Files from upstream keep their `Meshtastic LLC` block; once Jentastic changes one, a second block goes directly under it: `/*`, ` * Modified by Jentastic contributors in <year>; the git history has the details.`, ` * Copyright (c) <year> Jentastic contributors`, then the same GPL text. Spotless leaves two-block headers alone.
 - **Privacy First:** Never log or expose PII, location, or cryptographic keys.
 </rules>
 

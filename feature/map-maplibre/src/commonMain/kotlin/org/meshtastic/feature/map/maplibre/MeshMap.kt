@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.feature.map.maplibre
 
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +87,7 @@ import org.maplibre.spatialk.geojson.Position
 import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.ui.component.Quality
+import org.meshtastic.core.ui.util.AircraftMapItem
 import org.meshtastic.feature.map.BaseMapViewModel
 import org.meshtastic.feature.map.MapNodePolicy
 import org.meshtastic.feature.map.component.MapEngineUnavailable
@@ -153,6 +171,8 @@ fun rememberMeshMapState(
     /** Lines from the tapped survey square to the nodes heard directly there. */
     surveyLinks: List<SurveyLink> = emptyList(),
     onSurveyCellClick: (String) -> Unit = {},
+    /** Aircraft from an OxiMesh node in ADS-B mode; drawn above the mesh, below the user's own position. */
+    aircraft: List<AircraftMapItem> = emptyList(),
 ): MapState {
     val nodes by viewModel.nodesWithPosition.collectAsStateWithLifecycle()
     val waypoints by viewModel.waypoints.collectAsStateWithLifecycle()
@@ -204,6 +224,8 @@ fun rememberMeshMapState(
                 onClusterMembers = onClusterMembers,
                 scope = scope,
             )
+
+            AircraftLayers(aircraft)
 
             // Declared last so the user's own position and an in-progress box corner draw above the mesh.
             UserLocationPuck(locationState = locationState, visible = followLocation)

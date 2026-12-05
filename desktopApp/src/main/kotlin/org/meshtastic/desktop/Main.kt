@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.desktop
 
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -98,6 +115,7 @@ import org.meshtastic.core.service.MeshLogCleanup
 import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.isDarkTheme
+import org.meshtastic.core.ui.util.LocalAircraftMapProvider
 import org.meshtastic.core.ui.util.LocalDiscoveryMapProvider
 import org.meshtastic.core.ui.util.LocalEventBranding
 import org.meshtastic.core.ui.util.LocalInlineMapProvider
@@ -126,6 +144,7 @@ import org.meshtastic.desktop.tray.rememberDesktopTrayModel
 import org.meshtastic.desktop.ui.DesktopMainScreen
 import org.meshtastic.feature.map.MapScreen
 import org.meshtastic.feature.map.SharedMapViewModel
+import org.meshtastic.feature.map.maplibre.MapLibreAircraftMap
 import org.meshtastic.feature.map.maplibre.MapLibreDiscoveryMap
 import org.meshtastic.feature.map.maplibre.MapLibreInlineMap
 import org.meshtastic.feature.map.maplibre.MapLibreNodeTrackMap
@@ -496,6 +515,7 @@ private fun ApplicationScope.MeshtasticWindow(
                         MapLibreDiscoveryMap(userLatitude, userLongitude, nodes, modifier)
                     },
                 LocalWardriveMapProvider provides { p, e, m -> MapLibreWardriveMap(p, e, m) },
+                LocalAircraftMapProvider provides { a, m -> MapLibreAircraftMap(a, m) },
                 LocalTracerouteMapProvider provides
                     { overlay, nodePositions, onMappableCountChanged, modifier ->
                         MapLibreTracerouteMapSlot(overlay, nodePositions, onMappableCountChanged, modifier)

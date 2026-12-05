@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.feature.connections.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -205,11 +222,22 @@ private fun DeviceHeadline(device: DeviceListEntry) {
     if (node != null) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NodeChip(node = node)
-            DeviceName(text = node.effectiveLongName.ifBlank { device.name }, modifier = Modifier.weight(1f))
+            DeviceName(text = deviceHeadlineText(node.effectiveLongName, device.name), modifier = Modifier.weight(1f))
         }
     } else {
         DeviceName(text = device.name)
     }
+}
+
+/**
+ * The node's long name followed by the advertised name in parentheses (`Jenny Base (Meshtastic_1a2b)`), so a radio
+ * stays recognisable by both. The advertised name alone when there is no long name, and no parentheses when the two are
+ * the same.
+ */
+internal fun deviceHeadlineText(longName: String, deviceName: String): String = when {
+    longName.isBlank() -> deviceName
+    deviceName.isBlank() || deviceName == longName -> longName
+    else -> "$longName ($deviceName)"
 }
 
 @Composable

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -23,9 +23,10 @@ import org.meshtastic.core.model.PacketDiagnostics
  * Reads the Nexus-only `MeshPacket` fields that the upstream protobuf artifact does not declare.
  *
  * Wire decoding drops unknown fields, so by the time [MeshPacket] exists the values are gone. We therefore scan the raw
- * `FromRadio` bytes separately: field 2 is the nested `MeshPacket`, field 63 is `rx_frequency_error` (fixed32 float)
- * and field 64 is `rx_coding_rate` (varint). Every read is bounds-checked and malformed input yields null, so firmware
- * that never sends these fields, or sends a truncated packet, cannot break the receive path.
+ * `FromRadio` bytes separately: field 2 is the nested `MeshPacket`, field 63 is `rx_frequency_error` (fixed32 float),
+ * field 64 is `rx_coding_rate` (varint), 65-67 are the JenCore metadata and 68 is `rx_sf_tier` (varint, Nexus 2.8.301).
+ * Every read is bounds-checked and malformed input yields null, so firmware that never sends these fields, or sends a
+ * truncated packet, cannot break the receive path.
  */
 internal object FromRadioDiagnostics {
     private const val FROM_RADIO_PACKET_FIELD = 2
@@ -34,13 +35,16 @@ internal object FromRadioDiagnostics {
     private const val MESH_PACKET_JENCORE_FLAGS_FIELD = 65
     private const val MESH_PACKET_JENCORE_RELAY_FIELD = 66
     private const val MESH_PACKET_JENCORE_PATH_FIELD = 67
+    private const val MESH_PACKET_SF_TIER_FIELD = 68
 
     /**
-     * Firmware 2.8's `MeshPacket.jc_path` is a `PB_BYTES_ARRAY_T(24)`; longer tails are not path data we can trust.
-     * Ignore an oversized field without discarding the rest of the diagnostics, so a future firmware change cannot turn
-     * every JenCore packet into an ordinary one.
+     * `MeshPacket.jc_path` is a `PB_BYTES_ARRAY_T(20)` since Nexus 2.8.301, which gave 4 bytes of the `FromRadio`
+     * budget to `rx_sf_tier`; earlier 2.8 builds allowed 24. Both are accepted so older radios keep working; anything
+     * longer is not path data we can trust. An oversized field is ignored without discarding the rest of the
+     * diagnostics, so a future firmware change cannot turn every JenCore packet into an ordinary one.
      */
     private const val JENCORE_PATH_MAX_BYTES = 24
+    private const val SF_TIER_MAX = 0xFF
     private const val WIRE_VARINT = 0
     private const val WIRE_FIXED64 = 1
     private const val WIRE_LENGTH_DELIMITED = 2
@@ -97,6 +101,7 @@ internal object FromRadioDiagnostics {
         var jenCoreFlags: Int? = null
         var jenCoreRelayNode: Int? = null
         var jenCorePath: okio.ByteString? = null
+        var sfTier: Int? = null
         while (offset < end) {
             val (key, afterKey) = readVarint(bytes, offset, end) ?: return null
             offset = afterKey
@@ -111,6 +116,9 @@ internal object FromRadioDiagnostics {
                         MESH_PACKET_JENCORE_FLAGS_FIELD -> jenCoreFlags = value.toInt()
 
                         MESH_PACKET_JENCORE_RELAY_FIELD -> jenCoreRelayNode = value.toInt() and RELAY_NODE_MASK
+
+                        // Kept raw, out-of-range values included: RxSfTier flags them in the UI instead of hiding them.
+                        MESH_PACKET_SF_TIER_FIELD -> sfTier = value.takeIf { it in 1..SF_TIER_MAX }?.toInt()
                     }
                 }
 
@@ -139,13 +147,14 @@ internal object FromRadioDiagnostics {
             }
             if (offset < start || offset > end) return null
         }
-        return if (frequencyError != null || codingRate != null || jenCoreFlags != null) {
+        return if (frequencyError != null || codingRate != null || jenCoreFlags != null || sfTier != null) {
             PacketDiagnostics(
                 frequencyError = frequencyError,
                 codingRate = codingRate,
                 jenCoreFlags = jenCoreFlags,
                 jenCoreRelayNode = jenCoreRelayNode,
                 jenCorePath = jenCorePath,
+                sfTier = sfTier,
             )
         } else {
             null

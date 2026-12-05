@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 package org.meshtastic.core.model.wardrive
+
+import org.meshtastic.core.model.RxSfTier
 
 /** A located estimate ready for export, labelled with the transmitter it belongs to. */
 data class NamedEstimate(val source: WardriveSource, val estimate: LocationEstimate)
@@ -55,6 +57,9 @@ object WardriveExport {
             "source",
             "remote_snr_db",
             "jc_path_hash_size",
+            "rx_sf_tier",
+            "sf",
+            "tier",
         )
 
     private fun WardrivePacket.values(): List<Any?> = listOf(
@@ -90,6 +95,10 @@ object WardriveExport {
         source?.label,
         remoteSnr,
         jcPathHashSize,
+        sfTier,
+        // Decoded for reading the file by eye; rx_sf_tier is the raw byte and is what an import reads back.
+        RxSfTier.of(sfTier)?.spreadingFactor,
+        RxSfTier.of(sfTier)?.tier,
     )
 
     private fun nodeId(num: Int): String = "!" + num.toUInt().toString(HEX).padStart(NODE_ID_CHARS, '0')

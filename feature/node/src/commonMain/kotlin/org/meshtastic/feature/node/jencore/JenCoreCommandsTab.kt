@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,7 +19,6 @@
 package org.meshtastic.feature.node.jencore
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -33,8 +32,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -49,13 +46,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.core.model.Node
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.jencore_commands
-import org.meshtastic.core.resources.jencore_contacts_empty
 import org.meshtastic.core.resources.jencore_known_contacts
 import org.meshtastic.core.resources.jencore_local_hint
 import org.meshtastic.core.resources.jencore_manual_hash
@@ -70,14 +64,17 @@ import org.meshtastic.feature.node.component.NexusRepliesSection
 import org.meshtastic.feature.node.model.JENCORE_TRACE_HASH_SIZES
 import org.meshtastic.feature.node.model.JenCoreCommand
 import org.meshtastic.feature.node.model.NexusExchange
+import org.meshtastic.feature.node.model.RawModeReading
 import org.meshtastic.feature.node.model.jenCoreHexOrNull
 import org.meshtastic.feature.node.model.jenCorePingTargetOrNull
 import org.meshtastic.feature.node.model.jenCoreTracePathOrNull
 
 @Composable
 internal fun CommandsTab(
-    contacts: List<Node>,
+    contacts: List<TraceContact>,
     exchanges: List<NexusExchange>,
+    rawMode: RawModeReading?,
+    onCheckRawMode: () -> Unit,
     onCommand: (JenCoreCommand) -> Unit,
     onTrace: (Int, String) -> Unit,
     onPing: (String, Int) -> Unit,
@@ -97,6 +94,7 @@ internal fun CommandsTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        item { RawModeCard(reading = rawMode, onCheck = onCheckRawMode) }
         item { CommandCard(onCommand = onCommand) }
         item {
             TracePingCard(
@@ -123,7 +121,7 @@ internal fun CommandsTab(
 @Suppress("LongMethod")
 @Composable
 private fun TracePingCard(
-    contacts: List<Node>,
+    contacts: List<TraceContact>,
     hashSize: Int,
     onHashSizeChange: (Int) -> Unit,
     target: String,
@@ -168,34 +166,17 @@ private fun TracePingCard(
                 supportingText = supportingText?.let { text -> { Text(stringResource(text)) } },
                 singleLine = true,
             )
-            Box {
-                TextButton(onClick = { showContacts = true }) {
-                    Text(stringResource(Res.string.jencore_known_contacts))
-                }
-                DropdownMenu(expanded = showContacts, onDismissRequest = { showContacts = false }) {
-                    if (contacts.isEmpty()) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.jencore_contacts_empty)) },
-                            onClick = { showContacts = false },
-                        )
-                    } else {
-                        contacts.forEach { node ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = contactLabel(node),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                                onClick = {
-                                    onTargetChange(hashPrefix(node, hashSize))
-                                    showContacts = false
-                                },
-                            )
-                        }
-                    }
-                }
+            TextButton(onClick = { showContacts = true }) { Text(stringResource(Res.string.jencore_known_contacts)) }
+            if (showContacts) {
+                TraceContactPicker(
+                    contacts = contacts,
+                    hashSize = hashSize,
+                    onPick = { prefix ->
+                        onTargetChange(prefix)
+                        showContacts = false
+                    },
+                    onDismiss = { showContacts = false },
+                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onTrace, enabled = isTraceTargetValid) {
@@ -229,12 +210,4 @@ private fun CommandCard(onCommand: (JenCoreCommand) -> Unit) {
             }
         }
     }
-}
-
-private fun contactLabel(node: Node): String =
-    node.user.long_name.ifBlank { node.user.short_name.ifBlank { node.user.id } }
-
-private fun hashPrefix(node: Node, size: Int): String {
-    val key = node.publicKey ?: node.user.public_key
-    return key.substring(0, size.coerceAtMost(key.size)).hex()
 }

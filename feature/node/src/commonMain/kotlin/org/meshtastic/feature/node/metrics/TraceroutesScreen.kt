@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -58,6 +58,7 @@ import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.common.util.formatString
+import org.meshtastic.core.model.RxSfTier
 import org.meshtastic.core.model.ZeroHopTracerouteBatch
 import org.meshtastic.core.model.ZeroHopTracerouteReply
 import org.meshtastic.core.model.getTracerouteResponse
@@ -88,6 +89,7 @@ import org.meshtastic.core.ui.component.MainAppBar
 import org.meshtastic.core.ui.icon.CellTower
 import org.meshtastic.core.ui.icon.MeshHub
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.util.rxSfTierLabel
 import org.meshtastic.feature.node.component.CooldownIconButton
 import org.meshtastic.proto.User
 
@@ -330,11 +332,13 @@ private fun ZeroHopReplyRow(
         }
     val codingRateText =
         reply.codingRate?.let { stringResource(Res.string.coding_rate, it + CODING_RATE_DISPLAY_OFFSET) }
+    val sfTierText = RxSfTier.of(reply.sfTier)?.let { rxSfTierLabel(it) }
     val signalSummary = buildList {
         reply.rssi?.let { add("$rssiLabel ${MetricFormatter.rssi(it)}") }
         reply.snr?.let { add("$snrLabel ${MetricFormatter.snr(it)}") }
         frequencyErrorText?.let(::add)
         codingRateText?.let(::add)
+        sfTierText?.let(::add)
     }
         .takeIf { it.isNotEmpty() }
         ?.joinToString(" · ")

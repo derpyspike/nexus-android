@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.feature.messaging
 
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -60,6 +77,8 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import org.meshtastic.core.common.util.isSameLocalDay
 import org.meshtastic.core.model.ContactKey
+import org.meshtastic.core.model.MeshCoreEchoes
+import org.meshtastic.core.model.MeshCoreHashNames
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
@@ -124,6 +143,10 @@ internal data class MessageListPagedState(
     val canReact: Boolean = true,
     /** False for an archived conversation: its channel is gone, so nothing can be sent or resent into it. */
     val canSend: Boolean = true,
+    /** Names for the MeshCore path hashes of bridged JenCore messages. */
+    val meshCoreNames: MeshCoreHashNames = MeshCoreHashNames.EMPTY,
+    /** Raw copies of MeshCore channel messages, matched to bridged ones by text and time. */
+    val meshCoreEchoes: MeshCoreEchoes = MeshCoreEchoes.EMPTY,
 )
 
 private fun MutableState<Set<Long>>.toggle(uuid: Long) {
@@ -501,6 +524,8 @@ private fun RenderPagedChatMessageRow(
         isDirectMessage = isDirectMessageConversation,
         relayName = relayName,
         ackSummary = ackSummary,
+        meshCoreNames = state.meshCoreNames,
+        meshCoreEchoes = state.meshCoreEchoes,
         resolveRelay = resolveRelay,
         onTranslate = { handlers.onTranslate(message) },
         onToggleTranslation = { handlers.onToggleTranslation(message) },

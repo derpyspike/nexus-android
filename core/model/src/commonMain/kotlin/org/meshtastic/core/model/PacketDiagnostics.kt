@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -35,4 +35,6 @@ data class PacketDiagnostics(
     val jenCoreRelayNode: Int? = null,
     /** Tail of the JenCore path (tag 67), whole public-key prefixes, or null when absent. */
     val jenCorePath: ByteString? = null,
+    /** Raw `rx_sf_tier` byte (tag 68): spreading factor and TIER detector, see [RxSfTier]. Null when absent. */
+    val sfTier: Int? = null,
 )

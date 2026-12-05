@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -253,6 +253,7 @@ class WardriveRepositoryImpl(
                 remoteSnr = if (isRaw) null else directReplySnr(packet, ourNodeNum),
                 frequencyError = log.frequencyError,
                 codingRate = log.codingRate,
+                sfTier = log.sfTier,
                 jcRoute = meshCore?.routeType,
                 jcPayload = meshCore?.payloadType,
                 jcPath = meshCore?.pathHex,

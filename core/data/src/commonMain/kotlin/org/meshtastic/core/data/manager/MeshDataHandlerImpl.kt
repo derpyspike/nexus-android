@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.data.manager
 
 import co.touchlab.kermit.Logger
@@ -134,6 +151,7 @@ class MeshDataHandlerImpl(
         val dataPacket = dataMapper.toDataPacket(packet) ?: return
         dataPacket.frequencyError = diagnostics?.frequencyError
         dataPacket.codingRate = diagnostics?.codingRate
+        dataPacket.sfTier = diagnostics?.sfTier
         dataPacket.jenCoreFlags = diagnostics?.jenCoreFlags
         dataPacket.jenCoreRelayNode = diagnostics?.jenCoreRelayNode
         dataPacket.jenCorePath = diagnostics?.jenCorePath
@@ -196,6 +214,7 @@ class MeshDataHandlerImpl(
                     snr = dataPacket.snr,
                     frequencyError = dataPacket.frequencyError,
                     codingRate = dataPacket.codingRate,
+                    sfTier = dataPacket.sfTier,
                 )
             }
 
@@ -429,6 +448,7 @@ class MeshDataHandlerImpl(
                 snr = dataPacket.snr,
                 frequencyError = dataPacket.frequencyError,
                 codingRate = dataPacket.codingRate,
+                sfTier = dataPacket.sfTier,
                 hopsUsed = dataPacket.hopsAway,
             ),
             session = session,

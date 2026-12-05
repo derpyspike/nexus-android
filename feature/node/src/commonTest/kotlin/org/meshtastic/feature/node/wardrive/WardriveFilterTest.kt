@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -40,6 +40,7 @@ class WardriveFilterTest {
         jcRoute: Int? = null,
         jcPath: String? = null,
         time: Long = 0,
+        sfTier: Int? = null,
     ) = WardrivePacket(
         sessionId = 1,
         time = time,
@@ -55,7 +56,20 @@ class WardriveFilterTest {
         frequencyError = frequencyError,
         jcRoute = jcRoute,
         jcPath = jcPath,
+        sfTier = sfTier,
     )
+
+    @Test
+    fun `the SF and tier filter keeps only that detector`() {
+        val main = packet(sfTier = 0x05)
+        val side = packet(sfTier = 0x38)
+        val unknown = packet(sfTier = null)
+        val filter = WardriveFilter(sfTier = 0x38)
+
+        assertEquals(listOf(side), listOf(main, side, unknown).filter(filter::matches))
+        assertEquals(listOf(main, side, unknown), listOf(main, side, unknown).filter(WardriveFilter()::matches))
+        assertEquals(listOf(0x05, 0x38), buildSessionView(listOf(side, main, unknown, side)).sfTiers)
+    }
 
     private val direct = packet(hops = 0)
     private val relayed = packet(hops = 2)

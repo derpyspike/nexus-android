@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.database
 
 import kotlinx.datetime.TimeZone
@@ -26,7 +43,7 @@ import kotlin.time.Instant
 /** Pure rules for backing up and restoring the app database: file naming, header validation and staging paths. */
 object DatabaseBackup {
     /** Must equal `@Database(version)` on [MeshtasticDatabase]; a jvmTest opens a real database and checks it. */
-    const val SCHEMA_VERSION: Int = 81
+    const val SCHEMA_VERSION: Int = 82
 
     const val FILE_NAME_PREFIX: String = "meshtastic_backup"
     const val FILE_EXTENSION: String = "db"

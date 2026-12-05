@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.NumberFormatter
+import org.meshtastic.core.model.RxSfTier
 import org.meshtastic.core.model.wardrive.WardriveKind
 import org.meshtastic.core.model.wardrive.WardriveSource
 import org.meshtastic.core.resources.Res
@@ -65,9 +66,11 @@ import org.meshtastic.core.resources.wardrive_kind_rnode
 import org.meshtastic.core.resources.wardrive_legend_other
 import org.meshtastic.core.resources.wardrive_legend_unknown
 import org.meshtastic.core.resources.wardrive_no_candidates
+import org.meshtastic.core.resources.wardrive_sf_tier_all
 import org.meshtastic.core.resources.wardrive_show_estimates
 import org.meshtastic.core.resources.wardrive_show_rough
 import org.meshtastic.core.resources.wardrive_source_option
+import org.meshtastic.core.ui.util.rxSfTierLabel
 
 @Composable
 internal fun WardriveFilterRow(
@@ -101,6 +104,15 @@ internal fun WardriveFilterRow(
             optionLabel = { stringResource(it.labelRes) },
             onSelect = actions.onHops,
         )
+        if (view.sfTiers.isNotEmpty()) {
+            MenuChip(
+                label = sfTierOptionLabel(filter.sfTier),
+                selected = filter.sfTier != null,
+                options = listOf(null) + view.sfTiers,
+                optionLabel = { sfTierOptionLabel(it) },
+                onSelect = actions.onSfTier,
+            )
+        }
         MenuChip(
             label = stringResource(Res.string.wardrive_color_by, stringResource(filter.colorBy.labelRes)),
             selected = false,
@@ -130,6 +142,10 @@ private val WardriveKind?.labelRes: StringResource
             WardriveKind.JENCORE -> Res.string.wardrive_kind_jencore
             WardriveKind.RNODE -> Res.string.wardrive_kind_rnode
         }
+
+@Composable
+private fun sfTierOptionLabel(raw: Int?): String =
+    RxSfTier.of(raw)?.let { rxSfTierLabel(it) } ?: stringResource(Res.string.wardrive_sf_tier_all)
 
 private val HopFilter.labelRes: StringResource
     get() =

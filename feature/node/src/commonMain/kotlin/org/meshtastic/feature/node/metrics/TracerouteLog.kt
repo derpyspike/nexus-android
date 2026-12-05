@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 @file:Suppress("MagicNumber")
 
 package org.meshtastic.feature.node.metrics
@@ -64,6 +81,7 @@ import org.meshtastic.core.common.util.NumberFormatter
 import org.meshtastic.core.common.util.formatString
 import org.meshtastic.core.common.util.nowMillis
 import org.meshtastic.core.model.MeshLog
+import org.meshtastic.core.model.RxSfTier
 import org.meshtastic.core.model.TracerouteOverlay
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.fullRouteDiscovery
@@ -109,6 +127,8 @@ import org.meshtastic.core.ui.theme.StatusColors.StatusRed
 import org.meshtastic.core.ui.theme.StatusColors.StatusYellow
 import org.meshtastic.core.ui.util.LocalModemPreset
 import org.meshtastic.core.ui.util.annotateTraceroute
+import org.meshtastic.core.ui.util.rxSfTierColor
+import org.meshtastic.core.ui.util.rxSfTierLabel
 import org.meshtastic.feature.node.component.CooldownIconButton
 import org.meshtastic.proto.Config.LoRaConfig.ModemPreset
 import org.meshtastic.proto.RouteDiscovery
@@ -232,6 +252,7 @@ fun TracerouteLogScreen(
                         point.result?.codingRate?.let {
                             add(stringResource(Res.string.coding_rate, it + CODING_RATE_DISPLAY_OFFSET))
                         }
+                        RxSfTier.of(point.result?.sfTier)?.let { add(rxSfTierLabel(it)) }
                     }
                         .takeIf { it.isNotEmpty() }
                         ?.joinToString(" · ")
@@ -399,6 +420,7 @@ private fun TracerouteCardMetrics(point: TraceroutePoint) {
     val rssi = point.result?.rssi ?: packet?.rx_rssi
     val frequencyError = point.result?.frequencyError
     val codingRate = point.result?.codingRate
+    val sfTier = RxSfTier.of(point.result?.sfTier)
     val hasAnyMetric =
         listOf(
             point.forwardHops,
@@ -408,6 +430,7 @@ private fun TracerouteCardMetrics(point: TraceroutePoint) {
             rssi,
             frequencyError,
             codingRate,
+            sfTier,
         )
             .any { it != null }
     if (!hasAnyMetric) return
@@ -471,6 +494,13 @@ private fun TracerouteCardMetrics(point: TraceroutePoint) {
             Text(
                 text = stringResource(Res.string.coding_rate, it + CODING_RATE_DISPLAY_OFFSET),
                 style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        sfTier?.let {
+            Text(
+                text = rxSfTierLabel(it),
+                style = MaterialTheme.typography.labelLarge,
+                color = rxSfTierColor(it, MaterialTheme.colorScheme.onSurface),
             )
         }
     }

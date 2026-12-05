@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.prefs.ui
 
 import kotlinx.atomicfu.atomic
@@ -187,6 +204,30 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
                 prefs[KEY_NEXUS_FAVOURITE_COMMANDS] = (if (favourite) kept + entry else kept).joinToString("\n")
             }
         }
+    }
+
+    override val meshCoreRegions: StateFlow<List<String>> =
+        dataStore.data
+            .map { it[KEY_MESHCORE_REGIONS].toCommandList() }
+            .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    override fun setMeshCoreRegions(names: List<String>) {
+        val kept = names.mapNotNull { it.toCommandEntry() }.distinct()
+        scope.launch { dataStore.edit { it[KEY_MESHCORE_REGIONS] = kept.joinToString("\n") } }
+    }
+
+    override val showAircraftOnMap: StateFlow<Boolean> =
+        dataStore.data.map { it[KEY_SHOW_AIRCRAFT_ON_MAP] ?: true }.stateIn(scope, SharingStarted.Eagerly, true)
+
+    override fun setShowAircraftOnMap(show: Boolean) {
+        scope.launch { dataStore.edit { it[KEY_SHOW_AIRCRAFT_ON_MAP] = show } }
+    }
+
+    override val rememberedRadios: StateFlow<String> =
+        dataStore.data.map { it[KEY_REMEMBERED_RADIOS].orEmpty() }.stateIn(scope, SharingStarted.Eagerly, "")
+
+    override fun setRememberedRadios(text: String) {
+        scope.launch { dataStore.edit { it[KEY_REMEMBERED_RADIOS] = text } }
     }
 
     override val scheduledSends: StateFlow<String> =
@@ -427,7 +468,10 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         val KEY_NEXUS_CHANNEL_NAME = stringPrefsKey("nexus-channel-name")
         val KEY_NEXUS_COMMAND_HISTORY = stringPrefsKey("nexus-command-history")
         val KEY_NEXUS_FAVOURITE_COMMANDS = stringPrefsKey("nexus-favourite-commands")
+        val KEY_MESHCORE_REGIONS = stringPrefsKey("meshcore-regions")
         val KEY_SCHEDULED_SENDS = stringPrefsKey("scheduled-sends")
+        val KEY_REMEMBERED_RADIOS = stringPrefsKey("remembered-radios")
+        val KEY_SHOW_AIRCRAFT_ON_MAP = booleanPrefsKey("show-aircraft-on-map")
         const val MAX_COMMAND_HISTORY = 20
         val KEY_RADIO_SETUP_OFFERED = stringSetPrefsKey("radio-setup-offered-nodes")
 

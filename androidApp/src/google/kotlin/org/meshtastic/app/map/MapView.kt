@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 @file:Suppress("MagicNumber")
 
 package org.meshtastic.app.map
@@ -144,6 +161,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import org.meshtastic.app.map.adsb.AircraftOverlay
 import org.meshtastic.app.map.component.CustomTileProviderManagerSheet
 import org.meshtastic.app.map.component.MapTypeDropdown
 import org.meshtastic.app.map.component.NodeClusterMarkers
@@ -215,6 +233,8 @@ import org.meshtastic.feature.map.MapBounds
 import org.meshtastic.feature.map.MapNodePolicy
 import org.meshtastic.feature.map.TRACK_FADE_LEVELS
 import org.meshtastic.feature.map.TRACK_STOP_RADIUS_METERS
+import org.meshtastic.feature.map.adsb.AircraftMapToggle
+import org.meshtastic.feature.map.adsb.AircraftOverlayViewModel
 import org.meshtastic.feature.map.component.ClusterMemberEntry
 import org.meshtastic.feature.map.component.ClusterMembersDialog
 import org.meshtastic.feature.map.component.CustomMapLayersSheet
@@ -464,6 +484,9 @@ fun MapView(
     val survey: SignalSurveyViewModel = koinViewModel()
     val surveyCells by survey.cells.collectAsStateWithLifecycle()
     val surveyHeatPoints by survey.heatPoints.collectAsStateWithLifecycle()
+    // --- ADS-B aircraft from an OxiMesh node, when the layers sheet's switch is on ---
+    val aircraftOverlay: AircraftOverlayViewModel = koinViewModel()
+    val aircraft by aircraftOverlay.aircraft.collectAsStateWithLifecycle()
     val surveyColors = Quality.entries.associateWith { it.color() }
     // Squares grow as the map zooms out, so a survey stays visible at city scale.
     LaunchedEffect(cameraPositionState, survey) {
@@ -895,6 +918,7 @@ fun MapView(
                 )
                 SignalSurveyHeatmap(surveyHeatPoints, surveyColors)
                 SignalSurveyLinkLines(surveyLinks.links, surveyColors)
+                AircraftOverlay(aircraft)
             }
 
             when (mode) {
@@ -1284,6 +1308,8 @@ fun MapView(
                 )
                 HorizontalDivider()
                 SignalSurveySection()
+                HorizontalDivider()
+                AircraftMapToggle()
             }
         }
     }

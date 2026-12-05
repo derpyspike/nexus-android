@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -127,7 +127,7 @@ private val MASK_VALUE = Regex("^0[xX]([0-9A-Fa-f]{1,16})$")
  */
 fun parseNexusMask(kind: NexusMaskKind, reply: String): Long? = reply
     .lineSequence()
-    .map { it.trim().withoutStatusMark() }
+    .map { it.trim().withoutStatusMark().withNexusTag() }
     .firstNotNullOfOrNull { line ->
         kind.replyLabels
             .firstOrNull { line.startsWith(it) }

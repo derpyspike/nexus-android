@@ -2,7 +2,7 @@
 title: JenCore Metadata
 parent: Developer Guide
 nav_order: 14
-last_updated: 2026-10-31
+last_updated: 2026-12-01
 description: The Nexus-only MeshPacket fields that describe a JenCore relay, path tail and region, and how the app should read them.
 aliases:
   - jencore
@@ -35,7 +35,8 @@ model. The app therefore reads the raw `FromRadio` bytes a second time, exactly 
 | --- | --- | --- | --- |
 | 65 | `jc_flags` | varint | packed flags below |
 | 66 | `jc_relay_node` | varint | low 16 bits of the last repeater's node number, 0 when unresolved |
-| 67 | `jc_path` | length-delimited | tail of the JenCore path, whole public-key prefixes, at most 27 bytes |
+| 67 | `jc_path` | length-delimited | tail of the JenCore path, whole public-key prefixes, at most 20 bytes (24 before Nexus 2.8.301) |
+| 68 | `rx_sf_tier` | varint | how the packet was received over LoRa, see below (Nexus 2.8.301) |
 
 An absent `jc_flags` means the packet is not a JenCore frame. A non-zero value sets bit 0, so the
 field is always present on the packets that carry it.
@@ -59,7 +60,7 @@ the MeshCore frame can reproduce it. Direct traffic is never region-scoped, matc
 ## `jc_path`
 
 JenCore appends one public-key prefix per repeater, oldest first. The immediate relay is therefore the
-**last hash**, and the path is most useful read from the end. The field is capped at 27 bytes; when the
+**last hash**, and the path is most useful read from the end. The field is capped at 20 bytes; when the
 real path is longer, the firmware keeps the newest whole hashes and sets `path_truncated`. A path hash
 is never split.
 
@@ -126,11 +127,30 @@ has the `0x4D` prefix. Prefer the flag over any heuristic.
 
 The phone link's hard ceiling is 512 bytes per `FromRadio`, set by the ESP32 BLE attribute limit and
 adopted by every client. With every `MeshPacket` field at its maximum, the packet is 503 bytes, so the
-envelope is exactly 512. The path is 27 bytes rather than 32 because the existing fields alone already
-reach 463 bytes: a 32-byte path with a resolved relay does not fit.
+envelope is exactly 512. The path is 20 bytes rather than 32 because the existing fields alone already
+reach 463 bytes: a 32-byte path with a resolved relay does not fit. Nexus 2.8.301 cut the path from 24 to
+20 bytes to make room for `rx_sf_tier` (a 2-byte tag and a 2-byte varint). The app accepts up to 24 bytes so
+older radios keep working.
 
-> ℹ️ **Note:** A full 64-byte JenCore path cannot be carried inline. The 27-byte tail is enough to name
+> ℹ️ **Note:** A full 64-byte JenCore path cannot be carried inline. The 20-byte tail is enough to name
 > the immediate relay and several preceding hops; a future sidecar message could carry the rest.
+
+## `rx_sf_tier`
+
+Every packet the node received over LoRa carries one byte describing how it arrived, JenCore or not:
+
+| Bits | Meaning |
+| --- | --- |
+| 0-3 | spreading factor, 5-12 |
+| 4-7 | TIER detector: 0 = main, 1-3 = side detector |
+
+With TIER off, or on a radio without TIER, the tier is 0 and the spreading factor is the LoRa config's.
+Zero means the packet did not arrive over LoRa, so proto3 leaves the field out. Under `TIER MADRID`, a
+MeshCore frame on side 3 arrives as `0x38` (SF8, tier 3).
+
+The app stores the raw byte with each node, message, log row, raw JenCore frame and wardrive packet, shows
+it as `SF8` (main detector) or `SF8 · tier 3`, and shows a value outside these ranges as its raw byte in the
+error colour rather than dropping it.
 
 ## Compatibility
 

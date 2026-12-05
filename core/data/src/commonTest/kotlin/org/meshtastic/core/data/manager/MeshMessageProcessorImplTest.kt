@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.data.manager
 
 import dev.mokkery.MockMode
@@ -35,9 +52,14 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import okio.ByteString
+import okio.ByteString.Companion.decodeHex
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.di.asServiceScope
+import org.meshtastic.core.model.AdsbStats
+import org.meshtastic.core.model.Aircraft
+import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.repository.AdsbRepository
 import org.meshtastic.core.repository.FromRadioPacketHandler
 import org.meshtastic.core.repository.JenCoreRawRepository
 import org.meshtastic.core.repository.MeshDataHandler
@@ -138,15 +160,20 @@ class MeshMessageProcessorImplTest {
             }
     }
 
-    private fun createProcessor(scope: CoroutineScope): MeshMessageProcessorImpl = MeshMessageProcessorImpl(
+    private fun createProcessor(
+        scope: CoroutineScope,
+        adsbRepository: AdsbRepository = mock<AdsbRepository>(MockMode.autofill),
+        jenCoreRawRepository: JenCoreRawRepository = mock<JenCoreRawRepository>(),
+    ): MeshMessageProcessorImpl = MeshMessageProcessorImpl(
         nodeManager = nodeManager,
         serviceStateWriter = serviceRepository,
         meshLogRepository = lazy { meshLogRepository },
         dataHandler = lazy { dataHandler },
         fromRadioDispatcher = fromRadioDispatcher,
         radioInterfaceService = radioInterfaceService,
-        jenCoreRawRepository = lazy { mock<JenCoreRawRepository>() },
+        jenCoreRawRepository = lazy { jenCoreRawRepository },
         wardriveRepository = lazy { mock<WardriveRepository>(MockMode.autofill) },
+        adsbRepository = lazy { adsbRepository },
         scope = scope.asServiceScope(),
     )
 
@@ -155,6 +182,48 @@ class MeshMessageProcessorImplTest {
 
     private suspend fun MeshMessageProcessorImpl.handleReceivedMeshPacket(packet: MeshPacket, myNodeNum: Int?) {
         handleReceivedMeshPacket(packet, myNodeNum, session)
+    }
+
+    // ---------- JRAW type 3: OxiMesh ADS-B ----------
+
+    /** Keeps every batch it is handed. */
+    private class RecordingAdsbRepository : AdsbRepository {
+        val batches = mutableListOf<Pair<ByteString, Long>>()
+        override val aircraft = MutableStateFlow(emptyList<Aircraft>())
+        override val stats = MutableStateFlow(AdsbStats())
+
+        override suspend fun receive(batch: ByteString, receivedAt: Long) {
+            batches += batch to receivedAt
+        }
+
+        override suspend fun clear() = Unit
+    }
+
+    @Test
+    fun `an ADS-B batch goes to the aircraft list and not to the raw packet table`() = runTest(testDispatcher) {
+        isNodeDbReady.value = true
+        val adsb = RecordingAdsbRepository()
+        val raw = mock<JenCoreRawRepository>(MockMode.autofill)
+        processor = createProcessor(backgroundScope, adsb, raw)
+        val batchHex = "0000BA8D4840D6202CC371C32CE0576098"
+        val batch = batchHex.decodeHex()
+        val packet =
+            MeshPacket.Builder()
+                .also { wb ->
+                    wb.from = myNodeNum
+                    wb.to = NodeAddress.NODENUM_BROADCAST
+                    // "JRAW", version 1, type 3, seq 9, chunk 0 of 1
+                    wb.encrypted = ("4A524157" + "0103090001" + batchHex).decodeHex()
+                    wb.rx_time = 1000
+                }
+                .build()
+
+        processor.handleReceivedMeshPacket(packet, myNodeNum)
+        advanceUntilIdle()
+
+        assertEquals(listOf(batch to 1_000_000L), adsb.batches)
+        verifySuspend(VerifyMode.not) { raw.insert(any()) }
+        verifySuspend(VerifyMode.not) { meshLogRepository.insert(any()) }
     }
 
     // ---------- handleFromRadio: non-packet variants ----------

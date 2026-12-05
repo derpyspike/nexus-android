@@ -31,6 +31,10 @@ bounds-checked and every failure path returns “absent”, so stock firmware, t
 frames cannot break the receive pipeline.
 
 - Chat shows `Δf -123 Hz` and `CR 7` only when present.
+- With Nexus 2.8.301 or later, chat, the node list, traceroutes, the signal screen and the JenCore packet log
+  also show the **spreading factor and TIER detector** a packet arrived on: `SF7`, or `SF8 · tier 3` on a TIER
+  side detector. A value outside SF5-12 or tier 0-3 is shown as its raw byte in red. Wardrive stores it too,
+  exports it (`rx_sf_tier`, `sf`, `tier`) and adds an **SF/tier filter** to the session map.
 - The same values are persisted on mesh logs for traceroute cards/details.
 
 #### OK to MQTT
@@ -188,22 +192,101 @@ the SNR this node measured and the SNR the other one measured, where known.
 <details>
 <summary><b>🛰️ JenCore, files and vault</b></summary>
 
-The **JenCore** tab in the bottom navigation has four parts:
+The **Nexus/Oxi/MeshCore** tab in the bottom navigation (called JenCore before 2.8.507) has these parts:
 
+- **RAW mode** (top of Commands): **Check RAW mode** sends `/nexus-local FEATURES` and shows whether the radio
+  passes raw frames to the app, with the time of the answer. If the radio says RAW is off, a dialog offers
+  `/nexus-local FEATURES RAW ON`, and `/nexus-local SAVE` (ticked by default) so it survives a reboot. SAVE writes
+  every current Nexus setting, not only RAW. Nothing is sent until you confirm. RAW also needs JenCore on.
+- When no raw frame has arrived for 15 minutes, or none ever, **Packets** and **Contacts** show a notice with
+  the same check button.
 - **Commands** runs local commands on the radio via `/nexus-local JC ...`: Status, Identity, Stats, Discover,
-  Neighbors and Contacts. **Trace / Ping** takes a 1-, 2- or 4-byte trace, a typed hex hash/path, or a known
-  JenCore node's public-key prefix. Input that is not valid hex is rejected instead of being cleaned up. Replies
-  arrive in the Nexus channel conversation.
+  Neighbors and Contacts. **Trace / Ping** takes a 1-, 2- or 4-byte trace and a typed hex hash/path. **Pick from
+  contacts** opens a searchable list of the MeshCore contacts heard through the raw tunnel (newest first), plus
+  any node of the node list marked JenCore that has a key, and fills in the key prefix at the chosen size. Input
+  that is not valid hex is rejected instead of being cleaned up. Replies arrive in the Nexus channel
+  conversation.
 - **Packets** merges converted-to-Meshtastic JenCore packets with the firmware's raw `JRAW` tunnel frames
-  (enable with `/nexus FEATURES RAW_TUNNEL ON` on the radio). Raw MeshCore and RNode/Reticulum frames show their
-  route, payload type, path, sender/destination hashes, RF diagnostics and copyable raw hex. JRAW frames are only
-  accepted from the connected radio itself.
+  (enable with **Check RAW mode**, or `/nexus FEATURES RAW_TUNNEL ON` on the radio). JRAW frames are only
+  accepted from the connected radio itself. Each card shows:
+  - the packet type as a coloured badge, where it came from (Converted, Raw MeshCore, Raw RNode) and the time;
+  - **channel messages in clear text** when the app has the key: MeshCore's default **Public** channel and the
+    `#test`, `#bot`, `#wardriving` and `#b0b0t` hashtag channels are decrypted in the app (AES-128, checked against the 2-byte MAC), with
+    the sender's name and the time by the sender's clock. Other channels say that the app has no key;
+  - the route type, the **path hash size** (1, 2 or 3 bytes) and the hop count, then the path as a row of
+    hashes, each with the contact's name when exactly one known contact has that key prefix. A flood packet's
+    path is the repeaters it already passed ("Travelled through"; an empty one means it was heard directly); a
+    direct packet's path is what it still has ahead ("Still to visit");
+  - RSSI, SNR, frequency error, coding rate, SF/tier, and the raw frame in copyable hex.
+  Above the list: a search box (name, hash, message text, packet type), chips for **Readable messages**, the
+  source and each packet type with its count (several can be on at once), and a bin that clears the stored raw
+  frames after a confirmation.
+- **Stats** (first chip in Packets) replaces the list with traffic figures for the packets currently shown, so
+  they follow the search and filters: total, time span, packets per hour, average RSSI and SNR, how many channel
+  messages were readable, a bar per hour for the last 24 hours, and breakdowns by packet type, repeaters passed,
+  channel, last repeater before you, most active senders, route, hash size, SF/tier and source. The app keeps the newest
+  500 raw frames and 5000 converted packets, so on a busy mesh the figures cover less than a day.
 - **Contacts** lists MeshCore ADVERT contacts, grouped by type (repeaters, rooms, chat, sensors). Search by name
   or public key, filter by type or **Direct only**, and sort by last heard, name or signal. Each row shows a
   short key id, hop count and signal (RSSI coloured by quality), plus labels for the routing hash width
   (`1B`/`2B`/`3B`), the route type, the contact's **clock offset** and its advertised **position**. A clock more
   than five minutes off and coordinates that cannot be a place are shown in red. Tap a row for the advert time,
   the full public key (with a copy button), path and exact time.
+- **OxiMesh nodes** answer the same commands with `OM` where Nexus writes `JT` (`OM UPTIME: ...`). The app reads
+  both, so fleet rows, masks, RAW mode, lists, groups and reports work for OxiMesh nodes too, and each OxiMesh answer
+  is labelled "OxiMesh". The reply text is shown exactly as it arrived.
+- In the channel conversation, a bridged JenCore message's path shows each hash with its name when exactly one known
+  key fits it (`path 1a2b Hill → 3c4d`); the relay hash gets its name the same way.
+- When the raw tunnel also heard a bridged channel message (same text, within 2 minutes), the chat row uses the raw
+  copy: the **whole path** instead of the firmware's tail, its hash width, the **region name** when it is a known one,
+  and `heard N× · longest path M hops` when several copies came in.
+- **Manage a MeshCore repeater or room server** (expand a repeater or room contact, then **Manage**). The app signs
+  in as its own MeshCore client, with a MeshCore identity of its own that is separate from the radio's. The identity
+  is created on first use and kept in encrypted storage. The radio only carries the frames through the raw tunnel,
+  so RAW mode must be on and the radio must listen on the MeshCore frequency (TIER MADRID does both on LR2021 boards).
+  - **Check the key first:** the first time, the page shows the node's full public key and asks you to confirm it is
+    the node you mean. Any node can copy a name, and your password is encrypted for that key.
+  - **Sign in:** type the password (repeater default `password`, room server guest `hello`) or leave it empty if the
+    node already knows this app as admin. A wrong password gets no reply at all, so after 45 seconds the page says
+    there was no answer. Passwords are never stored.
+  - **Status:** battery, uptime, send queue, noise floor, last RSSI/SNR, packet, flood and direct counters,
+    duplicates, airtime, receive errors and the error flags (red when any is set). Guests may read it too.
+  - **Console** (admin only): one-tap read-only commands (`ver`, `clock`, `neighbors`, `get …`), and a command box.
+    Anything that is not known to be read-only asks first. Commands that can lock you out (`password`, `erase`,
+    `set radio`, `set freq`, `set bw`/`sf`/`cr`, `set prv.key`, `set tx`, `region`, `start ota` …) ask with a red ⚠️
+    warning. Answers arrive below, newest first, at most about 160 characters each.
+  - **Route:** the first sign-in floods; the node's answer brings back the path to it, and later requests go direct
+    along that path. A direct request that gets no answer drops the path, so the next one floods again.
+  - **Node info** (anyone signed in, guests too): **Owner and version** (firmware version, name and owner text;
+    firmware level 2 and newer, older nodes stay quiet), **Telemetry** (battery and sensors; guests get only the
+    base readings) and **Neighbours** (the nodes it hears directly, newest first, with SNR and how long ago, up to 11
+    per answer). Readings the app cannot decode are flagged in red, not hidden.
+  - Not included yet: room server posts, and telling the node the way back (so its answers flood).
+- **Trace** (expand a repeater or room contact, then **Trace**; or type a path in the Commands tab). The app builds the
+  MeshCore TRACE itself and sends it through the raw tunnel, so it works like Manage: RAW mode on, MeshCore frequency.
+  A contact trace goes out along the reversed advert path, through the node, and home the way the advert came; with no
+  path it is a one-hop ping. Every repeater on the way adds the SNR it heard the frame with, and the page fills in each
+  hop as copies are overheard, then shows how your radio heard the last copy and the round-trip time. Hashes wider than
+  2 bytes are cut to 2, since a TRACE has no 3-byte width. If the last copy never comes back, the hops that answered
+  keep their SNR and the page says so in red.
+- **Regions:** a scoped flood carries a transport code made from its region's key. The app checks it against `#es`,
+  `#es-centro`, `#de`, `#de-sued`, `#europe` and the regions you saved, and shows the name (`region #es`) in the
+  packet list and in chat.
+- **Discover repeaters** (Contacts tab). The app sends MeshCore's zero-hop discovery request through the raw tunnel and
+  listens 30 seconds. Every repeater in direct range answers with its full key and the SNR it heard you with; the list
+  shows that, how your radio heard the answer, and a **Trace** button for a one-hop trace. Only repeaters answer (not
+  rooms or companions), each at most 4 requests every 2 minutes, and hidden repeaters or ones with forwarding off
+  stay quiet.
+- **Discover regions** (Contacts tab). A region's key comes from its name alone, so the app tries about 6 000 names
+  (every country code, alone and with a compass part like `es-norte` or `de-sued`, Spanish and German regions and
+  cities, continents) on the transport codes of the stored scoped floods, after the built-in and saved ones. Copies
+  of one flood count once. A transport code is only 16 bits, so a guessed name fits a packet by chance about 9% of
+  the time: a name that fits only one packet is marked in red and not saved. Type a name to try your own (a typed
+  name is trusted with one packet). **Save** keeps the found regions, so packets and chat name them from then on; ✕
+  forgets one. Only the first 40 packets no known name fits are tried against the whole list.
+- **Channels decoded:** Public, `#test`, `#bot`, `#wardriving`, `#b0b0t`, `#meshcore`, `#hamradio`, `#madrid`,
+  `#jokes` and `#testing`, plus every `JC:` (or old `MC:`) channel on the connected radio, hashtag or private, with its
+  16- or 32-byte key.
 - **Files** lists the radio's file manifest, downloads files over XModem, and uploads a phone file to a remote
   path. The **Vault** card downloads or opens `/nexus.bin` and shows the decoded Nexus vault: version, CRC,
   feature and filter masks, rate limits, aliases, macros, split/multi-SF, RNode/JenCore settings, regions and
@@ -226,6 +309,16 @@ doing with a Stop button, and ends with the session.
 named "Imported <date>". Estimate points in the file are not stored; they are worked out again from the packets.
 Packets heard without a position were never in a GeoJSON file (they are only in the CSV), and the original session's
 name is not in the file either.
+
+#### Radio badges in the device list
+
+The Connections screen shows each radio you have connected to with its short-name badge and long name, also while
+you are disconnected. Every radio has its own node database, and the app looks the badges up in the active one, so
+upstream loses them once it switches to the empty default database. Jentastic remembers each radio's own number,
+short name and long name from the last time it saw them live, and fills them in when the live lookup has nothing.
+The name reads as the long name with the radio's Bluetooth (or network) name in parentheses, like
+`Jenny Base (Meshtastic_1a2b)`. A live name always wins, so a renamed radio updates the next time you connect. Serial ports are left out, since a
+port is not one radio.
 
 #### Settings backup
 
@@ -339,6 +432,32 @@ Each report screen has a target, a **Request** button and one card per node that
   Delete it with `CRON REM <slot>`.
 - Every change goes through a confirmation with the exact command. Deleting a job warns in red that jobs are removed
   by slot number, so an out-of-date list can remove a different job.
+
+#### ADS-B aircraft (OxiMesh)
+
+Nexus tab → **ADS-B aircraft**. An OxiMesh node with an LR2021 radio can listen on 1090 MHz for aircraft
+(`SETADSB ON`, firmware built with the `adsb` feature) and send their frames to the phone over the raw tunnel as JRAW
+type 3: batches of up to 14 frames, at most a second old. RAW (`RAW_TUNNEL_TO_PHONE`) has to be on, or nothing reaches
+the phone; the screen warns when the node says it is off and offers to turn it on.
+
+- **Status / Turn on / Turn off** send `SETADSB`, `SETADSB ON` and `SETADSB OFF` to the connected node, each after a
+  confirm dialog. Turning on shows a red warning: the node then hears and sends nothing on the mesh until ADS-B is off
+  again, and only the phone (or USB) can turn it off, since a remote command can't reach it. It is RAM only, so a
+  reboot also ends it. The last reply and the node's own frame counters are shown.
+- The app decodes the Mode S frames itself (DF17, and DF18 with a real address): call sign, barometric altitude,
+  airborne position, ground speed and track or airspeed and heading, and vertical rate. Frames that fail their parity
+  are counted as rejected and shown in red.
+- **Positions:** an even and an odd frame at most 10 s apart give a position with no outside help. Until then a
+  single frame is placed near the aircraft's previous position, or near the receiving node's own position. The last
+  one is only right within 180 NM of the node and is marked in red ("one frame, placed near the node") in the list and
+  outlined on the map.
+- **Map and list:** a chip per aircraft with call sign (or ICAO address) and flight level, its track and a line to
+  where it will be in a minute. Aircraft quiet for a minute turn grey; after 5 minutes they drop out. Nothing is
+  stored: the list is live and gone after an app restart; **Clear list** empties it.
+- **Main map:** the layers sheet has an **Aircraft (ADS-B)** switch (on by default) that draws the same aircraft over
+  the mesh map, on MapLibre and Google maps.
+- The firmware side was not tested on hardware yet (OxiMesh `6778892`); the decoder was checked against the examples
+  of "The 1090 Megahertz Riddle".
 
 #### Fake position (hidden)
 

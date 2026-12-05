@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -33,6 +33,10 @@ data class ZeroHopTracerouteReply(
     val snr: Float?,
     val frequencyError: Float?,
     val codingRate: Int?,
+    /**
+     * Raw Nexus `rx_sf_tier` (tag 68): spreading factor and TIER detector, see [org.meshtastic.core.model.RxSfTier].
+     */
+    val sfTier: Int? = null,
 )
 
 /** One zero-hop broadcast request and the direct neighbours that answered it. */
@@ -96,6 +100,7 @@ fun buildZeroHopTracerouteBatches(logs: List<MeshLog>, ourNodeNum: Int?): List<Z
                     snr = log.snr ?: packet.snrOrNull(),
                     frequencyError = log.frequencyError,
                     codingRate = log.codingRate,
+                    sfTier = log.sfTier,
                 )
             val repliesForRequest = repliesByRequest.getOrPut(requestId) { mutableMapOf() }
             if (log.fromNum !in repliesForRequest) repliesForRequest[log.fromNum] = reply

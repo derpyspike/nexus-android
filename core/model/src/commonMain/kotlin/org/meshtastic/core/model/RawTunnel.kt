@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,12 +20,16 @@ package org.meshtastic.core.model
 
 import okio.ByteString
 import okio.ByteString.Companion.encodeUtf8
+import okio.ByteString.Companion.toByteString
 import org.meshtastic.core.common.util.formatString
 
-/** The two frame families the Nexus raw tunnel forwards to the phone. */
+/** The frame families the Nexus raw tunnel forwards to the phone. */
 enum class RawTunnelKind(val wireValue: Int) {
     MESHCORE(1),
     RNODE(2),
+
+    /** OxiMesh only, node to phone: a batch of ADS-B aircraft frames, see [AdsbBatch]. */
+    ADSB(3),
     ;
 
     companion object {
@@ -67,6 +71,32 @@ fun parseRawTunnelChunk(encrypted: ByteString?): RawTunnelChunk? {
     )
 }
 
+private const val CHUNK_SIZE = 256 - JRAW_HEADER_LEN
+
+/**
+ * [frame] cut into the `MeshPacket.encrypted` payloads that hand it to the connected radio for sending: the reverse of
+ * [parseRawTunnelChunk]. [sequence] (1-255) ties the chunks of one frame together. Empty for an empty frame or one
+ * larger than two chunks.
+ */
+fun encodeRawTunnelChunks(kind: RawTunnelKind, sequence: Int, frame: ByteString): List<ByteString> {
+    if (frame.size == 0 || frame.size > CHUNK_SIZE * MAX_CHUNKS) return emptyList()
+    val count = (frame.size + CHUNK_SIZE - 1) / CHUNK_SIZE
+    return (0 until count).map { index ->
+        val start = index * CHUNK_SIZE
+        val end = minOf(start + CHUNK_SIZE, frame.size)
+        val header =
+            JRAW_MAGIC.toByteArray() +
+                byteArrayOf(
+                    JRAW_VERSION.toByte(),
+                    kind.wireValue.toByte(),
+                    sequence.toByte(),
+                    index.toByte(),
+                    count.toByte(),
+                )
+        (header + frame.substring(start, end).toByteArray()).toByteString()
+    }
+}
+
 /** A fully reassembled raw tunnel frame, with the enclosing MeshPacket's receive metadata. */
 data class RawTunnelFrame(
     val kind: RawTunnelKind,
@@ -77,6 +107,10 @@ data class RawTunnelFrame(
     val snr: Float?,
     val frequencyError: Float?,
     val codingRate: Int?,
+    /**
+     * Raw Nexus `rx_sf_tier` (tag 68): spreading factor and TIER detector, see [org.meshtastic.core.model.RxSfTier].
+     */
+    val sfTier: Int? = null,
     val fromNum: Int,
     val channel: Int,
 )
@@ -98,6 +132,8 @@ data class MeshCoreFrameInfo(
     /** Position from an ADVERT in microdegrees; null when the advert carries none. */
     val latitudeI: Int? = null,
     val longitudeI: Int? = null,
+    /** First transport code (the region's) of a transport-routed frame, little-endian; null for other routes. */
+    val transportCode: Int? = null,
 ) {
     val pathHex: String
         get() = pathHashes.joinToString("") { it.hex() }
@@ -130,8 +166,10 @@ object MeshCoreFrameParser {
         val payloadType = (header shr 2) and PAYLOAD_MASK
 
         var offset = 1
+        var transportCode: Int? = null
         if (route == 0 || route == 3) {
             if (offset + 4 > frame.size) return null
+            transportCode = (frame[1].toInt() and 0xFF) or ((frame[2].toInt() and 0xFF) shl 8)
             offset += 4
         }
         if (offset >= frame.size) return null
@@ -211,6 +249,7 @@ object MeshCoreFrameParser {
             advertTimestamp = advertTimestamp,
             latitudeI = latitudeI,
             longitudeI = longitudeI,
+            transportCode = transportCode,
         )
     }
 
@@ -236,6 +275,10 @@ data class RawTunnelPacket(
     val snr: Float?,
     val frequencyError: Float?,
     val codingRate: Int?,
+    /**
+     * Raw Nexus `rx_sf_tier` (tag 68): spreading factor and TIER detector, see [org.meshtastic.core.model.RxSfTier].
+     */
+    val sfTier: Int? = null,
     val fromNum: Int,
     val channel: Int,
 )

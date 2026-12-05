@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -78,6 +78,7 @@ internal class WardriveFilterActions(
     val onSource: (WardriveSource?) -> Unit,
     val onKind: (WardriveKind?) -> Unit,
     val onHops: (HopFilter) -> Unit,
+    val onSfTier: (Int?) -> Unit,
     val onColorBy: (WardriveColorBy) -> Unit,
     val onShowEstimates: (Boolean) -> Unit,
     val onShowRough: (Boolean) -> Unit,
@@ -104,6 +105,7 @@ fun WardriveSessionScreen(
                 onSource = viewModel::selectSource,
                 onKind = viewModel::selectKind,
                 onHops = viewModel::selectHops,
+                onSfTier = viewModel::selectSfTier,
                 onColorBy = viewModel::selectColorBy,
                 onShowEstimates = viewModel::setShowEstimates,
                 onShowRough = viewModel::setShowRough,

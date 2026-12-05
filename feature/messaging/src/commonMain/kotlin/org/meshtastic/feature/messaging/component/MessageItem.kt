@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.feature.messaging.component
 
 import androidx.compose.animation.AnimatedVisibility
@@ -82,10 +99,14 @@ import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.common.util.formatString
 import org.meshtastic.core.model.JenCorePayloadType
 import org.meshtastic.core.model.JenCoreRouteType
+import org.meshtastic.core.model.MeshCoreEcho
+import org.meshtastic.core.model.MeshCoreEchoes
+import org.meshtastic.core.model.MeshCoreHashNames
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.Reaction
+import org.meshtastic.core.model.RxSfTier
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.isAckProofForged
 import org.meshtastic.core.resources.Res
@@ -94,6 +115,7 @@ import org.meshtastic.core.resources.action_show_message_status
 import org.meshtastic.core.resources.coding_rate
 import org.meshtastic.core.resources.filter_message_label
 import org.meshtastic.core.resources.frequency_error
+import org.meshtastic.core.resources.jencore_heard_copies
 import org.meshtastic.core.resources.jencore_hops
 import org.meshtastic.core.resources.jencore_hops_truncated
 import org.meshtastic.core.resources.jencore_marker
@@ -106,6 +128,7 @@ import org.meshtastic.core.resources.jencore_payload_grp_txt
 import org.meshtastic.core.resources.jencore_payload_path
 import org.meshtastic.core.resources.jencore_payload_txt_msg
 import org.meshtastic.core.resources.jencore_region
+import org.meshtastic.core.resources.jencore_region_name
 import org.meshtastic.core.resources.jencore_relay
 import org.meshtastic.core.resources.jencore_route_direct
 import org.meshtastic.core.resources.jencore_route_flood
@@ -141,6 +164,8 @@ import org.meshtastic.core.ui.theme.MessageItemColors
 import org.meshtastic.core.ui.theme.StatusColors.DirectSignalPink
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.util.createClipEntry
+import org.meshtastic.core.ui.util.rxSfTierColor
+import org.meshtastic.core.ui.util.rxSfTierLabel
 import org.meshtastic.feature.messaging.receivedRelayNode
 import org.meshtastic.feature.messaging.showsRepeatedBy
 
@@ -211,6 +236,10 @@ fun MessageItem(
     relayName: String? = null,
     /** Pre-formatted ACK relay list for sent messages. */
     ackSummary: String? = null,
+    /** Names for the MeshCore path hashes of a bridged JenCore message; the hex stays visible either way. */
+    meshCoreNames: MeshCoreHashNames = MeshCoreHashNames.EMPTY,
+    /** Raw copies of MeshCore channel messages; a match adds the full path and the region to the chips. */
+    meshCoreEchoes: MeshCoreEchoes = MeshCoreEchoes.EMPTY,
     /** Names the node behind a relay byte; called only when the actions sheet opens. */
     resolveRelay: (Int?) -> String? = { null },
     onTranslate: () -> Unit = {},
@@ -681,10 +710,21 @@ fun MessageItem(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
+                                RxSfTier.of(message.sfTier)?.let { sfTier ->
+                                    Text(
+                                        text = rxSfTierLabel(sfTier),
+                                        style = metadataStyle,
+                                        color = rxSfTierColor(sfTier, MaterialTheme.colorScheme.onSurfaceVariant),
+                                    )
+                                }
                                 message.jenCoreMetadata
                                     ?.takeIf { it.isJenCore }
                                     ?.let { jenCore ->
-                                        JenCoreChips(jenCore, metadataStyle)
+                                        val echo =
+                                            remember(message.text, message.receivedTime, meshCoreEchoes) {
+                                                meshCoreEchoes.find(message.text, message.receivedTime)
+                                            }
+                                        JenCoreChips(jenCore, metadataStyle, meshCoreNames, echo)
                                     }
                             }
                         }
@@ -891,6 +931,8 @@ private fun OriginalMessageSnippet(
 private fun JenCoreChips(
     jenCore: org.meshtastic.core.model.JenCoreMetadata,
     style: androidx.compose.ui.text.TextStyle,
+    names: MeshCoreHashNames,
+    echo: MeshCoreEcho?,
 ) {
     val marker = stringResource(Res.string.jencore_marker)
     val description = stringResource(Res.string.jencore_metadata)
@@ -914,8 +956,19 @@ private fun JenCoreChips(
             modifier = Modifier.semantics { contentDescription = description },
         )
         Text(text = route, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text = "${jenCore.hashSize}B", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (jenCore.pathHops > 0) {
+        Text(
+            text = "${echo?.hashSize ?: jenCore.hashSize}B",
+            style = style,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (echo != null) {
+            // The raw copy holds the whole path, so its hop count stands without the "truncated" mark.
+            Text(
+                text = stringResource(Res.string.jencore_hops, echo.path.size),
+                style = style,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (jenCore.pathHops > 0) {
             Text(
                 text =
                 stringResource(
@@ -926,15 +979,34 @@ private fun JenCoreChips(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        jenCore.regionIndex?.let { region ->
+        val regionName = echo?.regionName
+        if (regionName != null) {
             Text(
-                text = stringResource(Res.string.jencore_region, region),
+                text = stringResource(Res.string.jencore_region_name, regionName),
                 style = style,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        } else {
+            jenCore.regionIndex?.let { region ->
+                Text(
+                    text = stringResource(Res.string.jencore_region, region),
+                    style = style,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
+        echo
+            ?.takeIf { it.copies > 1 }
+            ?.let {
+                Text(
+                    text = stringResource(Res.string.jencore_heard_copies, it.copies, it.longestPath),
+                    style = style,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         val relay =
-            jenCore.relayNode?.takeIf { it != 0 }?.let { formatString("0x%04X", it) } ?: jenCore.relayHash?.hex()
+            jenCore.relayNode?.takeIf { it != 0 }?.let { formatString("0x%04X", it) }
+                ?: jenCore.relayHash?.hex()?.let(names::label)
         relay?.let {
             Text(
                 text = stringResource(Res.string.jencore_relay, it),
@@ -956,11 +1028,15 @@ private fun JenCoreChips(
             style = style,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (jenCore.path != null) {
-            val hashes = jenCore.hashes().joinToString(" ") { it.hex() }
+        // Oldest hop first; each hash keeps its hex and gains a name when exactly one known key fits it. The raw copy's
+        // path is whole; the bridged one may have lost its oldest hops.
+        val pathHashes = echo?.path ?: jenCore.hashes().takeIf { jenCore.path != null }
+        if (pathHashes != null) {
+            val hashes = pathHashes.joinToString(" → ") { names.label(it.hex()) }
+            val truncated = echo == null && jenCore.pathTruncated
             if (hashes.isNotBlank()) {
                 Text(
-                    text = stringResource(Res.string.jencore_path, (if (jenCore.pathTruncated) "… " else "") + hashes),
+                    text = stringResource(Res.string.jencore_path, (if (truncated) "… " else "") + hashes),
                     style = style,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

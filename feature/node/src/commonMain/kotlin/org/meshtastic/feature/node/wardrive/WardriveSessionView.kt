@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -40,6 +40,10 @@ data class WardriveSessionView(
     val noFix: Int = 0,
     val distanceMeters: Double = 0.0,
 ) {
+    /** The `rx_sf_tier` values heard in the session, for the SF/tier filter; empty on radios that do not report it. */
+    val sfTiers: List<Int>
+        get() = packets.mapNotNull { packet -> packet.sfTier?.takeIf { it != 0 } }.distinct().sorted()
+
     val estimates: List<NamedEstimate>
         get() = sources.mapNotNull { summary -> summary.estimate?.let { NamedEstimate(summary.source, it) } }
 }
@@ -69,6 +73,8 @@ data class WardriveFilter(
     val colorBy: WardriveColorBy = WardriveColorBy.RSSI,
     val showEstimates: Boolean = true,
     val showRough: Boolean = false,
+    /** Raw `rx_sf_tier` to keep, or null for every SF and TIER detector. */
+    val sfTier: Int? = null,
 )
 
 /**
@@ -109,7 +115,8 @@ private fun HopFilter.accepts(direct: Boolean?): Boolean = when (this) {
 /** True when [packet] passes every part of the filter except the fix check. */
 internal fun WardriveFilter.matches(packet: WardrivePacket): Boolean = (kind == null || packet.kind == kind) &&
     hops.accepts(packet.isDirect) &&
-    (source == null || packet.source == source)
+    (source == null || packet.source == source) &&
+    (sfTier == null || packet.sfTier == sfTier)
 
 /** True when [candidate] can appear under the chosen protocol and hop filters, for the transmitter list. */
 internal fun WardriveFilter.allows(candidate: WardriveSource): Boolean =

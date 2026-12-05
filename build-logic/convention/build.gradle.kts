@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 
 import org.gradle.api.attributes.Category
 import org.gradle.api.attributes.Usage
@@ -104,6 +121,10 @@ tasks {
 // to the repo root, where the shared config lives.
 val repoConfigDir = isolated.rootProject.projectDirectory.dir("../config")
 
+// A file Jentastic changed keeps a second "Modified by Jentastic contributors" header block; the one-block template
+// would remove it, so the header step skips those files (same rule as Spotless.kt for the app modules).
+val notModifiedByJentastic = """\A(?![\s\S]{0,2000}? \* Modified by Jentastic contributors)"""
+
 spotless {
     ratchetFrom("origin/main")
     kotlin {
@@ -113,12 +134,14 @@ spotless {
         ktfmt().kotlinlangStyle().configure { it.setMaxWidth(120) }
         ktlint(libs.versions.ktlint.get()).setEditorConfigPath(repoConfigDir.file("spotless/.editorconfig").asFile.path)
         licenseHeaderFile(repoConfigDir.file("spotless/copyright.kt").asFile)
+            .onlyIfContentMatches(notModifiedByJentastic)
     }
     kotlinGradle {
         target("**/*.gradle.kts")
         ktfmt().kotlinlangStyle().configure { it.setMaxWidth(120) }
         ktlint(libs.versions.ktlint.get()).setEditorConfigPath(repoConfigDir.file("spotless/.editorconfig").asFile.path)
         licenseHeaderFile(repoConfigDir.file("spotless/copyright.kts").asFile, "(^(?![\\/ ]\\*).*$)")
+            .onlyIfContentMatches(notModifiedByJentastic)
     }
 }
 

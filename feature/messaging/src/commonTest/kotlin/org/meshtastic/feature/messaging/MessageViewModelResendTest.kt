@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.feature.messaging
 
 import androidx.lifecycle.SavedStateHandle
@@ -83,6 +100,7 @@ class MessageViewModelResendTest {
         every { customEmojiPrefs.customEmojiFrequency } returns MutableStateFlow(null)
         every { homoglyphPrefs.homoglyphEncodingEnabled } returns MutableStateFlow(false)
         every { uiPrefs.showQuickChat } returns MutableStateFlow(false)
+        every { uiPrefs.meshCoreRegions } returns MutableStateFlow(emptyList())
         every { uiPrefs.showFullMessageTimestamps } returns MutableStateFlow(false)
         every { connectionStateProvider.connectionState } returns MutableStateFlow(ConnectionState.Disconnected)
         every { packetRepository.getContactSettings() } returns MutableStateFlow(emptyMap())
@@ -110,6 +128,7 @@ class MessageViewModelResendTest {
                 activeConversationTracker = ActiveConversationTracker(),
                 messageTranslationService = mock<MessageTranslationService>(MockMode.autofill),
                 snackbarManager = SnackbarManager(),
+                jenCoreRawRepository = EmptyJenCoreRawRepository(),
             )
     }
 

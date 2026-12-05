@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,6 +17,7 @@
 package org.meshtastic.core.repository
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import org.meshtastic.core.model.RawTunnelContact
 import org.meshtastic.core.model.RawTunnelPacket
 
@@ -25,6 +26,12 @@ interface JenCoreRawRepository {
     fun observePackets(limit: Int = DEFAULT_LIMIT): Flow<List<RawTunnelPacket>>
 
     fun observeContacts(): Flow<List<RawTunnelContact>>
+
+    /**
+     * Each frame as it is stored, for code waiting on a reply. Frames that arrived before collecting are not replayed.
+     */
+    val incomingFrames: Flow<RawTunnelPacket>
+        get() = emptyFlow()
 
     /** Stores a raw frame and, when it is an ADVERT, refreshes the contact it announces. */
     suspend fun insert(packet: RawTunnelPacket)

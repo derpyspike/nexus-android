@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,6 +68,8 @@ import org.meshtastic.core.resources.jencore_last_heard
 import org.meshtastic.core.resources.jencore_path_label
 import org.meshtastic.core.resources.jencore_public_key
 import org.meshtastic.core.resources.jencore_route_direct
+import org.meshtastic.core.resources.jencore_trace
+import org.meshtastic.core.resources.meshcore_admin_manage
 import org.meshtastic.core.ui.component.CopyIconButton
 import org.meshtastic.core.ui.component.rssiQuality
 
@@ -78,7 +81,13 @@ private fun hopsLabel(contact: RawTunnelContact): String = when (contact.hops) {
 }
 
 @Composable
-internal fun ContactRow(contact: RawTunnelContact, expanded: Boolean, onClick: () -> Unit) {
+internal fun ContactRow(
+    contact: RawTunnelContact,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    onManage: ((RawTunnelContact) -> Unit)? = null,
+    onTrace: ((RawTunnelContact) -> Unit)? = null,
+) {
     val keyHex = contact.publicKey.hex()
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -104,7 +113,7 @@ internal fun ContactRow(contact: RawTunnelContact, expanded: Boolean, onClick: (
                 )
             }
             ContactTags(contact = contact, modifier = Modifier.padding(top = 6.dp))
-            AnimatedVisibility(visible = expanded) { ContactDetails(contact, keyHex) }
+            AnimatedVisibility(visible = expanded) { ContactDetails(contact, keyHex, onManage, onTrace) }
         }
     }
 }
@@ -196,7 +205,12 @@ private fun ContactTag(
 }
 
 @Composable
-private fun ContactDetails(contact: RawTunnelContact, keyHex: String) {
+private fun ContactDetails(
+    contact: RawTunnelContact,
+    keyHex: String,
+    onManage: ((RawTunnelContact) -> Unit)?,
+    onTrace: ((RawTunnelContact) -> Unit)?,
+) {
     Column(modifier = Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         DetailLine(
             label = stringResource(Res.string.jencore_last_heard),
@@ -232,6 +246,19 @@ private fun ContactDetails(contact: RawTunnelContact, keyHex: String) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // Repeaters and room servers accept a remote login and pass a TRACE on; chat nodes and sensors do neither.
+        if (contact.nodeType == MESHCORE_TYPE_REPEATER || contact.nodeType == MESHCORE_TYPE_ROOM) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                onManage?.let { manage ->
+                    OutlinedButton(onClick = { manage(contact) }) {
+                        Text(stringResource(Res.string.meshcore_admin_manage))
+                    }
+                }
+                onTrace?.let { trace ->
+                    OutlinedButton(onClick = { trace(contact) }) { Text(stringResource(Res.string.jencore_trace)) }
+                }
+            }
+        }
     }
 }
 

@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.repository
 
 import kotlinx.coroutines.flow.StateFlow
@@ -165,6 +182,24 @@ interface UiPrefs {
     val nexusFavouriteCommands: StateFlow<List<String>>
 
     fun setNexusFavouriteCommand(command: String, favourite: Boolean)
+
+    /** MeshCore region names (with `#`) the user saved from a region scan, tried on every scoped flood. */
+    val meshCoreRegions: StateFlow<List<String>>
+
+    fun setMeshCoreRegions(names: List<String>)
+
+    /** Whether the mesh map also draws the aircraft an OxiMesh node in ADS-B mode hears. On by default. */
+    val showAircraftOnMap: StateFlow<Boolean>
+
+    fun setShowAircraftOnMap(show: Boolean)
+
+    /**
+     * Each radio's own node as last seen while it was connected, one `address<TAB>num<TAB>short<TAB>long` line per
+     * radio, so the device list keeps its badge after the app switches away from that radio's database.
+     */
+    val rememberedRadios: StateFlow<String>
+
+    fun setRememberedRadios(text: String)
 
     /** The texts held for sending later, as the JSON `ScheduledSendManager` writes. */
     val scheduledSends: StateFlow<String>

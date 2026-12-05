@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -75,7 +75,11 @@ import org.meshtastic.core.ui.icon.Search
 import org.meshtastic.core.ui.icon.Sort
 
 @Composable
-internal fun RawContactsTab(contacts: List<RawTunnelContact>) {
+internal fun RawContactsTab(
+    contacts: List<RawTunnelContact>,
+    onManage: ((RawTunnelContact) -> Unit)? = null,
+    onTrace: ((RawTunnelContact) -> Unit)? = null,
+) {
     if (contacts.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
@@ -132,12 +136,20 @@ internal fun RawContactsTab(contacts: List<RawTunnelContact>) {
             groups = groups,
             expanded = expanded,
             onToggle = { key -> expanded = if (key in expanded) expanded - key else expanded + key },
+            onManage = onManage,
+            onTrace = onTrace,
         )
     }
 }
 
 @Composable
-private fun ContactGroupList(groups: List<ContactGroup>, expanded: Set<String>, onToggle: (String) -> Unit) {
+private fun ContactGroupList(
+    groups: List<ContactGroup>,
+    expanded: Set<String>,
+    onToggle: (String) -> Unit,
+    onManage: ((RawTunnelContact) -> Unit)?,
+    onTrace: ((RawTunnelContact) -> Unit)?,
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
@@ -163,6 +175,8 @@ private fun ContactGroupList(groups: List<ContactGroup>, expanded: Set<String>, 
                     contact = contact,
                     expanded = key in expanded,
                     onClick = { onToggle(key) },
+                    onManage = onManage,
+                    onTrace = onTrace,
                 )
             }
         }

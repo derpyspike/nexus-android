@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.node.jencore
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,195 +25,236 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import okio.ByteString.Companion.decodeHex
 import org.jetbrains.compose.resources.stringResource
-import org.meshtastic.core.common.util.DateFormatter
-import org.meshtastic.core.common.util.MetricFormatter
-import org.meshtastic.core.common.util.formatString
-import org.meshtastic.core.model.JenCoreMetadata
-import org.meshtastic.core.model.MeshLog
-import org.meshtastic.core.model.RawTunnelPacket
-import org.meshtastic.core.model.jenCoreMetadata
+import org.meshtastic.core.model.MeshCoreHashNames
+import org.meshtastic.core.model.RawTunnelContact
 import org.meshtastic.core.model.meshCorePayloadName
-import org.meshtastic.core.model.meshCoreRouteName
 import org.meshtastic.core.resources.Res
-import org.meshtastic.core.resources.coding_rate
-import org.meshtastic.core.resources.frequency_error
-import org.meshtastic.core.resources.jencore_channel_hash
-import org.meshtastic.core.resources.jencore_converted
-import org.meshtastic.core.resources.jencore_destination
-import org.meshtastic.core.resources.jencore_frame_size
-import org.meshtastic.core.resources.jencore_hide_raw
+import org.meshtastic.core.resources.cancel
+import org.meshtastic.core.resources.clear
+import org.meshtastic.core.resources.jencore_clear_raw
+import org.meshtastic.core.resources.jencore_clear_raw_text
+import org.meshtastic.core.resources.jencore_filter_decoded
 import org.meshtastic.core.resources.jencore_no_packets
-import org.meshtastic.core.resources.jencore_path_label
-import org.meshtastic.core.resources.jencore_payload_label
-import org.meshtastic.core.resources.jencore_raw
-import org.meshtastic.core.resources.jencore_relay
-import org.meshtastic.core.resources.jencore_route
-import org.meshtastic.core.resources.jencore_sender
-import org.meshtastic.core.resources.jencore_show_raw
-import org.meshtastic.core.resources.rssi
-import org.meshtastic.core.resources.snr
+import org.meshtastic.core.resources.jencore_packet_search
+import org.meshtastic.core.resources.jencore_packets_no_match
+import org.meshtastic.core.resources.jencore_packets_shown
+import org.meshtastic.core.resources.jencore_stats
+import org.meshtastic.core.resources.jencore_type_count
+import org.meshtastic.core.ui.icon.BarChart
+import org.meshtastic.core.ui.icon.Close
+import org.meshtastic.core.ui.icon.Delete
+import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.icon.Search
 
-private const val CODING_RATE_DISPLAY_OFFSET = 4
+/** Keeps the filter across rotation and tab changes as plain strings. */
+private val PacketFilterSaver =
+    listSaver<PacketFilter, String>(
+        save = { filter ->
+            listOf(
+                filter.text,
+                filter.types.joinToString(","),
+                filter.sources.joinToString(",") { it.name },
+                filter.decodedOnly.toString(),
+            )
+        },
+        restore = { saved ->
+            PacketFilter(
+                text = saved[0],
+                types = saved[1].split(",").mapNotNull(String::toIntOrNull).toSet(),
+                sources =
+                saved[2].split(",").mapNotNull { name -> PacketSource.entries.find { it.name == name } }.toSet(),
+                decodedOnly = saved[3].toBoolean(),
+            )
+        },
+    )
+
+private fun <T> Set<T>.toggled(item: T): Set<T> = if (item in this) this - item else this + item
 
 @Composable
-internal fun PacketLogTab(entries: List<JenCorePacketLogEntry>) {
-    if (entries.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                text = stringResource(Res.string.jencore_no_packets),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+internal fun PacketLogTab(
+    rows: List<JenCorePacketRow>,
+    contacts: List<RawTunnelContact>,
+    now: Long,
+    onClear: () -> Unit,
+) {
+    if (rows.isEmpty()) {
+        CenteredNote(stringResource(Res.string.jencore_no_packets))
         return
     }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(entries, key = { entryKey(it) }) { entry ->
-            when (entry) {
-                is JenCorePacketLogEntry.Converted -> ConvertedPacketCard(entry.log)
-                is JenCorePacketLogEntry.Raw -> RawPacketCard(entry.packet)
-            }
-        }
-    }
-}
+    var showStats by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable(stateSaver = PacketFilterSaver) { mutableStateOf(PacketFilter()) }
+    val names = remember(contacts) { MeshCoreHashNames.from(contacts) }
+    val shown = remember(rows, filter, names) { rows.filteredBy(filter, names) }
+    val typeCounts = remember(rows) { rows.payloadTypeCounts() }
+    val sources = remember(rows) { PacketSource.entries.filter { source -> rows.any { it.source == source } } }
 
-@Composable
-private fun ConvertedPacketCard(log: MeshLog) {
-    val meta =
-        log.jenCoreFlags?.let { flags ->
-            jenCoreMetadata(flags, log.jenCoreRelayNode, log.jenCorePath?.decodeHex())
-        }
-    val details = buildList {
-        meta?.let {
-            add(stringResource(Res.string.jencore_payload_label) + " " + meshCorePayloadName(it.payloadCode))
-            add(stringResource(Res.string.jencore_route) + " " + it.routeType.name.lowercase())
-            it.regionIndex?.let { region -> add("region $region") }
-            if (it.pathHops > 0) add(stringResource(Res.string.jencore_path_label) + " " + pathText(it))
-        }
-    }
-    PacketCardShell(
-        title = DateFormatter.formatDateTime(log.received_date),
-        badge = stringResource(Res.string.jencore_converted),
-    ) {
-        if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
-        val relay = meta?.relayNode?.takeIf { it != 0 }?.let { formatString("0x%04X", it) } ?: meta?.relayHash?.hex()
-        relay?.let { Text(stringResource(Res.string.jencore_relay, it), style = MaterialTheme.typography.bodySmall) }
-        MetricLine(log.rssi, log.snr, log.frequencyError, log.codingRate)
-    }
-}
-
-@Composable
-private fun RawPacketCard(packet: RawTunnelPacket) {
-    val info = packet.meshCore
-    var expanded by rememberSaveable(packet.uuid) { mutableStateOf(false) }
-    val details = buildList {
-        if (info != null) {
-            add(stringResource(Res.string.jencore_payload_label) + " " + meshCorePayloadName(info.payloadType))
-            add(stringResource(Res.string.jencore_route) + " " + meshCoreRouteName(info.routeType))
-            if (info.pathHashes.isNotEmpty()) add(stringResource(Res.string.jencore_path_label) + " " + info.pathHex)
-            info.senderHash?.let { add(stringResource(Res.string.jencore_sender) + " " + it.hex()) }
-            info.destinationHash?.let { add(stringResource(Res.string.jencore_destination) + " " + it.hex()) }
-            info.channelHash?.let {
-                add(stringResource(Res.string.jencore_channel_hash) + " " + formatString("0x%02X", it))
-            }
-            info.nodeName?.let { add(it) }
-        } else {
-            add("RNode / Reticulum payload")
-        }
-    }
-    PacketCardShell(
-        title = DateFormatter.formatDateTime(packet.receivedDate),
-        badge = "${stringResource(Res.string.jencore_raw)} ${packet.kind.name}",
-    ) {
-        Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
-        MetricLine(packet.rssi, packet.snr, packet.frequencyError, packet.codingRate)
-        Text(
-            text = stringResource(Res.string.jencore_frame_size, packet.frame.size),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Column(modifier = Modifier.fillMaxSize()) {
+        PacketSearchField(text = filter.text, onText = { filter = filter.copy(text = it) })
+        PacketFilterRow(
+            showStats = showStats,
+            onToggleStats = { showStats = !showStats },
+            filter = filter,
+            onFilter = { filter = it },
+            sources = sources,
+            typeCounts = typeCounts,
         )
-        TextButton(onClick = { expanded = !expanded }) {
-            Text(stringResource(if (expanded) Res.string.jencore_hide_raw else Res.string.jencore_show_raw))
-        }
-        if (expanded) {
-            SelectionContainer {
-                Text(
-                    text = packet.frame.hex(),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                )
-            }
+        ShownLine(shown = shown.size, total = rows.size, onClear = onClear)
+        when {
+            shown.isEmpty() -> CenteredNote(stringResource(Res.string.jencore_packets_no_match))
+
+            showStats -> PacketStats(stats = remember(shown, now) { shown.trafficStats(now) }, names = names)
+
+            else ->
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(shown, key = { it.key }) { row -> PacketCard(row = row, names = names) }
+                }
         }
     }
 }
 
 @Composable
-private fun PacketCardShell(title: String, badge: String, content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(text = title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    text = badge,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            content()
-        }
-    }
-}
-
-@Composable
-private fun MetricLine(rssi: Int?, snr: Float?, frequencyError: Float?, codingRate: Int?) {
-    val metrics = buildList {
-        rssi?.let { add("${stringResource(Res.string.rssi)} ${MetricFormatter.rssi(it)}") }
-        snr?.let { add("${stringResource(Res.string.snr)} ${MetricFormatter.snr(it)}") }
-        frequencyError?.let { add(stringResource(Res.string.frequency_error, MetricFormatter.frequencyError(it))) }
-        codingRate?.let { add(stringResource(Res.string.coding_rate, it + CODING_RATE_DISPLAY_OFFSET)) }
-    }
-    if (metrics.isNotEmpty()) {
+private fun CenteredNote(text: String) {
+    Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Text(
-            text = metrics.joinToString(" · "),
-            style = MaterialTheme.typography.bodySmall,
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-private fun pathText(meta: JenCoreMetadata): String {
-    val prefix = if (meta.pathTruncated) "… " else ""
-    return prefix + meta.hashes().joinToString(" ") { it.hex() }
+@Composable
+private fun PacketSearchField(text: String, onText: (String) -> Unit) {
+    OutlinedTextField(
+        value = text,
+        onValueChange = onText,
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
+        singleLine = true,
+        placeholder = { Text(stringResource(Res.string.jencore_packet_search)) },
+        leadingIcon = { Icon(imageVector = MeshtasticIcons.Search, contentDescription = null) },
+        trailingIcon = {
+            if (text.isNotEmpty()) {
+                IconButton(onClick = { onText("") }) {
+                    Icon(imageVector = MeshtasticIcons.Close, contentDescription = stringResource(Res.string.clear))
+                }
+            }
+        },
+    )
 }
 
-private fun entryKey(entry: JenCorePacketLogEntry): String = when (entry) {
-    is JenCorePacketLogEntry.Converted -> "converted:${entry.log.uuid}"
-    is JenCorePacketLogEntry.Raw -> "raw:${entry.packet.uuid}"
+@Suppress("LongParameterList")
+@Composable
+private fun PacketFilterRow(
+    showStats: Boolean,
+    onToggleStats: () -> Unit,
+    filter: PacketFilter,
+    onFilter: (PacketFilter) -> Unit,
+    sources: List<PacketSource>,
+    typeCounts: List<Pair<Int, Int>>,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterChip(
+            selected = showStats,
+            onClick = onToggleStats,
+            label = { Text(stringResource(Res.string.jencore_stats)) },
+            leadingIcon = {
+                Icon(imageVector = MeshtasticIcons.BarChart, contentDescription = null, modifier = Modifier.size(18.dp))
+            },
+        )
+        FilterChip(
+            selected = filter.decodedOnly,
+            onClick = { onFilter(filter.copy(decodedOnly = !filter.decodedOnly)) },
+            label = { Text(stringResource(Res.string.jencore_filter_decoded)) },
+        )
+        // With one source there is nothing to choose between.
+        if (sources.size > 1) {
+            sources.forEach { source ->
+                FilterChip(
+                    selected = source in filter.sources,
+                    onClick = { onFilter(filter.copy(sources = filter.sources.toggled(source))) },
+                    label = { Text(sourceLabel(source)) },
+                )
+            }
+        }
+        typeCounts.forEach { (type, count) ->
+            FilterChip(
+                selected = type in filter.types,
+                onClick = { onFilter(filter.copy(types = filter.types.toggled(type))) },
+                label = { Text(stringResource(Res.string.jencore_type_count, meshCorePayloadName(type), count)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShownLine(shown: Int, total: Int, onClear: () -> Unit) {
+    var confirmClear by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(Res.string.jencore_packets_shown, shown, total),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = { confirmClear = true }) {
+            Icon(
+                imageVector = MeshtasticIcons.Delete,
+                contentDescription = stringResource(Res.string.jencore_clear_raw),
+            )
+        }
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(Res.string.jencore_clear_raw)) },
+            text = { Text(stringResource(Res.string.jencore_clear_raw_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmClear = false
+                        onClear()
+                    },
+                ) {
+                    Text(stringResource(Res.string.clear))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text(stringResource(Res.string.cancel)) }
+            },
+        )
+    }
 }

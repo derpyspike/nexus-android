@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.database.entity
 
 import androidx.room3.ColumnInfo
@@ -67,6 +84,7 @@ data class MeshLog(
     val fromRadio: FromRadio = FromRadio.Builder().build(),
     @ColumnInfo(name = "frequency_error") val frequencyError: Float? = null,
     @ColumnInfo(name = "coding_rate") val codingRate: Int? = null,
+    @ColumnInfo(name = "sf_tier") val sfTier: Int? = null,
     @ColumnInfo(name = "rssi") val rssi: Int? = null,
     @ColumnInfo(name = "snr") val snr: Float? = null,
     @ColumnInfo(name = "jencore_flags") val jenCoreFlags: Int? = null,
@@ -133,6 +151,7 @@ fun MeshLog.asExternalModel() = ExternalMeshLog(
     fromRadio = fromRadio,
     frequencyError = frequencyError,
     codingRate = codingRate,
+    sfTier = sfTier,
     rssi = rssi,
     snr = snr,
     jenCoreFlags = jenCoreFlags,
@@ -166,6 +185,7 @@ fun ExternalMeshLog.asEntity() = MeshLog(
     fromRadio = fromRadio,
     frequencyError = frequencyError,
     codingRate = codingRate,
+    sfTier = sfTier,
     rssi = rssi,
     snr = snr,
     jenCoreFlags = jenCoreFlags,

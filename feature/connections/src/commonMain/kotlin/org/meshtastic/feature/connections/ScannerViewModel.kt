@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.feature.connections
 
 import androidx.lifecycle.ViewModel
@@ -75,6 +92,9 @@ import org.meshtastic.feature.connections.domain.usecase.UsbScanner
 import org.meshtastic.feature.connections.model.DeviceListEntry
 import org.meshtastic.feature.connections.model.DiscoveredDevices
 import org.meshtastic.feature.connections.model.GetDiscoveredDevicesUseCase
+import org.meshtastic.feature.connections.model.RememberedRadios
+import org.meshtastic.feature.connections.model.all
+import org.meshtastic.feature.connections.model.withRememberedRadios
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
@@ -288,12 +308,24 @@ open class ScannerViewModel(
         if (scanning) networkRepository.resolvedList else flowOf(emptyList())
     }
 
+    /** Each radio's own node as last seen live, so its badge survives a switch to another database. */
+    private val rememberedRadios = uiPrefs.rememberedRadios.map(RememberedRadios::decode)
+
     private val discoveredDevicesFlow: StateFlow<DiscoveredDevices> =
         combine(showMockTransport, showReplayTransport, ::Pair)
             .flatMapLatest { (showMock, showReplay) ->
                 getDiscoveredDevicesUseCase.invoke(showMock, showReplay, gatedResolvedList)
             }
+            .onEach(::rememberRadios)
+            .combine(rememberedRadios) { devices, remembered -> devices.withRememberedRadios(remembered) }
             .stateInWhileSubscribed(initialValue = DiscoveredDevices())
+
+    /** Records the nodes the live lookup found, before any remembered badge is filled in. */
+    private fun rememberRadios(devices: DiscoveredDevices) {
+        val known = RememberedRadios.decode(uiPrefs.rememberedRadios.value)
+        val learned = RememberedRadios.learn(known, devices.all())
+        if (learned != known) uiPrefs.setRememberedRadios(RememberedRadios.encode(learned.values))
+    }
 
     init {
         // Sampled once, unlike [showMockTransport]: whether the replay capture ships is fixed when the build is
@@ -342,7 +374,8 @@ open class ScannerViewModel(
             scannedBleDevices,
             discoveryOrder,
             radioInterfaceService.currentDeviceAddressFlow,
-        ) { discovered, scannedMap, order, selectedAddress ->
+            rememberedRadios,
+        ) { discovered, scannedMap, order, selectedAddress, remembered ->
             // Surface a bonded device only when it's currently visible via scan (advertising) or it's the selected
             // device — this hides stale system-bonded peripherals that aren't nearby.
             val bonded =
@@ -371,7 +404,7 @@ open class ScannerViewModel(
                     }
                     .sortedBy { it.name }
 
-            bondedForUi + unbondedScanned
+            (bondedForUi + unbondedScanned).withRememberedRadios(remembered)
         }
             .flowOn(dispatchers.default)
             .distinctUntilChanged()

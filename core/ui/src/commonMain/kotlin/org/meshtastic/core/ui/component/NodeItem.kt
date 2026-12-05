@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 @file:Suppress("MagicNumber")
 
 package org.meshtastic.core.ui.component
@@ -59,6 +76,7 @@ import org.meshtastic.core.common.util.nowSeconds
 import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.DeviceType
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.RxSfTier
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.isUnmessageableRole
 import org.meshtastic.core.model.packetCountToday
@@ -80,12 +98,14 @@ import org.meshtastic.core.resources.not_ok_to_mqtt_emoji
 import org.meshtastic.core.resources.ok_to_mqtt
 import org.meshtastic.core.resources.ok_to_mqtt_emoji
 import org.meshtastic.core.resources.relay_node
+import org.meshtastic.core.resources.rx_sf_tier_description
 import org.meshtastic.core.resources.signal_quality
 import org.meshtastic.core.resources.unknown_username
 import org.meshtastic.core.resources.voltage
 import org.meshtastic.core.ui.icon.AirUtilization
 import org.meshtastic.core.ui.icon.ChannelUtilization
 import org.meshtastic.core.ui.icon.Chart
+import org.meshtastic.core.ui.icon.Layers
 import org.meshtastic.core.ui.icon.MapCompass
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Notes
@@ -96,6 +116,8 @@ import org.meshtastic.core.ui.icon.Upload
 import org.meshtastic.core.ui.theme.StatusColors.StatusGreen
 import org.meshtastic.core.ui.theme.StatusColors.StatusOrange
 import org.meshtastic.core.ui.util.LocalModemPreset
+import org.meshtastic.core.ui.util.rxSfTierColor
+import org.meshtastic.core.ui.util.rxSfTierLabel
 
 private const val GRID_COLUMNS = 3
 
@@ -414,6 +436,16 @@ private fun NodeSignalRow(thatNode: Node, isThisNode: Boolean, contentColor: Col
                                 contentDescription = stringResource(Res.string.coding_rate, 0),
                                 text = stringResource(Res.string.coding_rate, codingRate + CODING_RATE_DISPLAY_OFFSET),
                                 contentColor = contentColor,
+                            )
+                        }
+                    }
+                    RxSfTier.of(thatNode.sfTier)?.let { sfTier ->
+                        add {
+                            IconInfo(
+                                icon = MeshtasticIcons.Layers,
+                                contentDescription = stringResource(Res.string.rx_sf_tier_description),
+                                text = rxSfTierLabel(sfTier),
+                                contentColor = rxSfTierColor(sfTier, contentColor),
                             )
                         }
                     }

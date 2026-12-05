@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -31,6 +31,10 @@ data class AckInfo(
     val snr: Float? = null,
     val frequencyError: Float? = null,
     val codingRate: Int? = null,
+    /**
+     * Raw Nexus `rx_sf_tier` (tag 68): spreading factor and TIER detector, see [org.meshtastic.core.model.RxSfTier].
+     */
+    val sfTier: Int? = null,
     /** Hops the ACK travelled on the return path; -1 when the radio did not report the hop counters. */
     val hopsUsed: Int = -1,
 )

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -27,6 +27,8 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import org.meshtastic.core.common.state.HiddenFeaturesUnlock
 import org.meshtastic.core.navigation.JenCoreRoute
+import org.meshtastic.feature.node.adsb.AdsbScreen
+import org.meshtastic.feature.node.adsb.AdsbViewModel
 import org.meshtastic.feature.node.component.NexusRepliesViewModel
 import org.meshtastic.feature.node.jencore.JenCoreScreen
 import org.meshtastic.feature.node.jencore.JenCoreViewModel
@@ -127,5 +129,9 @@ private fun EntryProviderScope<NavKey>.nexusFleetEntries(backStack: NavBackStack
     entry<JenCoreRoute.NexusScheduled> {
         val viewModel: NexusViewModel = koinViewModel { parametersOf(0) }
         NexusScheduledScreen(viewModel = viewModel, onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() })
+    }
+    entry<JenCoreRoute.NexusAdsb> {
+        val viewModel: AdsbViewModel = koinViewModel()
+        AdsbScreen(viewModel = viewModel, onNavigateUp = dropUnlessResumed { backStack.removeLastOrNull() })
     }
 }

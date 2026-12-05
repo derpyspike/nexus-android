@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.database.entity
 
 import androidx.room3.ColumnInfo
@@ -65,6 +82,7 @@ fun Node.toEntity() = NodeEntity(
     relayNode = relayNode,
     frequencyError = frequencyError,
     codingRate = codingRate,
+    sfTier = sfTier,
     okToMqtt = okToMqtt,
     isFavorite = isFavorite,
     isIgnored = isIgnored,
@@ -132,6 +150,7 @@ data class NodeEntity(
     @ColumnInfo(name = "relay_node") var relayNode: Int? = null,
     @ColumnInfo(name = "frequency_error") var frequencyError: Float? = null,
     @ColumnInfo(name = "coding_rate") var codingRate: Int? = null,
+    @ColumnInfo(name = "sf_tier") var sfTier: Int? = null,
     @ColumnInfo(name = "ok_to_mqtt") var okToMqtt: Boolean? = null,
     @ColumnInfo(name = "is_favorite") var isFavorite: Boolean = false,
     @ColumnInfo(name = "is_ignored", defaultValue = "0") var isIgnored: Boolean = false,
@@ -269,6 +288,7 @@ data class NodeEntity(
             relayNode = relayNode,
             frequencyError = frequencyError,
             codingRate = codingRate,
+            sfTier = sfTier,
             okToMqtt = okToMqtt,
             isFavorite = isFavorite,
             isIgnored = isIgnored,

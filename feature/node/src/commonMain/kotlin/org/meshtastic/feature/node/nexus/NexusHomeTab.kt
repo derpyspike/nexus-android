@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -48,6 +48,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.nexus.nexusCompletions
 import org.meshtastic.core.navigation.JenCoreRoute
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.adsb_desc
+import org.meshtastic.core.resources.adsb_title
 import org.meshtastic.core.resources.nexus_automation
 import org.meshtastic.core.resources.nexus_automation_desc
 import org.meshtastic.core.resources.nexus_channel_in_use
@@ -164,6 +166,7 @@ private val HOME_TOOLS =
         HomeTool(Res.string.nexus_node_lists, Res.string.nexus_node_lists_desc) { JenCoreRoute.NexusNodeLists(it) },
         HomeTool(Res.string.nexus_groups, Res.string.nexus_groups_desc) { JenCoreRoute.NexusGroups(it) },
         HomeTool(Res.string.send_later, Res.string.send_later_desc) { JenCoreRoute.NexusScheduled },
+        HomeTool(Res.string.adsb_title, Res.string.adsb_desc) { JenCoreRoute.NexusAdsb },
     )
 
 /**

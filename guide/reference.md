@@ -18,8 +18,8 @@ out of stored ADVERTs, and v77 fills `relay_node` and `hops_away` for packets al
 
 ## Known limitations
 
-- Frequency error and coding rate only appear when the connected firmware sends tags 63/64. Stock Meshtastic
-  firmware does not.
+- Frequency error and coding rate only appear when the connected firmware sends tags 63/64, and the SF/TIER
+  label only with tag 68 (Nexus 2.8.301 and later). Stock Meshtastic firmware sends none of them.
 - `relay_node` is one byte, so a relay can match several nodes. The app always keeps the hex value visible and
   lists candidates instead of asserting one.
 - ACK relay entries describe the return path; the wire format has no full forward relay list.

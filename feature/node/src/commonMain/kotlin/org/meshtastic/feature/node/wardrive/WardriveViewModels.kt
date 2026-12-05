@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -127,6 +127,7 @@ sealed interface WardriveImportOutcome {
 }
 
 /** One session: its packets, the per-transmitter estimates, the map filter and export. */
+@Suppress("TooManyFunctions") // One small setter per map filter control; grouping them would only hide that.
 @KoinViewModel
 class WardriveSessionViewModel(
     @InjectedParam private val sessionId: Long,
@@ -172,6 +173,8 @@ class WardriveSessionViewModel(
     fun selectKind(kind: WardriveKind?) = _filter.update { it.copy(kind = kind) }
 
     fun selectHops(hops: HopFilter) = _filter.update { it.copy(hops = hops) }
+
+    fun selectSfTier(sfTier: Int?) = _filter.update { it.copy(sfTier = sfTier) }
 
     fun selectColorBy(colorBy: WardriveColorBy) = _filter.update { it.copy(colorBy = colorBy) }
 

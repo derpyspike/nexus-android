@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.feature.node.metrics
 
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +73,7 @@ import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.common.util.MetricFormatter
+import org.meshtastic.core.model.RxSfTier
 import org.meshtastic.core.model.TelemetryType
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.noiseFloorOrNull
@@ -102,6 +120,8 @@ import org.meshtastic.core.ui.theme.GraphColors.Orange
 import org.meshtastic.core.ui.theme.GraphColors.Purple
 import org.meshtastic.core.ui.theme.GraphColors.Red
 import org.meshtastic.core.ui.util.rememberSaveFileLauncher
+import org.meshtastic.core.ui.util.rxSfTierColor
+import org.meshtastic.core.ui.util.rxSfTierLabel
 import org.meshtastic.feature.node.model.SignalMetricSample
 import org.meshtastic.proto.Telemetry
 
@@ -805,6 +825,14 @@ private fun SignalMetricsCard(sample: SignalMetricSample, isSelected: Boolean, o
                         MetricValueRow(
                             color = SignalMetric.CODING_RATE.color,
                             text = stringResource(Res.string.coding_rate, codingRate + CODING_RATE_DISPLAY_OFFSET),
+                        )
+                    }
+                    RxSfTier.of(sample.sfTier)?.let { sfTier ->
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = rxSfTierLabel(sfTier),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = rxSfTierColor(sfTier, MaterialTheme.colorScheme.onSurfaceVariant),
                         )
                     }
                 }

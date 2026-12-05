@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -52,11 +52,57 @@ internal fun String.withoutStatusMark(): String {
     return if (mark.length < length && mark.none(Char::isLetterOrDigit)) substring(mark.length).trimStart() else this
 }
 
+/** Which firmware wrote a reply, told apart by the tag it puts in front: Nexus writes `JT`, OxiMesh writes `OM`. */
+enum class NexusFirmware {
+    NEXUS,
+    OXIMESH,
+}
+
+private const val OXIMESH_TAG = "OM"
+private const val NEXUS_TAG = "JT"
+
+/** True when [text] starts with [tag] followed by a space, a colon or nothing. */
+private fun startsWithTag(text: String, tag: String): Boolean =
+    text.startsWith(tag) && (text.length == tag.length || text[tag.length] == ' ' || text[tag.length] == ':')
+
+/** The firmware that wrote [line], or null when the line carries no tag (a data row, or a page continuing a line). */
+internal fun nexusFirmwareOf(line: String): NexusFirmware? {
+    val rest = line.trim().withoutStatusMark()
+    return when {
+        startsWithTag(rest, NEXUS_TAG) -> NexusFirmware.NEXUS
+        startsWithTag(rest, OXIMESH_TAG) -> NexusFirmware.OXIMESH
+        else -> null
+    }
+}
+
+/**
+ * [text] with OxiMesh's `OM` tag read as Nexus's `JT`, line by line, so one set of parsers reads both firmwares. Only
+ * the tag at the start of a line changes (after the status mark, and the second tag of a title such as `OM OM
+ * Ignores:`); everything else stays as it is. For parsing only: what is shown keeps the text as it arrived.
+ */
+internal fun String.withNexusTag(): String = lines().joinToString("\n") { line ->
+    val trimmed = line.trimStart()
+    val rest = trimmed.withoutStatusMark()
+    if (!startsWithTag(rest, OXIMESH_TAG)) return@joinToString line
+    val mark = trimmed.substring(0, trimmed.length - rest.length)
+    var tail = rest.substring(OXIMESH_TAG.length)
+    if (startsWithTag(tail.removePrefix(" "), OXIMESH_TAG) && tail.startsWith(" ")) {
+        tail = " " + NEXUS_TAG + tail.substring(1 + OXIMESH_TAG.length)
+    }
+    line.substring(0, line.length - trimmed.length) + mark + NEXUS_TAG + tail
+}
+
+/** The firmware this node's answer came from, by the first reply line that carries a tag; null when none does. */
+val NexusAnswer.firmware: NexusFirmware?
+    get() = replies.asSequence().flatMap { it.body.lineSequence() }.firstNotNullOfOrNull(::nexusFirmwareOf)
+
 fun NexusAnswer.assembled(): NexusAssembledAnswer {
     val direct = replies.filter { it.page == null }
     val pages = replies.filter { it.page != null }.sortedBy { it.page }
     val parts = mutableListOf<NexusTextPart>()
-    val directLines = direct.flatMap { reply -> reply.text.withoutStatusMark().lines().map { it.trimEnd() } }
+    val directLines = direct.flatMap { reply ->
+        reply.text.withoutStatusMark().withNexusTag().lines().map { it.trimEnd() }
+    }
     direct.forEach { parts += NexusTextPart.Text(it.text) }
 
     val pagedLines = mutableListOf<String>()
@@ -69,7 +115,8 @@ fun NexusAnswer.assembled(): NexusAssembledAnswer {
         parts += NexusTextPart.Text(text)
         val pieces = text.split('\n')
         // The last piece has no newline after it; the first one is the tail of a lost page's line after a gap.
-        pagedLines += pieces.dropLast(1).drop(if (runStartsAfterGap) 1 else 0).map { it.trimEnd() }
+        pagedLines +=
+            pieces.dropLast(1).map { it.withNexusTag() }.drop(if (runStartsAfterGap) 1 else 0).map { it.trimEnd() }
         run = StringBuilder()
     }
     pages.forEach { reply ->

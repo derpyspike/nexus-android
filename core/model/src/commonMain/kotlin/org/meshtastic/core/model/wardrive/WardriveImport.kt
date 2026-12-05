@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -43,8 +43,8 @@ data class WardriveImportResult(
  * Reads back the GeoJSON [WardriveExport.toGeoJson] writes.
  *
  * The file never held everything: packets heard without a position are only in the CSV, and the session's name and its
- * start and end are not in it at all. Files written before the `remote_snr_db` and `jc_path_hash_size` properties
- * existed simply lack them.
+ * start and end are not in it at all. Files written before the `remote_snr_db`, `jc_path_hash_size` and `rx_sf_tier`
+ * properties existed simply lack them.
  */
 object WardriveImport {
     private const val HEX = 16
@@ -129,6 +129,7 @@ object WardriveImport {
             remoteSnr = properties.float("remote_snr_db"),
             frequencyError = properties.float("frequency_error_hz"),
             codingRate = properties.int("coding_rate"),
+            sfTier = properties.int("rx_sf_tier"),
             jcRoute = properties.int("jc_route"),
             jcPayload = properties.int("jc_payload"),
             jcPath = properties.string("jc_path"),

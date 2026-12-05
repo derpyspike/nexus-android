@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Meshtastic LLC
+ * Copyright (c) 2026 Jentastic contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -41,6 +41,7 @@ data class JenCoreRawPacket(
     @ColumnInfo(name = "snr") val snr: Float? = null,
     @ColumnInfo(name = "frequency_error") val frequencyError: Float? = null,
     @ColumnInfo(name = "coding_rate") val codingRate: Int? = null,
+    @ColumnInfo(name = "sf_tier") val sfTier: Int? = null,
     @ColumnInfo(name = "from_num") val fromNum: Int = 0,
     @ColumnInfo(name = "channel") val channel: Int = 0,
     @ColumnInfo(name = "route_type") val routeType: Int? = null,
@@ -66,6 +67,7 @@ fun RawTunnelPacket.asEntity(): JenCoreRawPacket = JenCoreRawPacket(
     snr = snr,
     frequencyError = frequencyError,
     codingRate = codingRate,
+    sfTier = sfTier,
     fromNum = fromNum,
     channel = channel,
     routeType = meshCore?.routeType,
@@ -94,6 +96,7 @@ fun JenCoreRawPacket.asExternalModel(): RawTunnelPacket {
         snr = snr,
         frequencyError = frequencyError,
         codingRate = codingRate,
+        sfTier = sfTier,
         fromNum = fromNum,
         channel = channel,
     )

@@ -14,12 +14,30 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.feature.map.maplibre
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -51,6 +69,8 @@ import org.meshtastic.core.ui.component.Quality
 import org.meshtastic.core.ui.util.KeepScreenOn
 import org.meshtastic.core.ui.util.MapViewProvider
 import org.meshtastic.feature.map.SharedMapViewModel
+import org.meshtastic.feature.map.adsb.AircraftMapToggle
+import org.meshtastic.feature.map.adsb.AircraftOverlayViewModel
 import org.meshtastic.feature.map.component.ClusterMemberEntry
 import org.meshtastic.feature.map.component.ClusterMembersDialog
 import org.meshtastic.feature.map.component.EditWaypointDialog
@@ -192,7 +212,11 @@ class MapLibreMapViewProvider(
                 overlays = screen.overlays,
                 onOverlaysChange = { screen.overlays = it },
                 basemapMenuExtra = basemapMenuExtra,
-                layersSheetExtra = layersSheetExtra,
+                layersSheetExtra = {
+                    AircraftMapToggle()
+                    HorizontalDivider()
+                    layersSheetExtra()
+                },
                 offlineMapsSupported = offlineMapsSupported,
                 onSitePlannerClick = sitePlanner?.let { { screen.plannerOpen = true } },
             )
@@ -252,6 +276,8 @@ private fun rememberMapScreenMapState(
     val surveyHeatPoints by survey.heatPoints.collectAsStateWithLifecycle()
     val surveyLinks by survey.selectedLinks.collectAsStateWithLifecycle()
     val surveyColors = Quality.entries.associateWith { it.color() }
+    val aircraftOverlay: AircraftOverlayViewModel = koinViewModel()
+    val aircraft by aircraftOverlay.aircraft.collectAsStateWithLifecycle()
     return rememberMeshMapState(
         surveyCells = surveyCells,
         surveyHeatPoints = surveyHeatPoints,
@@ -273,6 +299,7 @@ private fun rememberMapScreenMapState(
         bearingUpdate = location.bearingUpdate,
         // Only when there was nothing stored: a remembered view is the user's own and is not yanked away.
         frameOnNodes = restored.position == null,
+        aircraft = aircraft,
     )
 }
 
