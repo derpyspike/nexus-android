@@ -79,6 +79,7 @@ internal fun RawContactsTab(
     contacts: List<RawTunnelContact>,
     onManage: ((RawTunnelContact) -> Unit)? = null,
     onTrace: ((RawTunnelContact) -> Unit)? = null,
+    onMessage: ((RawTunnelContact) -> Unit)? = null,
 ) {
     if (contacts.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -138,6 +139,7 @@ internal fun RawContactsTab(
             onToggle = { key -> expanded = if (key in expanded) expanded - key else expanded + key },
             onManage = onManage,
             onTrace = onTrace,
+            onMessage = onMessage,
         )
     }
 }
@@ -149,6 +151,7 @@ private fun ContactGroupList(
     onToggle: (String) -> Unit,
     onManage: ((RawTunnelContact) -> Unit)?,
     onTrace: ((RawTunnelContact) -> Unit)?,
+    onMessage: ((RawTunnelContact) -> Unit)?,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -177,6 +180,7 @@ private fun ContactGroupList(
                     onClick = { onToggle(key) },
                     onManage = onManage,
                     onTrace = onTrace,
+                    onMessage = onMessage,
                 )
             }
         }

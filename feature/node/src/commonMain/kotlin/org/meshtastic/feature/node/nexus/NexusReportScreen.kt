@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +48,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.jencore_hide_raw
+import org.meshtastic.core.resources.jencore_show_raw
 import org.meshtastic.core.resources.nexus_report_compare
 import org.meshtastic.core.resources.nexus_report_compare_hide
 import org.meshtastic.core.resources.nexus_report_dump_private
@@ -144,7 +148,10 @@ private fun ReportCard(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            when (val layout = remember(kind, answer) { nexusReportLayout(kind, answer) }) {
+            val layout = remember(kind, answer) { nexusReportLayout(kind, answer) }
+            // With a table, heat map or bars above it, the raw text only doubles the card; it opens on demand.
+            var showRaw by rememberSaveable(answer.time, layout == null) { mutableStateOf(layout == null) }
+            when (layout) {
                 is NexusReportLayout.Counters -> NexusCounterTable(layout.counters)
 
                 is NexusReportLayout.HopMatrix -> NexusHopMatrix(layout.rows)
@@ -160,8 +167,8 @@ private fun ReportCard(
                         )
                     }
             }
-            Text(text = stringResource(Res.string.nexus_report_raw), style = MaterialTheme.typography.labelMedium)
-            NexusRawText(answer.parts)
+            RawToggle(shown = showRaw, onToggle = { showRaw = !showRaw })
+            if (showRaw) NexusRawText(answer.parts)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { save(fileName(kind, answer), "text/plain") }) {
                     Text(stringResource(Res.string.nexus_report_save))
@@ -206,4 +213,19 @@ private fun Comparison(current: NexusAssembledAnswer, previous: NexusAssembledAn
 private fun fileName(kind: NexusReportKind, answer: NexusAssembledAnswer): String {
     val safeName = answer.senderName.filter { it.isLetterOrDigit() }.ifEmpty { "node" }
     return "nexus-${kind.name.lowercase()}-$safeName-${answer.time}.txt"
+}
+
+/** The "Raw text" label with its show/hide button. */
+@Composable
+private fun RawToggle(shown: Boolean, onToggle: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(Res.string.nexus_report_raw),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onToggle) {
+            Text(stringResource(if (shown) Res.string.jencore_hide_raw else Res.string.jencore_show_raw))
+        }
+    }
 }

@@ -15,9 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 @file:OptIn(ExperimentalLayoutApi::class)
+@file:Suppress("TooManyFunctions")
 
 package org.meshtastic.feature.node.jencore
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -51,7 +53,6 @@ import org.meshtastic.core.common.util.formatString
 import org.meshtastic.core.model.MeshCoreHashNames
 import org.meshtastic.core.model.RxSfTier
 import org.meshtastic.core.model.meshCoreNodeTypeName
-import org.meshtastic.core.model.meshCorePayloadName
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.coding_rate
 import org.meshtastic.core.resources.frequency_error
@@ -69,6 +70,9 @@ import org.meshtastic.core.resources.jencore_rnode_frame
 import org.meshtastic.core.resources.jencore_show_raw
 import org.meshtastic.core.resources.jencore_source_meshcore
 import org.meshtastic.core.resources.jencore_source_rnode
+import org.meshtastic.core.resources.packets_announce_invalid
+import org.meshtastic.core.resources.packets_announce_valid
+import org.meshtastic.core.resources.packets_source_meshtastic
 import org.meshtastic.core.resources.rssi
 import org.meshtastic.core.resources.snr
 import org.meshtastic.core.ui.util.rxSfTierLabel
@@ -81,6 +85,7 @@ internal fun sourceLabel(source: PacketSource): String = when (source) {
     PacketSource.CONVERTED -> stringResource(Res.string.jencore_converted)
     PacketSource.MESHCORE -> stringResource(Res.string.jencore_source_meshcore)
     PacketSource.RNODE -> stringResource(Res.string.jencore_source_rnode)
+    PacketSource.MESHTASTIC -> stringResource(Res.string.packets_source_meshtastic)
 }
 
 /** The colours of a packet's type badge: messages, adverts and routing each get their own. */
@@ -99,9 +104,14 @@ private fun typeColors(payloadType: Int?): Pair<Color, Color> = when (payloadTyp
 }
 
 @Composable
-internal fun PacketCard(row: JenCorePacketRow, names: MeshCoreHashNames, modifier: Modifier = Modifier) {
+internal fun PacketCard(
+    row: JenCorePacketRow,
+    names: MeshCoreHashNames,
+    modifier: Modifier = Modifier,
+    onOpen: (() -> Unit)? = null,
+) {
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -120,7 +130,7 @@ private fun PacketHeader(row: JenCorePacketRow) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Surface(color = background, contentColor = content, shape = MaterialTheme.shapes.small) {
             Text(
-                text = row.payloadType?.let(::meshCorePayloadName) ?: "RNODE",
+                text = row.typeLabel ?: "RNODE",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
@@ -168,8 +178,9 @@ private fun PacketContent(row: JenCorePacketRow, names: MeshCoreHashNames) {
             row.convertedText != null ->
                 SelectionContainer { Text(text = row.convertedText, style = MaterialTheme.typography.bodyLarge) }
 
-            row.source == PacketSource.RNODE ->
-                Text(text = stringResource(Res.string.jencore_rnode_frame), style = MaterialTheme.typography.bodyMedium)
+            row.source == PacketSource.MESHTASTIC -> MeshtasticLine(row)
+
+            row.source == PacketSource.RNODE -> ReticulumLine(row)
 
             row.channelHash != null ->
                 Text(
@@ -289,4 +300,50 @@ internal fun PathChips(row: JenCorePacketRow, names: MeshCoreHashNames, modifier
 @Composable
 private fun PathArrow(text: String) {
     Text(text = text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Who a Meshtastic packet is from and to. */
+@Composable
+private fun MeshtasticLine(row: JenCorePacketRow) {
+    val from = row.fromNode?.let(::nodeHex) ?: "?"
+    val to = row.toNode?.let(::nodeHex) ?: "?"
+    Text(text = "$from → $to", style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
+}
+
+/** An announce's name, aspect and checks, or the destination of any other Reticulum packet; red when a check failed. */
+@Composable
+private fun ReticulumLine(row: JenCorePacketRow) {
+    val packet = row.reticulum
+    val announce = packet?.announce
+    when {
+        packet == null ->
+            Text(text = stringResource(Res.string.jencore_rnode_frame), style = MaterialTheme.typography.bodyMedium)
+
+        announce != null ->
+            Column {
+                Text(
+                    text = listOfNotNull(announce.displayName, announce.aspect).joinToString(" · ").ifEmpty { "?" },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                val valid = announce.signatureValid && announce.destinationValid
+                Text(
+                    text =
+                    stringResource(
+                        if (valid) Res.string.packets_announce_valid else Res.string.packets_announce_invalid,
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (valid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                )
+            }
+
+        else ->
+            Text(
+                text =
+                listOfNotNull(packet.destinationTypeName, packet.destinationHash?.hex(), packet.contextName)
+                    .joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                fontFamily = FontFamily.Monospace,
+            )
+    }
 }

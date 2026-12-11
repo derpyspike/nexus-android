@@ -263,11 +263,11 @@ internal object Curve25519 {
         for (i in 0 until 4) select(p[i], q[i], b)
     }
 
-    /** Ed25519 public key of a clamped 32-byte scalar: the scalar times the base point, packed. */
-    fun edwardsPublic(scalar: ByteArray): ByteArray {
-        val p = arrayOf(GF0.copyOf(), GF1.copyOf(), GF1.copyOf(), GF0.copyOf())
-        val q = arrayOf(BASE_X.copyOf(), BASE_Y.copyOf(), GF1.copyOf(), gf())
-        mul(q[3], BASE_X, BASE_Y)
+    private fun identityPoint() = arrayOf(GF0.copyOf(), GF1.copyOf(), GF1.copyOf(), GF0.copyOf())
+
+    /** [scalar] (32 bytes, little-endian) times the point [q]; [q] is used up. */
+    private fun scalarMult(q: Array<LongArray>, scalar: ByteArray): Array<LongArray> {
+        val p = identityPoint()
         for (i in 255 downTo 0) {
             val b = (scalar[i / 8].toInt() shr (i and 7)) and 1
             pointSwap(p, q, b)
@@ -275,6 +275,16 @@ internal object Curve25519 {
             pointAdd(p, p)
             pointSwap(p, q, b)
         }
+        return p
+    }
+
+    private fun scalarBase(scalar: ByteArray): Array<LongArray> {
+        val q = arrayOf(BASE_X.copyOf(), BASE_Y.copyOf(), GF1.copyOf(), gf())
+        mul(q[3], BASE_X, BASE_Y)
+        return scalarMult(q, scalar)
+    }
+
+    private fun packPoint(p: Array<LongArray>): ByteArray {
         val zInverse = gf()
         val x = gf()
         val y = gf()
@@ -286,6 +296,199 @@ internal object Curve25519 {
         out[31] = (out[31].toInt() xor (parity(x) shl 7)).toByte()
         return out
     }
+
+    /** Ed25519 public key of a clamped 32-byte scalar: the scalar times the base point, packed. */
+    fun edwardsPublic(scalar: ByteArray): ByteArray = packPoint(scalarBase(scalar))
+
+    private val D =
+        gf(
+            0x78a3,
+            0x1359,
+            0x4dca,
+            0x75eb,
+            0xd8ab,
+            0x4141,
+            0x0a4d,
+            0x0070,
+            0xe898,
+            0x7779,
+            0x4079,
+            0x8cc7,
+            0xfe73,
+            0x2b6f,
+            0x6cee,
+            0x5203,
+        )
+    private val SQRT_M1 =
+        gf(
+            0xa0b0,
+            0x4a0e,
+            0x1b27,
+            0xc4ee,
+            0xe478,
+            0xad2f,
+            0x1806,
+            0x2f43,
+            0xd7a7,
+            0x3dfb,
+            0x0099,
+            0x2b4d,
+            0xdf0b,
+            0x4fc1,
+            0x2480,
+            0x2b83,
+        )
+
+    /** The group order L, little-endian bytes. */
+    private val L =
+        longArrayOf(
+            0xed,
+            0xd3,
+            0xf5,
+            0x5c,
+            0x1a,
+            0x63,
+            0x12,
+            0x58,
+            0xd6,
+            0x9c,
+            0xf7,
+            0xa2,
+            0xde,
+            0xf9,
+            0xde,
+            0x14,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0x10,
+        )
+
+    /** `x` (64 signed limbs of 8 bits) reduced mod L into 32 bytes; TweetNaCl's modL. */
+    private fun modL(x: LongArray): ByteArray {
+        for (i in 63 downTo 32) {
+            var carry = 0L
+            var j = i - 32
+            while (j < i - 12) {
+                x[j] += carry - 16 * x[i] * L[j - (i - 32)]
+                carry = (x[j] + 128) shr 8
+                x[j] -= carry shl 8
+                j++
+            }
+            x[j] += carry
+            x[i] = 0
+        }
+        var carry = 0L
+        for (j in 0 until 32) {
+            x[j] += carry - (x[31] shr 4) * L[j]
+            carry = x[j] shr 8
+            x[j] = x[j] and 255
+        }
+        for (j in 0 until 32) x[j] -= carry * L[j]
+        val r = ByteArray(32)
+        for (i in 0 until 32) {
+            x[i + 1] += x[i] shr 8
+            r[i] = (x[i] and 255).toByte()
+        }
+        return r
+    }
+
+    /** A 64-byte hash read as a little-endian number, mod L. */
+    private fun reduce(hash: ByteArray): ByteArray = modL(LongArray(64) { hash[it].toLong() and 0xff })
+
+    /**
+     * Ed25519 signature of [message] with MeshCore's 64-byte expanded [privateKey] (clamped scalar, then the nonce
+     * half) and its [publicKey], as orlp/ed25519 `ed25519_sign` makes it.
+     */
+    fun sign(message: ByteArray, publicKey: ByteArray, privateKey: ByteArray): ByteArray {
+        val r = reduce(sha512(privateKey.copyOfRange(32, 64) + message))
+        val big = packPoint(scalarBase(r))
+        val h = reduce(sha512(big + publicKey + message))
+        val x = LongArray(64)
+        for (i in 0 until 32) x[i] = r[i].toLong() and 0xff
+        for (i in 0 until 32) {
+            for (j in 0 until 32) x[i + j] += (h[i].toLong() and 0xff) * (privateKey[j].toLong() and 0xff)
+        }
+        return big + modL(x)
+    }
+
+    private fun pow2523(o: LongArray, i: LongArray) {
+        val c = i.copyOf()
+        for (a in 250 downTo 0) {
+            square(c, c)
+            if (a != 1) mul(c, c, i)
+        }
+        c.copyInto(o)
+    }
+
+    private fun differs(a: LongArray, b: LongArray): Boolean {
+        val x = ByteArray(KEY_SIZE).also { pack(it, a) }
+        val y = ByteArray(KEY_SIZE).also { pack(it, b) }
+        return !x.contentEquals(y)
+    }
+
+    /** The negated point of a packed public key, or null when the bytes are not a point on the curve. */
+    @Suppress("ReturnCount")
+    private fun unpackNegated(packed: ByteArray): Array<LongArray>? {
+        val r = arrayOf(gf(), gf(), GF1.copyOf(), gf())
+        unpack(r[1], packed)
+        val num = gf()
+        val den = gf()
+        val den2 = gf()
+        val den4 = gf()
+        val den6 = gf()
+        val t = gf()
+        val chk = gf()
+        square(num, r[1])
+        mul(den, num, D)
+        sub(num, num, r[2])
+        add(den, r[2], den)
+        square(den2, den)
+        square(den4, den2)
+        mul(den6, den4, den2)
+        mul(t, den6, num)
+        mul(t, t, den)
+        pow2523(t, t)
+        mul(t, t, num)
+        mul(t, t, den)
+        mul(t, t, den)
+        mul(r[0], t, den)
+        square(chk, r[0])
+        mul(chk, chk, den)
+        if (differs(chk, num)) mul(r[0], r[0], SQRT_M1)
+        square(chk, r[0])
+        mul(chk, chk, den)
+        if (differs(chk, num)) return null
+        if (parity(r[0]) == (packed[31].toInt() and 0xff) shr 7) sub(r[0], GF0, r[0])
+        mul(r[3], r[0], r[1])
+        return r
+    }
+
+    /** True when [signature] (64 bytes) is [publicKey]'s Ed25519 signature of [message]. */
+    @Suppress("ReturnCount")
+    fun verify(message: ByteArray, signature: ByteArray, publicKey: ByteArray): Boolean {
+        if (signature.size != 64 || publicKey.size != KEY_SIZE) return false
+        if ((signature[63].toInt() and 0xe0) != 0) return false
+        val q = unpackNegated(publicKey) ?: return false
+        val h = reduce(sha512(signature.copyOfRange(0, 32) + publicKey + message))
+        val p = scalarMult(q, h)
+        pointAdd(p, scalarBase(signature.copyOfRange(32, 64)))
+        return packPoint(p).contentEquals(signature.copyOfRange(0, 32))
+    }
+
+    private fun sha512(bytes: ByteArray): ByteArray = okio.ByteString.of(*bytes).sha512().toByteArray()
 
     /** True when every byte is zero, which a key exchange with a broken or hostile public key can produce. */
     fun isAllZero(bytes: ByteArray): Boolean = bytes.fold(0) { acc, b -> acc or b.toInt() } == 0

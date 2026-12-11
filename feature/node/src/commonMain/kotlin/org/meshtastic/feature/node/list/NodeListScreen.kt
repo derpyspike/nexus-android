@@ -74,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.Flow
@@ -88,6 +89,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.channel_invalid
 import org.meshtastic.core.resources.hop_histogram_title
 import org.meshtastic.core.resources.node_list_help_title
+import org.meshtastic.core.resources.node_list_no_match
 import org.meshtastic.core.resources.nodes
 import org.meshtastic.core.resources.nodes_empty_disconnected_hint
 import org.meshtastic.core.resources.nodes_empty_disconnected_title
@@ -479,6 +481,17 @@ fun NodeListScreen(
                             connectionState = connectionState,
                             onNavigateToConnections = onNavigateToConnections,
                             modifier = Modifier.fillParentMaxSize(),
+                        )
+                    }
+                }
+                if (nodes.isEmpty() && state.filter.isActive) {
+                    item {
+                        Text(
+                            text = stringResource(Res.string.node_list_no_match),
+                            modifier = Modifier.fillMaxWidth().padding(32.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }

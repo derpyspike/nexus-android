@@ -29,7 +29,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,61 +48,13 @@ import org.meshtastic.core.resources.jencore_raw_enable_save
 import org.meshtastic.core.resources.jencore_raw_enable_text
 import org.meshtastic.core.resources.jencore_raw_enable_title
 import org.meshtastic.core.resources.jencore_raw_mode_check
-import org.meshtastic.core.resources.jencore_raw_mode_explain
-import org.meshtastic.core.resources.jencore_raw_mode_off
-import org.meshtastic.core.resources.jencore_raw_mode_on
-import org.meshtastic.core.resources.jencore_raw_mode_title
-import org.meshtastic.core.resources.jencore_raw_mode_unknown
 import org.meshtastic.core.resources.jencore_raw_quiet
 import org.meshtastic.core.resources.jencore_raw_quiet_never
 import org.meshtastic.core.ui.util.formatAgo
 import org.meshtastic.feature.node.model.NEXUS_SAVE_COMMAND
 import org.meshtastic.feature.node.model.RAW_MODE_ON_COMMAND
-import org.meshtastic.feature.node.model.RawMode
-import org.meshtastic.feature.node.model.RawModeReading
 
 private const val MILLIS_PER_SECOND = 1000L
-
-/** The Commands tab's RAW card: what the radio last reported and a button to ask again. */
-@Composable
-internal fun RawModeCard(reading: RawModeReading?, onCheck: () -> Unit, modifier: Modifier = Modifier) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(Res.string.jencore_raw_mode_title), style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = stringResource(Res.string.jencore_raw_mode_explain),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            RawModeState(reading)
-            OutlinedButton(onClick = onCheck) { Text(stringResource(Res.string.jencore_raw_mode_check)) }
-        }
-    }
-}
-
-@Composable
-private fun RawModeState(reading: RawModeReading?) {
-    if (reading == null) {
-        Text(stringResource(Res.string.jencore_raw_mode_unknown), style = MaterialTheme.typography.bodyMedium)
-        return
-    }
-    val ago = formatAgo((reading.time / MILLIS_PER_SECOND).toInt())
-    when (reading.mode) {
-        RawMode.ON ->
-            Text(
-                text = stringResource(Res.string.jencore_raw_mode_on, ago),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-
-        RawMode.OFF ->
-            Text(
-                text = stringResource(Res.string.jencore_raw_mode_off, ago),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-    }
-}
 
 /** Shown above the Packets and Contacts tabs when no raw frame arrived lately: RAW may be off on the radio. */
 @Composable

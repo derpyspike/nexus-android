@@ -71,6 +71,7 @@ import org.meshtastic.core.model.util.toPIIString
 import org.meshtastic.core.repository.AdsbRepository
 import org.meshtastic.core.repository.FromRadioPacketHandler
 import org.meshtastic.core.repository.JenCoreRawRepository
+import org.meshtastic.core.repository.MeshCoreCompanionRepository
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.MeshMessageProcessor
@@ -100,6 +101,7 @@ class MeshMessageProcessorImpl(
     private val jenCoreRawRepository: Lazy<JenCoreRawRepository>,
     private val wardriveRepository: Lazy<WardriveRepository>,
     private val adsbRepository: Lazy<AdsbRepository>,
+    private val meshCoreCompanion: Lazy<MeshCoreCompanionRepository>,
     private val scope: ServiceScope,
 ) : MeshMessageProcessor {
     private val rawTunnelAssembler = RawTunnelAssembler()
@@ -566,7 +568,7 @@ class MeshMessageProcessorImpl(
             frame.kind,
         )
         launchSessionBound(session, "jencore raw insert") {
-            jenCoreRawRepository.value.insert(
+            val packet =
                 RawTunnelPacket(
                     uuid = uuid,
                     logUuid = uuid,
@@ -582,8 +584,10 @@ class MeshMessageProcessorImpl(
                     sfTier = frame.sfTier,
                     fromNum = frame.fromNum,
                     channel = frame.channel,
-                ),
-            )
+                )
+            jenCoreRawRepository.value.insert(packet)
+            // The virtual companion hears what the radio hears, whatever screen is open.
+            meshCoreCompanion.value.receive(packet)
         }
     }
 

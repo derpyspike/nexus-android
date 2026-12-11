@@ -26,10 +26,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -51,19 +51,17 @@ import org.meshtastic.core.resources.nexus_fleet_ask_drops
 import org.meshtastic.core.resources.nexus_fleet_ask_heap
 import org.meshtastic.core.resources.nexus_fleet_ask_uptime
 import org.meshtastic.core.resources.nexus_fleet_delay
-import org.meshtastic.core.resources.nexus_fleet_drops
 import org.meshtastic.core.resources.nexus_fleet_empty
 import org.meshtastic.core.resources.nexus_fleet_health
-import org.meshtastic.core.resources.nexus_fleet_heap
 import org.meshtastic.core.resources.nexus_fleet_no_call
 import org.meshtastic.core.resources.nexus_fleet_no_earlier
 import org.meshtastic.core.resources.nexus_fleet_none_silent
 import org.meshtastic.core.resources.nexus_fleet_note
+import org.meshtastic.core.resources.nexus_fleet_progress
 import org.meshtastic.core.resources.nexus_fleet_roll_call
 import org.meshtastic.core.resources.nexus_fleet_roll_call_at
 import org.meshtastic.core.resources.nexus_fleet_silent
 import org.meshtastic.core.resources.nexus_fleet_title
-import org.meshtastic.core.resources.nexus_fleet_uptime
 import org.meshtastic.core.resources.nexus_fleet_version_different
 import org.meshtastic.core.resources.nexus_fleet_version_older
 import org.meshtastic.core.resources.nexus_fleet_versions
@@ -129,8 +127,11 @@ fun NexusFleetScreen(viewModel: NexusViewModel, onNavigateUp: () -> Unit, modifi
             item(key = "health") {
                 Text(text = stringResource(Res.string.nexus_fleet_health), style = MaterialTheme.typography.titleMedium)
             }
-            if (rows.isEmpty()) item(key = "empty") { NexusNote(stringResource(Res.string.nexus_fleet_empty)) }
-            items(rows, key = { it.nodeNum }) { HealthRow(it) }
+            if (rows.isEmpty()) {
+                item(key = "empty") { NexusNote(stringResource(Res.string.nexus_fleet_empty)) }
+            } else {
+                item(key = "table") { NexusFleetTable(rows = rows, onSave = viewModel::saveText) }
+            }
         }
     }
     pending?.let { command ->
@@ -196,6 +197,18 @@ private fun RollCallBody(rollCall: NexusRollCall) {
             text = stringResource(Res.string.nexus_fleet_answered, rollCall.answered.size),
             style = MaterialTheme.typography.bodyMedium,
         )
+        // How far the call has got, when the earlier calls tell us who else should answer.
+        val expected = rollCall.answered.size + rollCall.silent.size
+        if (expected > 0) {
+            LinearProgressIndicator(
+                progress = { rollCall.answered.size.toFloat() / expected },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = stringResource(Res.string.nexus_fleet_progress, rollCall.answered.size, expected),
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
         rollCall.answered.forEach { entry ->
             Row {
                 Text(text = entry.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
@@ -260,35 +273,4 @@ private fun uptimeText(seconds: Long): String {
     val hours = seconds % SECONDS_PER_DAY / SECONDS_PER_HOUR
     val minutes = seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
     return "${days}d ${hours}h ${minutes}m"
-}
-
-@Composable
-private fun HealthRow(row: NexusFleetRow) {
-    FleetCard {
-        Row {
-            Text(text = row.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            Text(
-                text = row.version ?: "–",
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = FontFamily.Monospace,
-            )
-        }
-        val uptime = row.uptimeSeconds?.let { uptimeText(it) } ?: "–"
-        Text(text = stringResource(Res.string.nexus_fleet_uptime, uptime), style = MaterialTheme.typography.bodySmall)
-        Text(
-            text = stringResource(Res.string.nexus_fleet_heap, row.heapPercent?.toString() ?: "–"),
-            style = MaterialTheme.typography.bodySmall,
-        )
-        val share = row.dropShare?.let { NumberFormatter.format(it * PERCENT, 1) } ?: "–"
-        Text(
-            text =
-            stringResource(
-                Res.string.nexus_fleet_drops,
-                share,
-                row.dropped?.toString() ?: "–",
-                row.processed?.toString() ?: "–",
-            ),
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
 }

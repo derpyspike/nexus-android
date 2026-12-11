@@ -59,12 +59,9 @@ import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 import org.meshtastic.feature.node.domain.usecase.NexusCommandSendResult
 import org.meshtastic.feature.node.domain.usecase.SendNexusCommandUseCase
-import org.meshtastic.feature.node.model.JenCoreCommand
 import org.meshtastic.feature.node.model.NEXUS_SAVE_COMMAND
 import org.meshtastic.feature.node.model.RAW_MODE_CHECK_COMMAND
 import org.meshtastic.feature.node.model.RAW_MODE_ON_COMMAND
-import org.meshtastic.feature.node.model.jenCorePingCommand
-import org.meshtastic.feature.node.model.jenCorePingTargetOrNull
 
 @Suppress("LongParameterList")
 @KoinViewModel
@@ -99,8 +96,13 @@ class JenCoreViewModel(
             rawRepository.observePackets(),
             radioConfigRepository.channelSetFlow.map(::meshCoreChannelsOf),
             uiPrefs.meshCoreRegions.map(::meshCoreRegionsWith),
-        ) { converted, raw, channels, regions ->
-            (converted.map { it.toPacketRow() } + raw.map { it.toPacketRow(channels, regions) })
+            meshLogRepository.getAllLogs(MESHTASTIC_ROWS),
+        ) { converted, raw, channels, regions, logs ->
+            val meshtastic =
+                logs
+                    .filter { it.message_type == PACKET_LOG && it.jenCoreFlags == null }
+                    .mapNotNull { it.toMeshtasticRow() }
+            (converted.map { it.toPacketRow() } + raw.map { it.toPacketRow(channels, regions) } + meshtastic)
                 .sortedByDescending {
                     it.time
                 }
@@ -196,10 +198,6 @@ class JenCoreViewModel(
         }
     }
 
-    fun send(command: JenCoreCommand) {
-        viewModelScope.launch { sendAndReport(command.format()) }
-    }
-
     /** Asks the connected radio for its feature mask; the answer decides whether to offer turning RAW on. */
     fun checkRawMode() {
         _rawCheckRequestedAt.value = nowMillis
@@ -223,12 +221,6 @@ class JenCoreViewModel(
         }
     }
 
-    // The button is disabled for invalid input, so a null here means a caller skipped the UI check: send nothing.
-    fun ping(target: String, hashSize: Int) {
-        val wireTarget = jenCorePingTargetOrNull(target) ?: return
-        viewModelScope.launch { sendAndReport(jenCorePingCommand(wireTarget, hashSize)) }
-    }
-
     private suspend fun sendAndReport(command: String) {
         val text =
             when (sendNexusCommandUseCase(command)) {
@@ -242,6 +234,8 @@ class JenCoreViewModel(
     private companion object {
         const val VAULT_FILE_NAME = "nexus.bin"
         const val CLOCK_TICK_MILLIS = 60_000L
+        const val MESHTASTIC_ROWS = 500
+        const val PACKET_LOG = "Packet"
         const val SAVE_GAP_MILLIS = 2_000L
     }
 }

@@ -122,6 +122,7 @@ import org.meshtastic.core.model.util.getChannel
 import org.meshtastic.core.repository.usecase.ScheduledSendManager
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.archived_channel_read_only
+import org.meshtastic.core.resources.message_input_not_connected
 import org.meshtastic.core.resources.send
 import org.meshtastic.core.resources.send_later
 import org.meshtastic.core.resources.type_a_message
@@ -579,6 +580,15 @@ fun MessageScreen(
                         onClearReply = { replyingToPacketId = null },
                         ourNode = ourNode,
                     )
+                    if (connectionState !is ConnectionState.Connected) {
+                        // Says why the box is greyed out.
+                        Text(
+                            text = stringResource(Res.string.message_input_not_connected),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     MessageInput(
                         isEnabled = connectionState is ConnectionState.Connected,
                         isHomoglyphEncodingEnabled = homoglyphEncodingEnabled,

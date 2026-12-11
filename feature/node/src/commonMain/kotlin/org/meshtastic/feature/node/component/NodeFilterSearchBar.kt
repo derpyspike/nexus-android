@@ -44,6 +44,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuGroup
@@ -169,7 +171,21 @@ data class NodeFilterToggles(
     val onToggleOnlyJenCore: () -> Unit,
     val excludedRoles: Set<String>,
     val onToggleRole: (String) -> Unit,
-)
+) {
+    /** True when any of these hides nodes that would otherwise be listed. */
+    val narrows: Boolean
+        get() =
+            !includeUnknown ||
+                onlyInfrastructure ||
+                onlyOnline ||
+                onlyDirect ||
+                excludeUnheard ||
+                excludeMqtt ||
+                onlySigned ||
+                onlyEncrypted ||
+                onlyJenCore ||
+                excludedRoles.isNotEmpty()
+}
 
 @Suppress("LongMethod")
 @Composable
@@ -182,12 +198,16 @@ private fun NodeSortButton(
     var expanded by remember { mutableStateOf(false) }
 
     IconButton(onClick = { expanded = true }) {
-        Icon(
-            imageVector = MeshtasticIcons.Sort,
-            contentDescription = stringResource(Res.string.node_sort_button),
-            modifier = Modifier.heightIn(max = 48.dp),
-            tint = MaterialTheme.colorScheme.onSurface,
-        )
+        // A dot says filters are narrowing the list, which the icon alone never showed.
+        BadgedBox(badge = { if (toggles.narrows) Badge() }) {
+            Icon(
+                imageVector = MeshtasticIcons.Sort,
+                contentDescription = stringResource(Res.string.node_sort_button),
+                modifier = Modifier.heightIn(max = 48.dp),
+                tint =
+                if (toggles.narrows) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 
     DropdownMenu(

@@ -44,6 +44,10 @@ class MeshCoreIdentity private constructor(val publicKey: ByteString, val privat
         return if (Curve25519.isAllZero(secret)) null else secret.toByteString()
     }
 
+    /** Ed25519 signature of [message], as MeshCore signs adverts. */
+    fun sign(message: ByteArray): ByteString =
+        Curve25519.sign(message, publicKey.toByteArray(), privateKey.toByteArray()).toByteString()
+
     override fun equals(other: Any?): Boolean = other is MeshCoreIdentity && other.publicKey == publicKey
 
     override fun hashCode(): Int = publicKey.hashCode()
@@ -78,6 +82,10 @@ class MeshCoreIdentity private constructor(val publicKey: ByteString, val privat
         }
     }
 }
+
+/** True when [signature] is the Ed25519 signature of [message] by the owner of [publicKey]. */
+fun verifyMeshCoreSignature(publicKey: ByteString, message: ByteArray, signature: ByteString): Boolean =
+    Curve25519.verify(message, signature.toByteArray(), publicKey.toByteArray())
 
 /** MeshCore's packet cipher: AES-128-ECB with zero padding, then a 2-byte HMAC-SHA256 over the ciphertext. */
 object MeshCoreCipher {

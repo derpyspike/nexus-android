@@ -24,8 +24,11 @@ import okio.ByteString.Companion.toByteString
 
 /** How a frame to a repeater travels: flooded with a hash width, or along a known path. */
 sealed interface MeshCoreRoute {
-    /** Flooded; every repeater appends its [hashSize]-byte hash. */
-    data class Flood(val hashSize: Int = 1) : MeshCoreRoute
+    /**
+     * Flooded; every repeater appends its [hashSize]-byte hash. With a [region] it is a transport flood carrying that
+     * region's code, so only repeaters in the region pass it on.
+     */
+    data class Flood(val hashSize: Int = 1, val region: MeshCoreRegion? = null) : MeshCoreRoute
 
     /** Along [path], `count` hashes of `hashSize` bytes each as the path length byte says, nearest repeater first. */
     data class Direct(val pathLength: Int, val path: ByteString) : MeshCoreRoute {
@@ -39,8 +42,23 @@ sealed interface MeshCoreRoute {
 
 private const val PATH_COUNT_MASK = 0x3F
 private const val PATH_SIZE_SHIFT = 6
+private const val ROUTE_TRANSPORT_FLOOD = 0
 private const val ROUTE_FLOOD = 1
 private const val ROUTE_DIRECT = 2
+
+/**
+ * Header, transport codes for a scoped flood (the region's code, then 0), and the empty path's length byte. The code
+ * covers the payload type and the payload, as MeshCore `TransportKey::calcTransportCode` makes it.
+ */
+internal fun writeFloodHeader(buffer: Buffer, payloadType: Int, route: MeshCoreRoute.Flood, payload: ByteString) {
+    val region = route.region
+    buffer.writeByte((payloadType shl 2) or (if (region != null) ROUTE_TRANSPORT_FLOOD else ROUTE_FLOOD))
+    if (region != null) {
+        buffer.writeShortLe(region.transportCode(payloadType, payload))
+        buffer.writeShortLe(0)
+    }
+    buffer.writeByte((route.hashSize.coerceIn(1, 3) - 1) shl PATH_SIZE_SHIFT)
+}
 
 /** MeshCore payload types the remote admin uses. */
 object MeshCorePayload {
@@ -78,10 +96,7 @@ object MeshCoreAdminFrames {
     private fun frame(payloadType: Int, route: MeshCoreRoute, payload: ByteString): ByteString {
         val buffer = Buffer()
         when (route) {
-            is MeshCoreRoute.Flood -> {
-                buffer.writeByte((payloadType shl 2) or ROUTE_FLOOD)
-                buffer.writeByte((route.hashSize.coerceIn(1, 3) - 1) shl PATH_SIZE_SHIFT)
-            }
+            is MeshCoreRoute.Flood -> writeFloodHeader(buffer, payloadType, route, payload)
 
             is MeshCoreRoute.Direct -> {
                 buffer.writeByte((payloadType shl 2) or ROUTE_DIRECT)

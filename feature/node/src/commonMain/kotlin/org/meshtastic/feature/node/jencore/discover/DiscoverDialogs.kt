@@ -18,6 +18,7 @@ package org.meshtastic.feature.node.jencore.discover
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -79,6 +80,7 @@ import org.meshtastic.core.resources.jencore_regions_title
 import org.meshtastic.core.resources.jencore_regions_try
 import org.meshtastic.core.resources.jencore_regions_try_label
 import org.meshtastic.core.resources.jencore_regions_unexplained
+import org.meshtastic.core.resources.jencore_trace_path
 import org.meshtastic.core.resources.jencore_trace_retry
 import org.meshtastic.core.resources.rssi
 import org.meshtastic.core.ui.icon.Close
@@ -86,17 +88,14 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 
 /** The two discovery buttons above the contact list. */
 @Composable
-internal fun DiscoverRow(onRepeaters: () -> Unit, onRegions: () -> Unit) {
-    Row(
+internal fun DiscoverRow(onRepeaters: () -> Unit, onRegions: () -> Unit, onTracePath: () -> Unit) {
+    FlowRow(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        OutlinedButton(onClick = onRepeaters, modifier = Modifier.weight(1f)) {
-            Text(stringResource(Res.string.jencore_discover_repeaters))
-        }
-        OutlinedButton(onClick = onRegions, modifier = Modifier.weight(1f)) {
-            Text(stringResource(Res.string.jencore_discover_regions))
-        }
+        OutlinedButton(onClick = onRepeaters) { Text(stringResource(Res.string.jencore_discover_repeaters)) }
+        OutlinedButton(onClick = onRegions) { Text(stringResource(Res.string.jencore_discover_regions)) }
+        OutlinedButton(onClick = onTracePath) { Text(stringResource(Res.string.jencore_trace_path)) }
     }
 }
 

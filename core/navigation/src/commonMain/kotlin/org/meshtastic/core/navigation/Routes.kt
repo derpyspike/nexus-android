@@ -119,8 +119,14 @@ sealed interface JenCoreRoute : Route {
     /** Coverage map and export for one wardrive session. */
     @Serializable data class WardriveSession(val sessionId: Long) : JenCoreRoute
 
-    /** Feature and firewall masks of Nexus nodes; [nodeNum] preselects a node, 0 the connected radio. */
-    @Serializable data class NexusConfig(val nodeNum: Int = 0) : JenCoreRoute
+    /**
+     * Feature and firewall masks of Nexus nodes, or their tier table; [nodeNum] preselects a node, 0 the connected
+     * radio. [page] names the page to open on (`FEATURES`, `DROPS`, `OUT_DROPS`, `TIER`); empty opens the features.
+     */
+    @Serializable data class NexusConfig(val nodeNum: Int = 0, val page: String = "") : JenCoreRoute
+
+    /** MeshCore (JenCore) settings of Nexus nodes; [nodeNum] as for [NexusConfig]. */
+    @Serializable data class NexusJenCore(val nodeNum: Int = 0) : JenCoreRoute
 
     /** One of the firmware's reports; [kind] is a `NexusReportKind` name, [nodeNum] as for [NexusConfig]. */
     @Serializable data class NexusReport(val kind: String, val nodeNum: Int = 0) : JenCoreRoute

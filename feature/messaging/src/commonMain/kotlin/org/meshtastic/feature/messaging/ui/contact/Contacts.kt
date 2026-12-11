@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
@@ -93,6 +94,7 @@ import org.meshtastic.core.resources.channels
 import org.meshtastic.core.resources.close_selection
 import org.meshtastic.core.resources.collapsed
 import org.meshtastic.core.resources.contact_muted_snackbar
+import org.meshtastic.core.resources.contacts_empty
 import org.meshtastic.core.resources.conversations
 import org.meshtastic.core.resources.currently
 import org.meshtastic.core.resources.delete
@@ -586,6 +588,17 @@ private fun ContactListView(
     val dmTitle = stringResource(Res.string.direct_messages)
 
     LazyColumn(state = listState, modifier = modifier.fillMaxSize()) {
+        if (contacts.isEmpty()) {
+            item(key = "empty") {
+                Text(
+                    text = stringResource(Res.string.contacts_empty),
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
         contactSection(
             section = ContactSection.CHANNELS,
             title = channelsTitle,

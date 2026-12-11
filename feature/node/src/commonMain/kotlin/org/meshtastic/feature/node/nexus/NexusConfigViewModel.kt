@@ -42,14 +42,42 @@ import org.meshtastic.feature.node.model.NexusMaskKind
 import org.meshtastic.feature.node.model.NexusMaskReading
 import org.meshtastic.feature.node.model.NexusReportKind
 import org.meshtastic.feature.node.model.NexusTarget
+import org.meshtastic.feature.node.model.NexusTierAnswer
+import org.meshtastic.feature.node.model.NexusTierChannelOverride
+import org.meshtastic.feature.node.model.NexusTierReading
+import org.meshtastic.feature.node.model.NexusTierStatus
 import org.meshtastic.feature.node.model.dispatchPrefix
 import org.meshtastic.feature.node.model.firewallDropCounts
 import org.meshtastic.feature.node.model.nexusFleetDifferences
+import org.meshtastic.feature.node.model.nexusMaskChanges
 import org.meshtastic.feature.node.model.nexusMaskExchanges
 import org.meshtastic.feature.node.model.nexusMaskReadings
 import org.meshtastic.feature.node.model.nexusReportAnswers
+import org.meshtastic.feature.node.model.nexusTierExchanges
+import org.meshtastic.feature.node.model.nexusTierOverrides
+import org.meshtastic.feature.node.model.nexusTierReadings
 import org.meshtastic.feature.node.model.parseFirewallStats
 import org.meshtastic.feature.node.model.withBit
+
+/**
+ * The pages of the Nexus config screen: the three masks, which share a screen with tabs, and the LR2021 tier table,
+ * which is a screen of its own.
+ */
+enum class NexusConfigPage(val kind: NexusMaskKind?) {
+    FEATURES(NexusMaskKind.FEATURES),
+    DROPS(NexusMaskKind.DROPS),
+    OUT_DROPS(NexusMaskKind.OUT_DROPS),
+    TIER(null),
+    ;
+
+    companion object {
+        /** The mask pages, in tab order. */
+        val masks: List<NexusConfigPage> = entries.filter { it.kind != null }
+
+        /** The page a route names; anything unknown opens the features. */
+        fun fromName(name: String): NexusConfigPage = entries.firstOrNull { it.name == name } ?: FEATURES
+    }
+}
 
 /**
  * What the Nexus config screen shows.
@@ -59,6 +87,8 @@ import org.meshtastic.feature.node.model.withBit
  */
 data class NexusConfigUiState(
     val target: NexusTarget = NexusTarget.Local,
+    val page: NexusConfigPage = NexusConfigPage.FEATURES,
+    /** The mask the mask pages work on; on the tier page it keeps the last one. */
     val kind: NexusMaskKind = NexusMaskKind.FEATURES,
     val readings: List<NexusMaskReading> = emptyList(),
     /** The newest commands about this mask and target with their raw replies, so an unreadable answer is still seen. */
@@ -71,7 +101,19 @@ data class NexusConfigUiState(
     val dropCounts: Map<String, Long> = emptyMap(),
     /** The switches the answering nodes do not agree on, when more than one node answered. */
     val fleet: List<NexusFleetDifference> = emptyList(),
+    /** Each node's newest tier table for the target, newest first. */
+    val tier: List<NexusTierReading> = emptyList(),
+    /** The newest per-channel TX list a node reported, or null when none was read. */
+    val tierOverrides: List<NexusTierChannelOverride>? = null,
 ) {
+    /** The table the tier editor checks choices against: only when exactly one node answered with one. */
+    val tierReference: NexusTierStatus?
+        get() = (tier.singleOrNull()?.answer as? NexusTierAnswer.Table)?.status
+
+    /** How many switches differ from what was read (or are on, when nothing was read). */
+    val changeCount: Int
+        get() = draft?.let { nexusMaskChanges(kind, base, it).size } ?: 0
+
     /** Drop counts belong to one node, so they are only offered when the target is one node. */
     val canRequestStats: Boolean
         get() = kind != NexusMaskKind.FEATURES && (target == NexusTarget.Local || target is NexusTarget.Device)
@@ -89,12 +131,20 @@ class NexusConfigViewModel(
     private val snackbarManager: SnackbarManager,
     /** The node to aim at on arrival, or 0 for the connected radio. */
     @InjectedParam initialNode: Int,
+    /** The name of the page to open on; see [NexusConfigPage.fromName]. */
+    @InjectedParam initialPage: String,
     private val resolveUiText: suspend (UiText) -> String = { it.resolve() },
 ) : ViewModel() {
 
     private val selection =
         MutableStateFlow(
-            NexusConfigUiState(target = if (initialNode == 0) NexusTarget.Local else NexusTarget.Device(initialNode)),
+            NexusConfigPage.fromName(initialPage).let { page ->
+                NexusConfigUiState(
+                    target = if (initialNode == 0) NexusTarget.Local else NexusTarget.Device(initialNode),
+                    page = page,
+                    kind = page.kind ?: NexusMaskKind.FEATURES,
+                )
+            },
         )
 
     val uiState: StateFlow<NexusConfigUiState> =
@@ -108,7 +158,15 @@ class NexusConfigViewModel(
                 readings = readings,
                 dropCounts = firewallDropCounts(parseFirewallStats(stats?.answer?.lines.orEmpty()), state.kind),
                 fleet = nexusFleetDifferences(state.kind, readings),
-                exchanges = nexusMaskExchanges(exchanges, state.target, state.kind).take(RECENT_EXCHANGES),
+                tier = nexusTierReadings(exchanges, state.target),
+                tierOverrides = nexusTierOverrides(exchanges, state.target),
+                exchanges =
+                if (state.page == NexusConfigPage.TIER) {
+                    nexusTierExchanges(exchanges, state.target)
+                } else {
+                    nexusMaskExchanges(exchanges, state.target, state.kind)
+                }
+                    .take(RECENT_EXCHANGES),
             )
         }
             .stateInWhileSubscribed(initialValue = selection.value)
@@ -120,7 +178,12 @@ class NexusConfigViewModel(
     /** Changing where or what discards an unsent edit: it was made against another node's or another mask's bits. */
     fun setTarget(target: NexusTarget) = selection.update { it.copy(target = target, base = null, draft = null) }
 
-    fun setKind(kind: NexusMaskKind) = selection.update { it.copy(kind = kind, base = null, draft = null) }
+    fun setPage(page: NexusConfigPage) = selection.update {
+        it.copy(page = page, kind = page.kind ?: it.kind, base = null, draft = null)
+    }
+
+    /** Sends one `TIER` command to the target. */
+    fun sendTier(command: String) = send("${selection.value.target.dispatchPrefix()} $command")
 
     fun edit(reading: NexusMaskReading) = selection.update { it.copy(base = reading.mask, draft = reading.mask) }
 

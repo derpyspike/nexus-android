@@ -41,9 +41,8 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.model.MeshCoreHashNames
 import org.meshtastic.core.model.RawTunnelContact
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.companion
 import org.meshtastic.core.resources.jencore
-import org.meshtastic.core.resources.jencore_commands
-import org.meshtastic.core.resources.jencore_contacts
 import org.meshtastic.core.resources.jencore_files
 import org.meshtastic.core.resources.jencore_packets
 import org.meshtastic.core.resources.nexus
@@ -52,6 +51,7 @@ import org.meshtastic.core.ui.component.MainAppBar
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.MyLocation
 import org.meshtastic.feature.node.jencore.admin.RepeaterAdminDialog
+import org.meshtastic.feature.node.jencore.companion.CompanionTab
 import org.meshtastic.feature.node.jencore.discover.DiscoverRow
 import org.meshtastic.feature.node.jencore.discover.JenCoreDiscoverViewModel
 import org.meshtastic.feature.node.jencore.discover.RegionScanDialog
@@ -59,7 +59,6 @@ import org.meshtastic.feature.node.jencore.discover.RepeaterDiscoveryDialog
 import org.meshtastic.feature.node.jencore.trace.JenCoreTraceViewModel
 import org.meshtastic.feature.node.jencore.trace.TraceDialog
 import org.meshtastic.feature.node.model.NexusExchange
-import org.meshtastic.feature.node.model.NexusTarget
 import org.meshtastic.feature.node.model.RawMode
 import org.meshtastic.feature.node.model.RawModeReading
 import org.meshtastic.feature.node.model.latestLocalRawMode
@@ -94,22 +93,11 @@ fun JenCoreScreen(
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             JenCoreTabs(selectedTab = selectedTab, onSelect = { selectedTab = it })
-            if (selectedTab in PACKETS_TAB..CONTACTS_TAB && rawFramesQuiet(lastRawFrameTime, now)) {
+            if (selectedTab in CONTACTS_TAB..PACKETS_TAB && rawFramesQuiet(lastRawFrameTime, now)) {
                 RawQuietNotice(lastRawFrameTime = lastRawFrameTime, onCheck = viewModel::checkRawMode)
             }
             when (selectedTab) {
                 NEXUS_TAB -> nexusTab()
-
-                0 ->
-                    CommandsTab(
-                        contacts = traceContacts,
-                        exchanges = nexusExchanges.filter { it.target == NexusTarget.Local && it.isJenCore },
-                        rawMode = rawMode,
-                        onCheckRawMode = viewModel::checkRawMode,
-                        onCommand = viewModel::send,
-                        onTrace = tracer::traceManual,
-                        onPing = viewModel::ping,
-                    )
 
                 PACKETS_TAB ->
                     PacketLogTab(
@@ -120,7 +108,21 @@ fun JenCoreScreen(
                     )
 
                 CONTACTS_TAB ->
-                    ContactsPage(contacts = rawContacts, tracer = tracer, onManage = { adminKey = it.publicKey.hex() })
+                    CompanionTab(
+                        viewModel = koinViewModel(),
+                        onManage = { adminKey = it },
+                        onTrace = { key ->
+                            rawContacts.firstOrNull { it.publicKey.hex() == key }?.let(tracer::traceContact)
+                        },
+                    ) { onMessage ->
+                        ContactsPage(
+                            contacts = rawContacts,
+                            traceContacts = traceContacts,
+                            tracer = tracer,
+                            onManage = { adminKey = it.publicKey.hex() },
+                            onMessage = onMessage,
+                        )
+                    }
 
                 else -> FilesPage(viewModel)
             }
@@ -198,8 +200,10 @@ private fun AdminPage(adminKey: String?, contacts: List<RawTunnelContact>, onClo
 @Composable
 private fun ContactsPage(
     contacts: List<RawTunnelContact>,
+    traceContacts: List<TraceContact>,
     tracer: JenCoreTraceViewModel,
     onManage: (RawTunnelContact) -> Unit,
+    onMessage: (RawTunnelContact) -> Unit,
     discoverer: JenCoreDiscoverViewModel = koinViewModel(),
 ) {
     val repeaters by discoverer.repeaters.collectAsStateWithLifecycle()
@@ -227,9 +231,24 @@ private fun ContactsPage(
             onDismiss = discoverer::closeRegions,
         )
     }
+    var tracePath by rememberSaveable { mutableStateOf(false) }
+    if (tracePath) {
+        ManualTraceDialog(
+            contacts = traceContacts,
+            onTrace = { hashSize, path ->
+                tracePath = false
+                tracer.traceManual(hashSize, path)
+            },
+            onDismiss = { tracePath = false },
+        )
+    }
     Column(modifier = Modifier.fillMaxSize()) {
-        DiscoverRow(onRepeaters = discoverer::discoverRepeaters, onRegions = { discoverer.scanRegions() })
-        RawContactsTab(contacts = contacts, onManage = onManage, onTrace = tracer::traceContact)
+        DiscoverRow(
+            onRepeaters = discoverer::discoverRepeaters,
+            onRegions = { discoverer.scanRegions() },
+            onTracePath = { tracePath = true },
+        )
+        RawContactsTab(contacts = contacts, onManage = onManage, onTrace = tracer::traceContact, onMessage = onMessage)
     }
 }
 
@@ -242,25 +261,28 @@ private fun TracePage(tracer: JenCoreTraceViewModel, contacts: List<RawTunnelCon
     TraceDialog(run = current, names = names, onRetry = tracer::retry, onDismiss = tracer::close)
 }
 
-/** The Nexus tab comes last, after the JenCore tabs that were already there. */
-private const val NEXUS_TAB = 4
+/** The companion comes first: it is what the screen is opened for most. The Nexus tab is last. */
+private const val CONTACTS_TAB = 0
 private const val PACKETS_TAB = 1
-private const val CONTACTS_TAB = 2
+private const val NEXUS_TAB = 3
 
 /** Entry to the wardrive screens; [onOpen] is null until the hidden-features unlock, so nothing is drawn before it. */
 @Composable
 private fun JenCoreTabs(selectedTab: Int, onSelect: (Int) -> Unit) {
     val titles =
         listOf(
-            Res.string.jencore_commands,
+            Res.string.companion,
             Res.string.jencore_packets,
-            Res.string.jencore_contacts,
             Res.string.jencore_files,
             Res.string.nexus,
         )
     PrimaryTabRow(selectedTabIndex = selectedTab) {
         titles.forEachIndexed { index, title ->
-            Tab(selected = selectedTab == index, onClick = { onSelect(index) }, text = { Text(stringResource(title)) })
+            Tab(
+                selected = selectedTab == index,
+                onClick = { onSelect(index) },
+                text = { Text(stringResource(title), maxLines = 1) },
+            )
         }
     }
 }

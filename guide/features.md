@@ -459,6 +459,151 @@ the phone; the screen warns when the node says it is off and offers to turn it o
 - The firmware side was not tested on hardware yet (OxiMesh `6778892`); the decoder was checked against the examples
   of "The 1090 Megahertz Riddle".
 
+#### Virtual MeshCore companion
+
+JenCore tab → **Companion**. A MeshCore chat node that lives in the app, with the app's own MeshCore identity (the
+same one remote admin uses). The connected radio is only its antenna through the raw tunnel, so RAW mode must be on;
+while the phone is disconnected the companion is offline and DMs sent to it then are lost.
+
+- **Me:** type the name other nodes see (nothing is sent until there is one), choose whether adverts carry the
+  connected node's position, and whether every node with a correctly signed advert is added. **Advert nearby**
+  (zero-hop) and **Advert to the mesh** (flood) send a signed advert. Your contact link and QR code
+  (`meshcore://contact/add?…`) let others add you.
+- **Path hash size and region:** the Me tab sets the bytes each repeater adds to our floods (1, 2 or 3) and the
+  default region scope (none, a known or saved region, or a typed one such as `#es-norte`). A scoped flood is a
+  transport flood carrying the region's code, so only repeaters in that region pass it on. Each channel has its own
+  **Region** button: default, none, or a region of its own.
+- **Chats:** DMs and channel conversations, newest first, favourites on top, with unread counts.
+- **DMs:** the first message floods; the PATH answer that carries the ACK teaches the route, and later messages go
+  direct. A DM without an ACK is retried up to 3 times; an unanswered direct try drops the route so the next one
+  floods. Bubbles show sending (try n of 3), delivered with the round trip, or not delivered in red. DMs that arrive
+  are answered with an ACK (a PATH when they were flooded), also when a retry of one already shown comes in.
+- **Channels:** Public is there from the start; join a hashtag channel by `#name`, a private one by its 16-byte hex
+  key, or make a new private one (empty key). Each channel has a copyable `meshcore://channel/add?…` link. Copies of
+  your own channel message heard back from repeaters are counted ("Repeated 3×").
+- **Message details:** tap a bubble for the route and region, hops and hash size, the path with repeater names,
+  RSSI, SNR, frequency error, coding rate and SF/tier, how many copies were heard and along which other paths (for
+  your own channel messages: each repeated copy's path).
+- **Contacts:** the heard-contacts list with the discovery tools as before; chat nodes and room servers get a
+  **Message** button. **Add from link** takes a contact or channel link, or `meshcore://` plus an exported advert
+  (only with a valid signature).
+- **Room servers:** sign in with the room password (empty for guest) in the room's chat; its posts then arrive there
+  with each author's name, and what you type is posted to the room.
+- Chats, contacts and channels are kept in one app-wide file (`meshcore_companion.json`), shared by all radios.
+  System notifications for companion DMs are not done yet.
+- Checked against an independent Python reference (pynacl, cryptography): Ed25519 signatures (RFC 8032 tests 1 and
+  2), adverts, DMs and their ACK codes, PATH answers and channel messages, byte for byte.
+
+#### Packets: protocols, views and details
+
+JenCore tab → **Packets**.
+
+- **Protocol switch:** All, Meshtastic (ordinary packets from the packet log), MeshCore (converted and raw) or RNode.
+  Type chips follow the protocol: MeshCore payload types, Reticulum packet types or Meshtastic ports.
+- **Views:** **Cards** as before, **Compact** (one line a packet) and **Table** (time, protocol, type, from, to, hops,
+  RSSI, SNR, bytes; tap a header to sort, again to flip it; scrolls sideways).
+- **Filters:** search, decoded only, last 10 minutes / hour / 24 hours, RSSI ≥ −100 or ≥ −80 dBm.
+- **Details:** tap any packet for every field the app can name, Wireshark style, and the bytes as a hex dump; tapping a
+  field lights up its bytes. Failed checks are red.
+- **Radio readings everywhere:** RSSI, SNR, frequency error, coding rate and SF/tier are in the cards, the compact
+  line, the table (Freq err, CR, SF/tier and Hash columns, sortable) and the details.
+- **RNode (Reticulum):** the Nexus raw tunnel forwards Reticulum packets without RNode's own header. The app reads
+  the header (flags, hops, transport id, destination, context) and announces: public key, name hash with the known
+  destination names (`lxmf.delivery`, `nomadnetwork.node`, …), the display name from the app data, when it was sent,
+  and whether the signature and the destination hash check out. Other payloads are encrypted and stay as bytes.
+  Checked against an announce built by Reticulum's own `RNS.Destination.announce`.
+
+#### Interface polish (2.8.518)
+
+- The bottom bar names its tabs, and the unread badge stops at 99+.
+- Node list: a dot on the sort and filter icon while filters hide nodes, and "No nodes match these filters" where the
+  list was blank. The node detail page is titled with the node's name.
+- Messages: a hint on an empty conversation list, and "Not connected: connect a radio to send" over a greyed-out box.
+- Nexus home groups its tools (Monitor, Configure, Automate, Other); a command's "waiting" turns into "no reply" by
+  itself; reports with a table or chart hide the raw text behind **Show raw**.
+- The JenCore tab row scrolls. Companion: a card points to the Me tab until a name is set; failed DMs get
+  **Send again**.
+
+#### Interface polish (2.8.519)
+
+- Radio settings: **Save** and **Discard** stay at the bottom of the screen while there are changes, however long the
+  page; leaving with unsaved changes asks "Discard changes?" first.
+- Map filters: **Reset** turns off every filter that hides nodes (display options stay as they are).
+- Nexus console: a command typed for a group or the whole mesh is confirmed first, with the many-nodes warning.
+- Fleet: health is a table (node, version, uptime, heap, drops); tap a header to sort; amber "!" to watch, red "!!" for
+  older firmware, a heap of 85% or more, or 10% or more drops; **Export CSV**. The roll call shows "n of m answered"
+  with a bar when earlier calls say who should answer.
+- Companion: **Scan QR code** next to **Add from link**, and an info button in a DM showing the contact's type, route,
+  path, last heard, position and key, with **Manage** and **Trace** for repeaters and room servers.
+
+#### Companion chats (2.8.520)
+
+- Messages from others sit on the left with a round avatar (the writer's initials) and their name above the first
+  message of a run, both in a colour that belongs to that name; their bubbles are tinted with it. Our own sit on the
+  right. A new run starts with another writer or after five quiet minutes.
+- Each chat has a **Region** button under its title. A channel's region was already settable from the channel list;
+  DMs now have their own too: floods to that contact (messages, retries, PATH answers and room sign-in) are scoped to
+  it. "Default" follows the Me tab, "None" sends unscoped. Bubbles show the region in their footer.
+
+#### Nexus config: tier table and new layout (2.8.521)
+
+- **Nexus config** has a fourth tab, **Tier**, for the LR2021 multi-SF table (`/nexus TIER`):
+  - **Read table** shows each answering node's table as rows (Main, Side 1 to 3) with spreading factor, protocol,
+    syncword, a red **TX** mark on the Meshtastic transmit side, ON/OFF, and the firmware's own verdict ("Table valid",
+    or its reason in red). A node without an LR2021 says so. **Read channel list** shows the per-channel TX sides.
+  - **Presets:** Madrid, Catalonia, EU868, each with what it sets. They change the radio's frequency and SF after 5 s,
+    which the confirmation says in red.
+  - **Main detector** (protocol + syncword), **Side detectors** (side, SF, protocol, syncword; set or remove),
+    **Meshtastic transmit side** (for everything, or for one channel by number or name), and **Apply / Save / Turn off /
+    Clear table**. With one table read, the forms start from its values and say before sending why the firmware would
+    refuse a side (not above the main SF, duplicate SF, more than 4 above the main SF, sides out of order).
+  - Every command that changes the node shows the exact text first. The firmware has the last word on validity.
+- The mask tabs (Features, Firewall in, Firewall out) were rearranged: a **Send to** card, a line saying what the
+  mask is, reading cards with "n of m on" and the switches that are on, and an editor with a search box, one card per
+  group with its own count, a "changed" mark per switch, and a **Review and send** bar that stays at the bottom.
+
+#### Nexus home and tier screen, rearranged (2.8.522)
+
+- **Nexus tab:** the target chips sit in a **Send to** card with the channel as a pill (in red text when the radio has
+  no Nexus channel), the command line has its own card, and the tools are four cards, one per group and colour, each
+  row with an icon, a name and one line: **Configure** (Features, Firewall, Tier table, Lists, Favourites and ignores,
+  Groups), **Monitor** (Fleet and the reports), **Automate**, **Other**. Configure comes first.
+- **Tier table** is its own entry and its own screen. The table is the editor: Main and Side 1 to 3 are rows, and
+  tapping a row opens its form underneath (spreading factor, protocol, syncword, set or remove). An empty side shows
+  "Empty" with a plus. With several nodes answering (a group, everyone) each node's table is shown to read and the
+  editable one starts blank.
+- **Meshtastic transmit side** now also lists the channels that have their own side (after **Read channel list**),
+  each with a cross that gives it back to the table's side.
+- **Apply** and **Save** stay in a bar at the bottom of the tier screen; **Turn off** and **Clear table** are the last
+  card, in red.
+- **Features** and **Firewall** open the mask screen (three tabs: Features, Firewall in, Firewall out) on their tab.
+
+#### MeshCore settings, no Commands tab, new Files view (2.8.523)
+
+- **JenCore screen tabs** are now Companion, Packets, Files, Nexus. The Commands tab is gone:
+  - What the app's own companion does (discovery, contacts, traces) stays in **Companion**. **Trace a path** (hashes
+    typed by hand) moved there, next to the two discovery buttons.
+  - The firmware's `JC PING`, `DISCOVER`, `NEIGHBORS` and `CONTACTS` buttons were dropped; the Nexus command line
+    still sends them.
+  - The RAW mode card was dropped. The "no raw frames lately" notice with its **Check** button is still shown above
+    Companion and Packets, and RAW is a switch in **Nexus → Features**.
+- **Nexus → Configure → MeshCore** reads and changes a node's JenCore settings (`/nexus JENCORE …`), for the connected
+  radio, one node, a group or everyone:
+  - **Status:** on/off, counters (heard, duplicates, relayed, contacts), advert name, hybrid syncword.
+  - **Switches:** MeshCore, Relay, Hybrid syncword, Trace alert, Block traces / pings / discovery. With one status
+    read they are switches; without one they are **On** / **Off** buttons, so no state is shown that nobody reported.
+  - **Paths and floods:** path hash size (1 to 3 bytes), flood hop limits.
+  - **Adverts:** local and flood interval in minutes, advert now.
+  - **Regions:** the list with the home region, make home, remove, add, accept unscoped floods, turn scoping off.
+  - **Identity:** id, node type, public key; set the advert name or go back to the owner name.
+  - **Channels:** add a `JC:` channel by name (a `#name` is a hashtag channel), or the three built-in ones.
+  - A change to one node goes out at once; to a group or everyone, or one that is hard to take back (MeshCore off,
+    scoping off), it is confirmed first. After a change to the connected radio the app reads the matching status
+    again. **Save** at the bottom writes the vault.
+- **Files:** the radio's files as rows with sizes in B/kB and a download button; a downloaded file comes first with
+  **Save to phone**. The **Nexus vault** card shows version, size, field count and the CRC as a pill (red on a
+  mismatch), a search box, and one card per group that opens on tap (all matching groups are open while searching).
+
 #### Fake position (hidden)
 
 Shown in the Nexus tab only after the hidden-features unlock. It sends `FAKEPOS <lat> <lon> <alt> [C <channel>]`:

@@ -175,8 +175,9 @@ private fun NodeDetailScaffold(
         modifier = modifier,
         topBar = {
             MainAppBar(
-                title = stringResource(Res.string.details),
-                subtitle = uiState.nodeName.asString(),
+                // The node's name is what tells one detail page from another, so it is the title.
+                title = uiState.nodeName.asString().ifBlank { stringResource(Res.string.details) },
+                subtitle = stringResource(Res.string.details),
                 ourNode = uiState.ourNode,
                 showNodeChip = false,
                 canNavigateUp = true,

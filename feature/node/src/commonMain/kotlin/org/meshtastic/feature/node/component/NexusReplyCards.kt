@@ -30,12 +30,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.common.util.DateFormatter
 import org.meshtastic.core.common.util.nowMillis
@@ -123,7 +125,14 @@ private fun NexusExchangeCard(exchange: NexusExchange, modifier: Modifier = Modi
 /** A command still inside the reply window is waiting; one past it got no answer, which is worth seeing in red. */
 @Composable
 private fun NoReplyLine(sentAt: Long) {
-    val waiting = nowMillis - sentAt <= NEXUS_REPLY_WINDOW_MS
+    // Ticks until the reply window closes, so "waiting" turns into "no reply" on its own.
+    val waiting by
+        produceState(nowMillis - sentAt <= NEXUS_REPLY_WINDOW_MS, sentAt) {
+            while (value) {
+                delay(REPLY_TICK_MS)
+                value = nowMillis - sentAt <= NEXUS_REPLY_WINDOW_MS
+            }
+        }
     Text(
         text = stringResource(if (waiting) Res.string.nexus_reply_waiting else Res.string.nexus_reply_none),
         style = MaterialTheme.typography.bodySmall,
@@ -194,3 +203,5 @@ private fun NexusReplyLineRow(line: NexusReplyLine) {
 
 private const val LABEL_WEIGHT = 2f
 private const val VALUE_WEIGHT = 3f
+
+private const val REPLY_TICK_MS = 1_000L

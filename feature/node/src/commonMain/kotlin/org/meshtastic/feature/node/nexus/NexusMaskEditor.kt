@@ -20,8 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -44,9 +43,13 @@ import org.meshtastic.core.resources.nexus_bits_requests
 import org.meshtastic.core.resources.nexus_bits_telemetry
 import org.meshtastic.core.resources.nexus_bits_traceroute
 import org.meshtastic.core.resources.nexus_bits_unknown
+import org.meshtastic.core.resources.nexus_config_bits_on
+import org.meshtastic.core.resources.nexus_config_changed
+import org.meshtastic.core.resources.nexus_config_changes
 import org.meshtastic.core.resources.nexus_config_current
 import org.meshtastic.core.resources.nexus_config_current_none
 import org.meshtastic.core.resources.nexus_config_dropped
+import org.meshtastic.core.resources.nexus_config_editing
 import org.meshtastic.core.resources.nexus_config_new
 import org.meshtastic.core.resources.nexus_config_unknown_kept
 import org.meshtastic.feature.node.model.NexusBitGroup
@@ -72,8 +75,19 @@ internal val NexusBitGroup.labelRes: StringResource
 
 /** The mask that was read and the mask the switches now describe, as the hex the firmware prints. */
 @Composable
-internal fun MaskSummary(base: Long?, draft: Long, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+internal fun MaskSummary(base: Long?, draft: Long, changes: Int, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    NexusConfigCard(
+        title = stringResource(Res.string.nexus_config_editing),
+        modifier = modifier,
+        trailing = {
+            NexusPill(
+                text = stringResource(Res.string.nexus_config_changes, changes),
+                container = if (changes > 0) scheme.primary else scheme.surfaceVariant,
+                content = if (changes > 0) scheme.onPrimary else scheme.onSurfaceVariant,
+            )
+        },
+    ) {
         Text(
             text =
             if (base == null) {
@@ -83,7 +97,7 @@ internal fun MaskSummary(base: Long?, draft: Long, modifier: Modifier = Modifier
             },
             style = MaterialTheme.typography.bodyMedium,
             fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = scheme.onSurfaceVariant,
         )
         Text(
             text = stringResource(Res.string.nexus_config_new, formatNexusMask(draft)),
@@ -94,61 +108,83 @@ internal fun MaskSummary(base: Long?, draft: Long, modifier: Modifier = Modifier
     }
 }
 
-/** One switch per bit, under a heading per group. Bits that differ from what was read are shown in bold. */
-internal fun LazyListScope.maskBitItems(
+/** The switches of [kind] whose name contains [query], grouped; every one when the query is blank. */
+internal fun maskGroups(kind: NexusMaskKind, mask: Long, query: String): Map<NexusBitGroup, List<NexusMaskBit>> = kind
+    .bitsFor(mask)
+    .filter { query.isBlank() || it.name.contains(query.trim().replace(' ', '_'), ignoreCase = true) }
+    .groupBy { it.group }
+
+/**
+ * One card per group, a switch per bit, with how many of the group are on. Bits that differ from what was read are
+ * marked; a risky bit that is on is red.
+ */
+@Composable
+internal fun MaskGroups(
     kind: NexusMaskKind,
     base: Long?,
     draft: Long,
+    query: String,
     dropCounts: Map<String, Long>,
     onToggle: (Int, Boolean) -> Unit,
 ) {
-    kind
-        .bitsFor((base ?: 0L) or draft)
-        .groupBy { it.group }
-        .forEach { (group, bits) ->
-            item(key = "group-${group.name}") {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        maskGroups(kind, (base ?: 0L) or draft, query).forEach { (group, bits) ->
+            NexusConfigCard(
+                title = stringResource(group.labelRes),
+                trailing = {
+                    NexusPill(
+                        stringResource(Res.string.nexus_config_bits_on, bits.count { draft.hasBit(it.bit) }, bits.size),
+                        scheme.surfaceVariant,
+                        scheme.onSurfaceVariant,
+                    )
+                },
+            ) {
+                if (group == NexusBitGroup.UNKNOWN) {
+                    NexusNote(stringResource(Res.string.nexus_config_unknown_kept), error = true)
+                }
                 Column {
-                    Text(text = stringResource(group.labelRes), style = MaterialTheme.typography.titleSmall)
-                    if (group == NexusBitGroup.UNKNOWN) {
-                        Text(
-                            text = stringResource(Res.string.nexus_config_unknown_kept),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                    bits.forEachIndexed { index, bit ->
+                        if (index > 0) HorizontalDivider(color = scheme.outlineVariant)
+                        MaskBitRow(
+                            bit = bit,
+                            on = draft.hasBit(bit.bit),
+                            changed = base != null && base.hasBit(bit.bit) != draft.hasBit(bit.bit),
+                            dropped = dropCounts[bit.name],
+                            onToggle = { onToggle(bit.bit, it) },
                         )
                     }
                 }
             }
-            items(bits, key = { "bit-${it.bit}" }) { bit ->
-                MaskBitRow(
-                    bit = bit,
-                    on = draft.hasBit(bit.bit),
-                    changed = base != null && base.hasBit(bit.bit) != draft.hasBit(bit.bit),
-                    dropped = dropCounts[bit.name],
-                    onToggle = { onToggle(bit.bit, it) },
-                )
-            }
         }
+    }
 }
 
 @Composable
 private fun MaskBitRow(bit: NexusMaskBit, on: Boolean, changed: Boolean, dropped: Long?, onToggle: (Boolean) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = if (bit.risky) "⚠️ ${bit.name}" else bit.name,
                 style = MaterialTheme.typography.bodyMedium,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = if (changed) FontWeight.Bold else FontWeight.Normal,
-                color = if (bit.risky && on) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                color = if (bit.risky && on) scheme.error else scheme.onSurface,
             )
             if (dropped != null) {
                 Text(
                     text = stringResource(Res.string.nexus_config_dropped, dropped.toString()),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
                 )
             }
         }
+        if (changed) NexusPill(stringResource(Res.string.nexus_config_changed), scheme.primary, scheme.onPrimary)
         Switch(checked = on, onCheckedChange = onToggle)
     }
 }

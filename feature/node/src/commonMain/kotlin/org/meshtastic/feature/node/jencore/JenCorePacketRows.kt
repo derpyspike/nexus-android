@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.node.jencore
 
+import okio.ByteString
 import okio.ByteString.Companion.decodeHex
 import org.meshtastic.core.model.MESHCORE_KNOWN_CHANNELS
 import org.meshtastic.core.model.MESHCORE_KNOWN_REGIONS
@@ -26,10 +27,13 @@ import org.meshtastic.core.model.MeshCoreRegion
 import org.meshtastic.core.model.MeshLog
 import org.meshtastic.core.model.RawTunnelKind
 import org.meshtastic.core.model.RawTunnelPacket
+import org.meshtastic.core.model.ReticulumPacket
 import org.meshtastic.core.model.decodeMeshCoreGroupText
 import org.meshtastic.core.model.detectRegion
 import org.meshtastic.core.model.jenCoreMetadata
 import org.meshtastic.core.model.meshCorePayloadName
+import org.meshtastic.core.model.parseReticulumPacket
+import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 
 /** Where a row of the packet log came from. */
@@ -42,6 +46,25 @@ enum class PacketSource {
 
     /** A complete RNode/Reticulum frame from the raw tunnel. */
     RNODE,
+
+    /** An ordinary Meshtastic packet from the packet log. */
+    MESHTASTIC,
+}
+
+/** The protocol switch above the packet list; MeshCore covers both converted and raw MeshCore packets. */
+enum class PacketProtocol {
+    ALL,
+    MESHTASTIC,
+    MESHCORE,
+    RNODE,
+    ;
+
+    fun includes(source: PacketSource): Boolean = when (this) {
+        ALL -> true
+        MESHTASTIC -> source == PacketSource.MESHTASTIC
+        MESHCORE -> source == PacketSource.MESHCORE || source == PacketSource.CONVERTED
+        RNODE -> source == PacketSource.RNODE
+    }
 }
 
 /** One packet of the log, with everything the list, the filters and the stats need already worked out. */
@@ -81,7 +104,23 @@ data class JenCorePacketRow(
     /** The whole frame in hex; null for a converted packet, whose frame never reaches the app. */
     val frameHex: String? = null,
     val frameSize: Int? = null,
+    /** Type shown for RNode and Meshtastic rows (packet type, port); MeshCore rows use [payloadType]. */
+    val typeName: String? = null,
+    /** Hops travelled, for rows that say it directly (Meshtastic hop start minus limit, Reticulum hops). */
+    val hops: Int? = null,
+    val fromNode: Int? = null,
+    val toNode: Int? = null,
+    val meshtastic: MeshPacket? = null,
+    val reticulum: ReticulumPacket? = null,
 ) {
+    /** The type label of any row: MeshCore payload type, Reticulum packet type or Meshtastic port. */
+    val typeLabel: String?
+        get() = typeName ?: payloadType?.let(::meshCorePayloadName)
+
+    /** Hops the packet took, as far as the row tells. */
+    val hopCount: Int?
+        get() = hops ?: if (source != PacketSource.MESHTASTIC && isFlood) path.size else null
+
     /** A flood packet collects the repeaters it passed; a direct one lists the hops it still has to take. */
     val isFlood: Boolean
         get() = routeType == ROUTE_TRANSPORT_FLOOD || routeType == ROUTE_FLOOD
@@ -92,7 +131,7 @@ data class JenCorePacketRow(
 
     /** Whoever wrote the packet, as far as the app can tell: a channel message's sender or an advert's name. */
     val senderName: String?
-        get() = groupText?.sender ?: nodeName
+        get() = groupText?.sender ?: nodeName ?: reticulum?.announce?.displayName
 
     val isDecoded: Boolean
         get() = groupText != null || convertedText != null
@@ -121,6 +160,35 @@ fun MeshLog.toPacketRow(): JenCorePacketRow {
     )
 }
 
+/** An ordinary Meshtastic packet from the packet log; null for log rows that hold no packet. */
+fun MeshLog.toMeshtasticRow(): JenCorePacketRow? {
+    val packet = meshPacket ?: return null
+    val decoded = packet.decoded
+    val body = decoded?.payload ?: packet.encrypted ?: ByteString.EMPTY
+    return JenCorePacketRow(
+        key = "mt:$uuid",
+        time = received_date,
+        source = PacketSource.MESHTASTIC,
+        typeName = decoded?.portnum?.name ?: ENCRYPTED,
+        convertedText = decoded?.takeIf { it.portnum == PortNum.TEXT_MESSAGE_APP }?.payload?.utf8(),
+        hops = (packet.hop_start - packet.hop_limit).takeIf { packet.hop_start > 0 && it >= 0 },
+        fromNode = packet.from,
+        toNode = packet.to,
+        channelHash = packet.channel,
+        relayNode = packet.relay_node.takeIf { it != 0 },
+        rssi = rssi,
+        snr = snr,
+        frequencyError = frequencyError,
+        codingRate = codingRate,
+        sfTier = sfTier,
+        frameHex = body.hex().takeIf { body.size > 0 },
+        frameSize = body.size,
+        meshtastic = packet,
+    )
+}
+
+private const val ENCRYPTED = "ENCRYPTED"
+
 /**
  * [channels] are the group channels tried on a `GRP_TXT`: the known ones plus the radio's JC channels. [regions] are
  * the regions a scoped flood is checked against: the known ones plus those the user saved.
@@ -130,18 +198,22 @@ fun RawTunnelPacket.toPacketRow(
     regions: List<MeshCoreRegion> = MESHCORE_KNOWN_REGIONS,
 ): JenCorePacketRow {
     val info = meshCore
+    val reticulum = if (kind == RawTunnelKind.RNODE) parseReticulumPacket(frame) else null
     return JenCorePacketRow(
         key = "raw:$uuid",
         time = receivedDate,
         source = if (kind == RawTunnelKind.RNODE) PacketSource.RNODE else PacketSource.MESHCORE,
+        typeName = reticulum?.packetTypeName,
+        hops = reticulum?.hops,
+        reticulum = reticulum,
         payloadType = info?.payloadType,
         routeType = info?.routeType,
         hashSize = info?.pathHashSize,
         path = info?.pathHashes.orEmpty().map { it.hex() },
         senderHash = info?.senderHash?.hex(),
-        destinationHash = info?.destinationHash?.hex(),
+        destinationHash = info?.destinationHash?.hex() ?: reticulum?.destinationHash?.hex(),
         channelHash = info?.channelHash,
-        nodeName = info?.nodeName,
+        nodeName = info?.nodeName ?: reticulum?.announce?.displayName,
         nodeType = info?.nodeType,
         groupText =
         info?.takeIf { it.payloadType == PAYLOAD_GRP_TXT }?.let { decodeMeshCoreGroupText(it.payload, channels) },
@@ -162,16 +234,33 @@ data class PacketFilter(
     val types: Set<Int> = emptySet(),
     val sources: Set<PacketSource> = emptySet(),
     val decodedOnly: Boolean = false,
+    val protocol: PacketProtocol = PacketProtocol.ALL,
+    /** Type labels (see [JenCorePacketRow.typeLabel]) to keep. */
+    val typeNames: Set<String> = emptySet(),
+    /** Weakest RSSI kept, in dBm; rows without an RSSI are dropped while it is set. */
+    val minRssi: Int? = null,
+    /** Only rows from the last this many milliseconds. */
+    val windowMillis: Long? = null,
 ) {
     val isActive: Boolean
-        get() = text.isNotBlank() || types.isNotEmpty() || sources.isNotEmpty() || decodedOnly
+        get() =
+            text.isNotBlank() ||
+                types.isNotEmpty() ||
+                sources.isNotEmpty() ||
+                decodedOnly ||
+                protocol != PacketProtocol.ALL ||
+                typeNames.isNotEmpty() ||
+                minRssi != null ||
+                windowMillis != null
 }
 
 private fun JenCorePacketRow.searchText(names: MeshCoreHashNames): Sequence<String?> {
     val hashes = path + listOfNotNull(senderHash, destinationHash)
     return sequenceOf(
-        payloadType?.let(::meshCorePayloadName),
+        typeLabel,
         nodeName,
+        fromNode?.let(::nodeHex),
+        toNode?.let(::nodeHex),
         groupText?.channel,
         regionName,
         groupText?.sender,
@@ -180,17 +269,43 @@ private fun JenCorePacketRow.searchText(names: MeshCoreHashNames): Sequence<Stri
     ) + hashes.asSequence() + hashes.asSequence().map(names::nameOf)
 }
 
-private fun JenCorePacketRow.matches(filter: PacketFilter, names: MeshCoreHashNames): Boolean {
+private fun JenCorePacketRow.matches(filter: PacketFilter, names: MeshCoreHashNames, now: Long): Boolean {
     val needle = filter.text.trim()
-    return (filter.types.isEmpty() || payloadType in filter.types) &&
+    val minRssi = filter.minRssi
+    val window = filter.windowMillis
+    return filter.protocol.includes(source) &&
+        (filter.types.isEmpty() || payloadType in filter.types) &&
+        (filter.typeNames.isEmpty() || typeLabel in filter.typeNames) &&
         (filter.sources.isEmpty() || source in filter.sources) &&
         (!filter.decodedOnly || isDecoded) &&
+        (minRssi == null || (rssi ?: Int.MIN_VALUE) >= minRssi) &&
+        (window == null || now - time <= window) &&
         (needle.isEmpty() || searchText(names).any { it?.contains(needle, ignoreCase = true) == true })
 }
 
-/** The rows [filter] lets through, in their original order. */
-fun List<JenCorePacketRow>.filteredBy(filter: PacketFilter, names: MeshCoreHashNames): List<JenCorePacketRow> =
-    if (filter.isActive) filter { it.matches(filter, names) } else this
+/** The rows [filter] lets through, in their original order; [now] anchors the time window. */
+fun List<JenCorePacketRow>.filteredBy(
+    filter: PacketFilter,
+    names: MeshCoreHashNames,
+    now: Long = 0,
+): List<JenCorePacketRow> = if (filter.isActive) filter { it.matches(filter, names, now) } else this
+
+/** Type labels present in [this] with their counts, most frequent first. */
+fun List<JenCorePacketRow>.typeLabelCounts(): List<Pair<String, Int>> = mapNotNull {
+    it.typeLabel
+}
+    .groupingBy { it }
+    .eachCount()
+    .toList()
+    .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
+
+/** A Meshtastic node number as `!1a2b3c4d`; broadcast reads `^all`. */
+fun nodeHex(num: Int): String =
+    if (num == BROADCAST) "^all" else "!" + num.toUInt().toString(HEX).padStart(NODE_HEX_DIGITS, '0')
+
+private const val BROADCAST = -1
+private const val HEX = 16
+private const val NODE_HEX_DIGITS = 8
 
 /** Payload types present in the log with how many packets each has, most frequent first. */
 fun List<JenCorePacketRow>.payloadTypeCounts(): List<Pair<Int, Int>> = mapNotNull {

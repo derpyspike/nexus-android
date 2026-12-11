@@ -20,7 +20,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +34,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.MeshCoreHashNames
 import org.meshtastic.core.model.RawTunnelContact
-import org.meshtastic.core.model.meshCorePayloadName
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.cancel
 import org.meshtastic.core.resources.clear
@@ -61,8 +62,19 @@ import org.meshtastic.core.resources.jencore_no_packets
 import org.meshtastic.core.resources.jencore_packet_search
 import org.meshtastic.core.resources.jencore_packets_no_match
 import org.meshtastic.core.resources.jencore_packets_shown
+import org.meshtastic.core.resources.jencore_source_meshcore
+import org.meshtastic.core.resources.jencore_source_rnode
 import org.meshtastic.core.resources.jencore_stats
 import org.meshtastic.core.resources.jencore_type_count
+import org.meshtastic.core.resources.packets_all
+import org.meshtastic.core.resources.packets_last_10_min
+import org.meshtastic.core.resources.packets_last_day
+import org.meshtastic.core.resources.packets_last_hour
+import org.meshtastic.core.resources.packets_min_rssi
+import org.meshtastic.core.resources.packets_source_meshtastic
+import org.meshtastic.core.resources.packets_view_cards
+import org.meshtastic.core.resources.packets_view_compact
+import org.meshtastic.core.resources.packets_view_table
 import org.meshtastic.core.ui.icon.BarChart
 import org.meshtastic.core.ui.icon.Close
 import org.meshtastic.core.ui.icon.Delete
@@ -78,6 +90,10 @@ private val PacketFilterSaver =
                 filter.types.joinToString(","),
                 filter.sources.joinToString(",") { it.name },
                 filter.decodedOnly.toString(),
+                filter.protocol.name,
+                filter.typeNames.joinToString("\u0000"),
+                filter.minRssi?.toString().orEmpty(),
+                filter.windowMillis?.toString().orEmpty(),
             )
         },
         restore = { saved ->
@@ -87,9 +103,20 @@ private val PacketFilterSaver =
                 sources =
                 saved[2].split(",").mapNotNull { name -> PacketSource.entries.find { it.name == name } }.toSet(),
                 decodedOnly = saved[3].toBoolean(),
+                protocol = PacketProtocol.entries.find { it.name == saved.getOrNull(4) } ?: PacketProtocol.ALL,
+                typeNames = saved.getOrNull(5).orEmpty().split("\u0000").filter { it.isNotEmpty() }.toSet(),
+                minRssi = saved.getOrNull(6)?.toIntOrNull(),
+                windowMillis = saved.getOrNull(7)?.toLongOrNull(),
             )
         },
     )
+
+/** How the packet list is drawn. */
+enum class PacketView {
+    CARDS,
+    COMPACT,
+    TABLE,
+}
 
 private fun <T> Set<T>.toggled(item: T): Set<T> = if (item in this) this - item else this + item
 
@@ -105,13 +132,27 @@ internal fun PacketLogTab(
         return
     }
     var showStats by rememberSaveable { mutableStateOf(false) }
+    var view by rememberSaveable { mutableStateOf(PacketView.CARDS) }
     var filter by rememberSaveable(stateSaver = PacketFilterSaver) { mutableStateOf(PacketFilter()) }
+    var opened by remember { mutableStateOf<JenCorePacketRow?>(null) }
     val names = remember(contacts) { MeshCoreHashNames.from(contacts) }
-    val shown = remember(rows, filter, names) { rows.filteredBy(filter, names) }
-    val typeCounts = remember(rows) { rows.payloadTypeCounts() }
-    val sources = remember(rows) { PacketSource.entries.filter { source -> rows.any { it.source == source } } }
+    val shown = remember(rows, filter, names, now) { rows.filteredBy(filter, names, now) }
+    val inProtocol = remember(rows, filter.protocol) { rows.filter { filter.protocol.includes(it.source) } }
+    val typeCounts = remember(inProtocol) { inProtocol.typeLabelCounts() }
+    val sources =
+        remember(inProtocol) { PacketSource.entries.filter { source -> inProtocol.any { it.source == source } } }
+    opened?.let { PacketDetailDialog(row = it, onDismiss = { opened = null }) }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        ProtocolRow(
+            protocol = filter.protocol,
+            // A protocol change keeps the search but drops type and source picks that belong to the old one.
+            onProtocol = {
+                filter = filter.copy(protocol = it, types = emptySet(), typeNames = emptySet(), sources = emptySet())
+            },
+            view = view,
+            onView = { view = it },
+        )
         PacketSearchField(text = filter.text, onText = { filter = filter.copy(text = it) })
         PacketFilterRow(
             showStats = showStats,
@@ -127,16 +168,74 @@ internal fun PacketLogTab(
 
             showStats -> PacketStats(stats = remember(shown, now) { shown.trafficStats(now) }, names = names)
 
+            view == PacketView.TABLE -> PacketTable(rows = shown, names = names, onOpen = { opened = it })
+
+            view == PacketView.COMPACT ->
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    items(shown, key = { it.key }) { row ->
+                        CompactPacketRow(row = row, names = names, onOpen = { opened = row })
+                    }
+                }
+
             else ->
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    contentPadding = PacketListPadding,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(shown, key = { it.key }) { row -> PacketCard(row = row, names = names) }
+                    items(shown, key = { it.key }) { row ->
+                        PacketCard(row = row, names = names, onOpen = { opened = row })
+                    }
                 }
         }
     }
+}
+
+/** Protocol switch on the left, list/compact/table on the right. */
+@Composable
+private fun ProtocolRow(
+    protocol: PacketProtocol,
+    onProtocol: (PacketProtocol) -> Unit,
+    view: PacketView,
+    onView: (PacketView) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            PacketProtocol.entries.forEachIndexed { index, entry ->
+                SegmentedButton(
+                    selected = entry == protocol,
+                    onClick = { onProtocol(entry) },
+                    shape = SegmentedButtonDefaults.itemShape(index, PacketProtocol.entries.size),
+                    label = { Text(protocolLabel(entry), maxLines = 1) },
+                )
+            }
+        }
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            PacketView.entries.forEachIndexed { index, entry ->
+                SegmentedButton(
+                    selected = entry == view,
+                    onClick = { onView(entry) },
+                    shape = SegmentedButtonDefaults.itemShape(index, PacketView.entries.size),
+                    label = { Text(viewLabel(entry), maxLines = 1) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun protocolLabel(protocol: PacketProtocol): String = when (protocol) {
+    PacketProtocol.ALL -> stringResource(Res.string.packets_all)
+    PacketProtocol.MESHTASTIC -> stringResource(Res.string.packets_source_meshtastic)
+    PacketProtocol.MESHCORE -> stringResource(Res.string.jencore_source_meshcore)
+    PacketProtocol.RNODE -> stringResource(Res.string.jencore_source_rnode)
+}
+
+@Composable
+private fun viewLabel(view: PacketView): String = when (view) {
+    PacketView.CARDS -> stringResource(Res.string.packets_view_cards)
+    PacketView.COMPACT -> stringResource(Res.string.packets_view_compact)
+    PacketView.TABLE -> stringResource(Res.string.packets_view_table)
 }
 
 @Composable
@@ -177,7 +276,7 @@ private fun PacketFilterRow(
     filter: PacketFilter,
     onFilter: (PacketFilter) -> Unit,
     sources: List<PacketSource>,
-    typeCounts: List<Pair<Int, Int>>,
+    typeCounts: List<Pair<String, Int>>,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
@@ -207,11 +306,25 @@ private fun PacketFilterRow(
                 )
             }
         }
+        WINDOWS.forEach { window ->
+            FilterChip(
+                selected = filter.windowMillis == window,
+                onClick = { onFilter(filter.copy(windowMillis = window.takeIf { filter.windowMillis != it })) },
+                label = { Text(windowLabel(window)) },
+            )
+        }
+        RSSI_FLOORS.forEach { floor ->
+            FilterChip(
+                selected = filter.minRssi == floor,
+                onClick = { onFilter(filter.copy(minRssi = floor.takeIf { filter.minRssi != it })) },
+                label = { Text(stringResource(Res.string.packets_min_rssi, floor)) },
+            )
+        }
         typeCounts.forEach { (type, count) ->
             FilterChip(
-                selected = type in filter.types,
-                onClick = { onFilter(filter.copy(types = filter.types.toggled(type))) },
-                label = { Text(stringResource(Res.string.jencore_type_count, meshCorePayloadName(type), count)) },
+                selected = type in filter.typeNames,
+                onClick = { onFilter(filter.copy(typeNames = filter.typeNames.toggled(type))) },
+                label = { Text(stringResource(Res.string.jencore_type_count, type, count)) },
             )
         }
     }
@@ -257,4 +370,17 @@ private fun ShownLine(shown: Int, total: Int, onClear: () -> Unit) {
             },
         )
     }
+}
+
+private const val TEN_MINUTES = 10 * 60_000L
+private const val ONE_HOUR = 60 * 60_000L
+private const val ONE_DAY = 24 * ONE_HOUR
+private val WINDOWS = listOf(TEN_MINUTES, ONE_HOUR, ONE_DAY)
+private val RSSI_FLOORS = listOf(-100, -80)
+
+@Composable
+private fun windowLabel(window: Long): String = when (window) {
+    TEN_MINUTES -> stringResource(Res.string.packets_last_10_min)
+    ONE_HOUR -> stringResource(Res.string.packets_last_hour)
+    else -> stringResource(Res.string.packets_last_day)
 }

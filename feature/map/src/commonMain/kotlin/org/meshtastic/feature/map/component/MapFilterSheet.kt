@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -52,7 +53,9 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -66,6 +69,7 @@ import org.meshtastic.core.resources.map_filter_display_title
 import org.meshtastic.core.resources.map_filter_jencore
 import org.meshtastic.core.resources.map_filter_meshtastic
 import org.meshtastic.core.resources.map_filter_nodes_title
+import org.meshtastic.core.resources.map_filter_reset
 import org.meshtastic.core.resources.map_filter_roles_title
 import org.meshtastic.core.resources.map_filter_show_ignored
 import org.meshtastic.core.resources.map_filter_title
@@ -85,6 +89,7 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.PinDrop
 import org.meshtastic.core.ui.icon.role
 import org.meshtastic.feature.map.BaseMapViewModel
+import org.meshtastic.feature.map.LastHeardFilter
 import org.meshtastic.proto.Config
 
 /** The tag the chip for one role carries, so a test can pick out a single role. */
@@ -114,11 +119,22 @@ fun MapFilterSheet(
 @Composable
 internal fun MapFilterSheetContent(filterState: BaseMapViewModel.MapFilterState, actions: MapFilterActions) {
     Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Text(
-            text = stringResource(Res.string.map_filter_title),
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.map_filter_title),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.weight(1f),
+            )
+            // One tap back to every node, instead of undoing each toggle by hand.
+            if (filterState.isNarrowing) {
+                TextButton(onClick = { resetMapFilters(filterState, actions) }) {
+                    Text(stringResource(Res.string.map_filter_reset))
+                }
+            }
+        }
 
         SectionTitle(stringResource(Res.string.map_filter_display_title))
         FilterToggle(
@@ -280,4 +296,18 @@ private fun FilterToggle(label: String, checked: Boolean, onToggle: () -> Unit, 
         leadingContent = icon?.let { { Icon(imageVector = it, contentDescription = null) } },
         trailingContent = { Checkbox(checked = checked, onCheckedChange = { onToggle() }) },
     )
+}
+
+/** Turns off everything that narrows the node set; display options (waypoints, circles, tracks) stay as they are. */
+internal fun resetMapFilters(state: BaseMapViewModel.MapFilterState, actions: MapFilterActions) {
+    if (state.onlyFavorites) actions.onToggleOnlyFavorites()
+    if (state.excludedRoles.isNotEmpty()) actions.onClearExcludedRoles()
+    if (state.onlyOnline) actions.onToggleOnlyOnline()
+    if (state.onlyDirect) actions.onToggleOnlyDirect()
+    if (state.onlySigned) actions.onToggleOnlySigned()
+    if (state.onlyEncrypted) actions.onToggleOnlyEncrypted()
+    if (state.excludeMqtt) actions.onToggleExcludeMqtt()
+    if (!state.includeUnknown) actions.onToggleIncludeUnknown()
+    if (state.nodeKind != NodeKindFilter.ALL) actions.onSelectNodeKind(NodeKindFilter.ALL)
+    if (state.lastHeardFilter != LastHeardFilter.Any) actions.onSelectLastHeard(LastHeardFilter.Any)
 }

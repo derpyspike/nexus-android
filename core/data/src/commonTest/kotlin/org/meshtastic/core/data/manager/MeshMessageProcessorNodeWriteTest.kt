@@ -130,6 +130,8 @@ class MeshMessageProcessorNodeWriteTest {
                 jenCoreRawRepository = lazy { mock<JenCoreRawRepository>(MockMode.autofill) },
                 wardriveRepository = lazy { mock<WardriveRepository>(MockMode.autofill) },
                 adsbRepository = lazy { mock<org.meshtastic.core.repository.AdsbRepository>(MockMode.autofill) },
+                meshCoreCompanion =
+                lazy { mock<org.meshtastic.core.repository.MeshCoreCompanionRepository>(MockMode.autofill) },
                 scope = scope.asServiceScope(),
             )
 

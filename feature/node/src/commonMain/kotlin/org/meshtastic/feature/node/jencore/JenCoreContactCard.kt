@@ -53,6 +53,7 @@ import org.meshtastic.core.common.util.MetricFormatter
 import org.meshtastic.core.model.RawTunnelContact
 import org.meshtastic.core.model.meshCoreRouteName
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.companion_message
 import org.meshtastic.core.resources.jencore_contact_advert_time
 import org.meshtastic.core.resources.jencore_contact_clock_offset
 import org.meshtastic.core.resources.jencore_contact_clock_ok
@@ -87,6 +88,7 @@ internal fun ContactRow(
     onClick: () -> Unit,
     onManage: ((RawTunnelContact) -> Unit)? = null,
     onTrace: ((RawTunnelContact) -> Unit)? = null,
+    onMessage: ((RawTunnelContact) -> Unit)? = null,
 ) {
     val keyHex = contact.publicKey.hex()
     Card(
@@ -113,7 +115,7 @@ internal fun ContactRow(
                 )
             }
             ContactTags(contact = contact, modifier = Modifier.padding(top = 6.dp))
-            AnimatedVisibility(visible = expanded) { ContactDetails(contact, keyHex, onManage, onTrace) }
+            AnimatedVisibility(visible = expanded) { ContactDetails(contact, keyHex, onManage, onTrace, onMessage) }
         }
     }
 }
@@ -210,6 +212,7 @@ private fun ContactDetails(
     keyHex: String,
     onManage: ((RawTunnelContact) -> Unit)?,
     onTrace: ((RawTunnelContact) -> Unit)?,
+    onMessage: ((RawTunnelContact) -> Unit)?,
 ) {
     Column(modifier = Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         DetailLine(
@@ -246,16 +249,29 @@ private fun ContactDetails(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // Repeaters and room servers accept a remote login and pass a TRACE on; chat nodes and sensors do neither.
-        if (contact.nodeType == MESHCORE_TYPE_REPEATER || contact.nodeType == MESHCORE_TYPE_ROOM) {
+        // Chat nodes and room servers take DMs; repeaters and room servers accept a remote login and pass a TRACE on.
+        val admin = contact.nodeType == MESHCORE_TYPE_REPEATER || contact.nodeType == MESHCORE_TYPE_ROOM
+        val chat = contact.nodeType != MESHCORE_TYPE_REPEATER && onMessage != null
+        if (admin || chat) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                onManage?.let { manage ->
-                    OutlinedButton(onClick = { manage(contact) }) {
-                        Text(stringResource(Res.string.meshcore_admin_manage))
+                if (chat) {
+                    onMessage?.let { message ->
+                        OutlinedButton(onClick = { message(contact) }) {
+                            Text(stringResource(Res.string.companion_message))
+                        }
                     }
                 }
-                onTrace?.let { trace ->
-                    OutlinedButton(onClick = { trace(contact) }) { Text(stringResource(Res.string.jencore_trace)) }
+                if (admin) {
+                    onManage?.let { manage ->
+                        OutlinedButton(onClick = { manage(contact) }) {
+                            Text(stringResource(Res.string.meshcore_admin_manage))
+                        }
+                    }
+                }
+                if (admin) {
+                    onTrace?.let { trace ->
+                        OutlinedButton(onClick = { trace(contact) }) { Text(stringResource(Res.string.jencore_trace)) }
+                    }
                 }
             }
         }

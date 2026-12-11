@@ -29,13 +29,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -58,6 +62,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.squareup.wire.Message
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -67,6 +74,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.resources.Res
+import org.meshtastic.core.resources.config_discard_text
+import org.meshtastic.core.resources.config_discard_title
+import org.meshtastic.core.resources.config_keep_editing
 import org.meshtastic.core.resources.connect_radio_to_change_settings
 import org.meshtastic.core.resources.discard_changes
 import org.meshtastic.core.resources.save_and_restart
@@ -104,6 +114,28 @@ fun <T : Message<T, *>> RadioConfigScreenList(
     content: LazyListScope.() -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
+    val showFooterButtons = configState.isDirty || additionalDirtyCheck()
+    // Leaving with unsaved edits asks first; they used to vanish on Back without a word.
+    var confirmLeave by remember { mutableStateOf(false) }
+    val leave = { if (showFooterButtons && enabled) confirmLeave = true else onBack() }
+    val backState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = backState,
+        isBackEnabled = showFooterButtons && enabled,
+        onBackCompleted = { confirmLeave = true },
+    )
+    if (confirmLeave) {
+        DiscardChangesDialog(
+            onDiscard = {
+                confirmLeave = false
+                focusManager.clearFocus()
+                configState.reset()
+                onDiscard()
+                onBack()
+            },
+            onKeep = { confirmLeave = false },
+        )
+    }
 
     Box(modifier = modifier) {
         Scaffold(
@@ -111,16 +143,47 @@ fun <T : Message<T, *>> RadioConfigScreenList(
                 MainAppBar(
                     title = title,
                     canNavigateUp = true,
-                    onNavigateUp = onBack,
+                    onNavigateUp = leave,
                     ourNode = null,
                     showNodeChip = false,
                     actions = actions,
                     onClickChip = {},
                 )
             },
+            // Save and Discard stay on screen while there are changes, however long the list is.
+            bottomBar = {
+                AnimatedVisibility(
+                    modifier = Modifier.fillMaxWidth(),
+                    visible = showFooterButtons,
+                    enter = fadeIn() + expandIn(),
+                    exit = fadeOut() + shrinkOut(),
+                ) {
+                    Surface(tonalElevation = FOOTER_ELEVATION) {
+                        PreferenceFooter(
+                            modifier = Modifier.navigationBarsPadding(),
+                            enabled = enabled && showFooterButtons,
+                            positiveEnabled = saveEnabled,
+                            negativeText = stringResource(Res.string.discard_changes),
+                            onNegativeClicked = {
+                                focusManager.clearFocus()
+                                configState.reset()
+                                onDiscard()
+                            },
+                            positiveText =
+                            if (rebootBehavior == RebootBehavior.ALWAYS) {
+                                stringResource(Res.string.save_and_restart)
+                            } else {
+                                stringResource(Res.string.save_changes)
+                            },
+                            onPositiveClicked = {
+                                focusManager.clearFocus()
+                                if (saveEnabled) onSave(configState.value)
+                            },
+                        )
+                    }
+                }
+            },
         ) { innerPadding ->
-            val showFooterButtons = configState.isDirty || additionalDirtyCheck()
-
             val listState = rememberLazyListState()
             val fieldFocus = LocalSettingsFieldFocus.current
             val requestedField = fieldFocus?.pending?.collectAsState()?.value
@@ -198,36 +261,6 @@ fun <T : Message<T, *>> RadioConfigScreenList(
                             }
                         }
                         recording.content()
-
-                        item {
-                            AnimatedVisibility(
-                                modifier = Modifier.fillMaxWidth(),
-                                visible = showFooterButtons,
-                                enter = fadeIn() + expandIn(),
-                                exit = fadeOut() + shrinkOut(),
-                            ) {
-                                PreferenceFooter(
-                                    enabled = enabled && showFooterButtons,
-                                    positiveEnabled = saveEnabled,
-                                    negativeText = stringResource(Res.string.discard_changes),
-                                    onNegativeClicked = {
-                                        focusManager.clearFocus()
-                                        configState.reset()
-                                        onDiscard()
-                                    },
-                                    positiveText =
-                                    if (rebootBehavior == RebootBehavior.ALWAYS) {
-                                        stringResource(Res.string.save_and_restart)
-                                    } else {
-                                        stringResource(Res.string.save_changes)
-                                    },
-                                    onPositiveClicked = {
-                                        focusManager.clearFocus()
-                                        if (saveEnabled) onSave(configState.value)
-                                    },
-                                )
-                            }
-                        }
                     }
                     ListScrollbar(listState)
                 }
@@ -244,4 +277,21 @@ fun <T : Message<T, *>> RadioConfigScreenList(
             )
         }
     }
+}
+
+private val FOOTER_ELEVATION = 3.dp
+
+@Composable
+private fun DiscardChangesDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text(stringResource(Res.string.config_discard_title)) },
+        text = { Text(stringResource(Res.string.config_discard_text)) },
+        confirmButton = {
+            TextButton(onClick = onDiscard) {
+                Text(stringResource(Res.string.discard_changes), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onKeep) { Text(stringResource(Res.string.config_keep_editing)) } },
+    )
 }
