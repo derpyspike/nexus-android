@@ -112,6 +112,7 @@ import org.meshtastic.feature.settings.radio.component.EditDeviceProfileDialog
 import org.meshtastic.feature.settings.radio.rememberDatabaseBackupActions
 import org.meshtastic.feature.settings.search.SettingsSearchBar
 import org.meshtastic.feature.settings.search.SettingsSearchViewModel
+import org.meshtastic.feature.settings.update.AppUpdateSetting
 import org.meshtastic.feature.settings.util.LanguageUtils
 import org.meshtastic.feature.settings.util.LanguageUtils.languageMap
 import org.meshtastic.feature.settings.util.deviceProfileExportFileName
@@ -311,6 +312,7 @@ fun SettingsScreen(
                         stopProvideLocation = { settingsViewModel.stopProvidingLocation() },
                     )
                     NexusChannelSetting()
+                    AppUpdateSetting()
                     SettingsBackupSetting()
                     AppearanceSettingsContent(
                         showFullMessageTimestamps = showFullMessageTimestamps,

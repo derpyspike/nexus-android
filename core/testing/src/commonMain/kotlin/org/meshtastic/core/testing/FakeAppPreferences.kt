@@ -42,6 +42,7 @@ import org.meshtastic.core.repository.AnalyticsPrefs
 import org.meshtastic.core.repository.AppFunctionsPrefs
 import org.meshtastic.core.repository.AppFunctionsSetting
 import org.meshtastic.core.repository.AppPreferences
+import org.meshtastic.core.repository.AppUpdatePrefs
 import org.meshtastic.core.repository.CustomEmojiPrefs
 import org.meshtastic.core.repository.FilterPrefs
 import org.meshtastic.core.repository.HomoglyphPrefs
@@ -186,6 +187,12 @@ class FakeUiPrefs : UiPrefs {
 
     override fun addNexusCommandHistory(command: String) {
         nexusCommandHistory.update { listOf(command) + (it - command) }
+    }
+
+    override val appUpdate = MutableStateFlow<AppUpdatePrefs?>(AppUpdatePrefs())
+
+    override fun updateAppUpdate(transform: (AppUpdatePrefs) -> AppUpdatePrefs) {
+        appUpdate.update { transform(it ?: AppUpdatePrefs()) }
     }
 
     override val nexusFavouriteCommands = MutableStateFlow(emptyList<String>())

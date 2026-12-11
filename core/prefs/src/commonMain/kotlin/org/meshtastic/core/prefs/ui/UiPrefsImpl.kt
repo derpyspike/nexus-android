@@ -51,8 +51,10 @@ import org.meshtastic.core.prefs.di.UiDataStore
 import org.meshtastic.core.prefs.store.PrefsSnapshot
 import org.meshtastic.core.prefs.store.booleanPrefsKey
 import org.meshtastic.core.prefs.store.intPrefsKey
+import org.meshtastic.core.prefs.store.longPrefsKey
 import org.meshtastic.core.prefs.store.stringPrefsKey
 import org.meshtastic.core.prefs.store.stringSetPrefsKey
+import org.meshtastic.core.repository.AppUpdatePrefs
 import org.meshtastic.core.repository.NodeFilterPrefs
 import org.meshtastic.core.repository.UiPrefs
 
@@ -168,6 +170,28 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
     override fun setMeshviewBaseUrl(url: String) {
         scope.launch { dataStore.edit { it[KEY_MESHVVIEW_BASE_URL] = url.trim() } }
     }
+
+    override val appUpdate: StateFlow<AppUpdatePrefs?> =
+        dataStore.data.map { it.toAppUpdatePrefs() }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    override fun updateAppUpdate(transform: (AppUpdatePrefs) -> AppUpdatePrefs) {
+        scope.launch {
+            dataStore.edit {
+                val next = transform(it.toAppUpdatePrefs())
+                it[KEY_APP_UPDATE_ASKED] = next.asked
+                it[KEY_APP_UPDATE_ENABLED] = next.enabled
+                it[KEY_APP_UPDATE_LAST_CHECK] = next.lastCheckMillis
+                it[KEY_APP_UPDATE_SKIPPED] = next.skippedVersion
+            }
+        }
+    }
+
+    private fun PrefsSnapshot.toAppUpdatePrefs() = AppUpdatePrefs(
+        asked = this[KEY_APP_UPDATE_ASKED] ?: false,
+        enabled = this[KEY_APP_UPDATE_ENABLED] ?: false,
+        lastCheckMillis = this[KEY_APP_UPDATE_LAST_CHECK] ?: 0L,
+        skippedVersion = this[KEY_APP_UPDATE_SKIPPED].orEmpty(),
+    )
 
     override val nexusChannelName: StateFlow<String> =
         dataStore.data.map { it[KEY_NEXUS_CHANNEL_NAME].orEmpty() }.stateIn(scope, SharingStarted.Eagerly, "")
@@ -500,6 +524,10 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         val KEY_SHOW_NETWORK_TRANSPORT = booleanPrefsKey("show-network-transport")
         val KEY_SHOW_USB_TRANSPORT = booleanPrefsKey("show-usb-transport")
         val KEY_KEPT_UNHEARD_NODES = stringPrefsKey("kept-unheard-nodes")
+        val KEY_APP_UPDATE_ASKED = booleanPrefsKey("app-update-asked")
+        val KEY_APP_UPDATE_ENABLED = booleanPrefsKey("app-update-enabled")
+        val KEY_APP_UPDATE_LAST_CHECK = longPrefsKey("app-update-last-check")
+        val KEY_APP_UPDATE_SKIPPED = stringPrefsKey("app-update-skipped")
         private const val MAX_FIRMWARE_UPDATE_NOTIFICATION_KEYS = 100
 
         // Kept nums leave only when heard again; this bounds the ones deleted from the DB while still kept.

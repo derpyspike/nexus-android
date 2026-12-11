@@ -19,7 +19,7 @@ on:
         required: false
         type: string
       version_code:
-        description: 'Android versionCode. Set it to match or exceed your last installed build; empty uses commit count + VERSION_CODE_OFFSET, which is lower on a squashed branch.'
+        description: 'Android versionCode. Leave empty to use JENTASTIC_VERSION_CODE from config.properties, the fixed code of this release.'
         required: false
         type: string
       draft:

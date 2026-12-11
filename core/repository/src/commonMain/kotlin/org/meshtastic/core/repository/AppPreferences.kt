@@ -102,6 +102,18 @@ interface CustomEmojiPrefs {
     fun setPreferredSkinToneIndex(index: Int)
 }
 
+/**
+ * What the app keeps about checking GitHub for a newer version of itself. [asked] is whether the user has answered the
+ * one-time question; nothing is fetched unless [enabled]. [skippedVersion] is a release the user chose not to be told
+ * about again.
+ */
+data class AppUpdatePrefs(
+    val asked: Boolean = false,
+    val enabled: Boolean = false,
+    val lastCheckMillis: Long = 0,
+    val skippedVersion: String = "",
+)
+
 /** Reactive interface for general UI preferences. */
 @Suppress("TooManyFunctions")
 interface UiPrefs {
@@ -167,6 +179,11 @@ interface UiPrefs {
     val meshviewBaseUrl: StateFlow<String>
 
     fun setMeshviewBaseUrl(url: String)
+
+    /** The app's own update check; null until the store has been read, so nothing is asked on a default. */
+    val appUpdate: StateFlow<AppUpdatePrefs?>
+
+    fun updateAppUpdate(transform: (AppUpdatePrefs) -> AppUpdatePrefs)
 
     /** Name of the channel Nexus commands go out on; empty picks the first named "Jenny", else "Nexus". */
     val nexusChannelName: StateFlow<String>

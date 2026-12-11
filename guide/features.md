@@ -604,6 +604,20 @@ JenCore tab → **Packets**.
   **Save to phone**. The **Nexus vault** card shows version, size, field count and the CRC as a pill (red on a
   mismatch), a search box, and one card per group that opens on tap (all matching groups are open while searching).
 
+#### Update check (2.8.524)
+
+- **The app can ask GitHub whether a newer Jentastic exists.** It is off until you say yes: the first start after
+  installing 2.8.524 asks once, **Turn on** or **No thanks**. Nothing is fetched before that answer.
+- **When it is on**, the app asks `api.github.com` for the newest release of `derpyspike/nexus-android` at most once
+  a day, when the app is opened. GitHub sees the IP address and the app version, as with any web request; nothing
+  else is sent. A failed request is tried again at the next start.
+- **When a newer version exists**, a popup offers **Open download page** (the release page in the browser), **Later**
+  (asks again after the next daily check) and **Skip this version** (stays quiet until a release after that one).
+  The app never downloads or installs an APK itself.
+- **Settings → App settings** has **Check for updates automatically** (the same switch) and **Check for updates
+  now**, which works with the switch off too and shows the result in its row; a newer version there opens the
+  download page on tap, also when it was skipped.
+
 #### Fake position (hidden)
 
 Shown in the Nexus tab only after the hidden-features unlock. It sends `FAKEPOS <lat> <lon> <alt> [C <channel>]`:

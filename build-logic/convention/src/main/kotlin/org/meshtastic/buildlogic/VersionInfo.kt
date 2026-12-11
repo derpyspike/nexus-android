@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.buildlogic
 
 import org.gradle.api.Project
@@ -33,8 +50,10 @@ data class VersionInfo(
  * Resolves version information using the following precedence:
  * 1. Gradle properties injected by the IDE or CI (`android.injected.version.code`, etc.)
  * 2. Environment variables (`VERSION_CODE`, `VERSION_NAME`)
- * 3. Git commit count + offset from `config.properties`
- * 4. Fallback defaults
+ * 3. `JENTASTIC_VERSION_CODE` from `config.properties`: one fixed code per release, so a build of the squashed public
+ *    branch and a build of the full history carry the same code
+ * 4. Git commit count + offset from `config.properties`
+ * 5. Fallback defaults
  */
 fun Project.resolveVersionInfo(): VersionInfo {
     val gitVersionProvider = providers.of(GitVersionValueSource::class.java) {}
@@ -44,6 +63,7 @@ fun Project.resolveVersionInfo(): VersionInfo {
     val versionCode =
         providers.gradleProperty("android.injected.version.code").orNull?.toInt()
             ?: providers.environmentVariable("VERSION_CODE").orNull?.toInt()
+            ?: configProperties.getProperty("JENTASTIC_VERSION_CODE")?.trim()?.toIntOrNull()
             ?: (gitVersionProvider.get().toInt() + vcOffset)
 
     val versionName =

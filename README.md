@@ -6,7 +6,7 @@
 
 **An unofficial Android and desktop client for Meshtastic® off-grid mesh radios,<br/>with extra diagnostics for Nexus firmware and JenCore/MeshCore bridging.**
 
-[![Version](https://img.shields.io/badge/version-2.8.523-b39ddb?style=flat-square)](https://github.com/derpyspike/nexus-android/releases)
+[![Version](https://img.shields.io/badge/version-2.8.524-b39ddb?style=flat-square)](https://github.com/derpyspike/nexus-android/releases)
 [![License: GPL v3+](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square)](LICENSE)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3ddc84?style=flat-square&logo=android&logoColor=white)](#install)
 [![Desktop](https://img.shields.io/badge/desktop-Linux%20(Compose)-4285f4?style=flat-square&logo=linux&logoColor=white)](guide/desktop.md)
@@ -21,7 +21,7 @@
 
 Jentastic is a fork of [Meshtastic-Android](https://github.com/meshtastic/Meshtastic-Android), maintained by
 **derpyspike**. It works with stock Meshtastic firmware and shows more when the radio runs **Nexus** firmware.
-Version **2.8.523**, Android 8.0+ (API 26), application ID `com.derpyspike.jentastic`.
+Version **2.8.524**, Android 8.0+ (API 26), application ID `com.derpyspike.jentastic`.
 
 > [!NOTE]
 > Meshtastic® is a registered trademark of Meshtastic LLC. Jentastic is an independent community project. It is

@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 @file:Suppress("MatchingDeclarationName")
 
 package org.meshtastic.app.ui
@@ -39,6 +56,7 @@ import org.meshtastic.core.resources.app_too_old
 import org.meshtastic.core.resources.must_update
 import org.meshtastic.core.ui.navigation.startDestination
 import org.meshtastic.core.ui.viewmodel.UIViewModel
+import org.meshtastic.feature.settings.update.AppUpdatePrompt
 
 @Composable
 fun MainScreen() {
@@ -48,6 +66,7 @@ fun MainScreen() {
     val multiBackstack = rememberMultiBackstack(initialTab)
 
     AndroidAppVersionCheck(viewModel)
+    AppUpdatePrompt()
 
     MeshtasticMainScreen(
         uiViewModel = viewModel,
