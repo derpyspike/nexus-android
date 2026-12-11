@@ -16,6 +16,7 @@
  */
 package org.meshtastic.feature.node.jencore.companion
 
+import org.meshtastic.core.model.CompanionChannel
 import org.meshtastic.core.model.CompanionContact
 import org.meshtastic.core.model.CompanionConversation
 import org.meshtastic.core.model.CompanionData
@@ -65,5 +66,28 @@ class CompanionChatRowsTest {
         assertEquals(listOf("Eevee", "Umbreon", "Public"), rows.map { it.title })
         assertEquals(listOf(1, 1, 0), rows.map { it.unread })
         assertEquals("t4000", rows.last().preview)
+    }
+
+    @Test
+    fun `channels without messages follow the chats by name and carry no time`() {
+        val eevee = CompanionConversation.dm("aa".repeat(32))
+        val public = CompanionConversation.channel(MESHCORE_PUBLIC_KEY_HEX)
+        val data =
+            CompanionData(
+                contacts = listOf(CompanionContact("aa".repeat(32), "Eevee")),
+                channels =
+                listOf(
+                    CompanionChannel("Public", MESHCORE_PUBLIC_KEY_HEX),
+                    CompanionChannel("#zubat", "cc".repeat(16)),
+                    CompanionChannel("#Abra", "dd".repeat(16)),
+                ),
+                messages = listOf(message(eevee, 1_000), message(public, 2_000, sender = "Pikachu")),
+            )
+
+        val rows = chatAndChannelRows(data)
+
+        assertEquals(listOf("Public", "Eevee", "#Abra", "#zubat"), rows.map { it.title })
+        assertEquals(listOf(2_000L, 1_000L, 0L, 0L), rows.map { it.at })
+        assertEquals(rows.size, rows.map { it.conversation }.distinct().size)
     }
 }

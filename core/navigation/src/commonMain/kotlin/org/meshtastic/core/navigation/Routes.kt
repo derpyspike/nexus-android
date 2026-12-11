@@ -125,6 +125,9 @@ sealed interface JenCoreRoute : Route {
      */
     @Serializable data class NexusConfig(val nodeNum: Int = 0, val page: String = "") : JenCoreRoute
 
+    /** One conversation of the virtual companion, opened from the Messages or Nodes tab. */
+    @Serializable data class CompanionChat(val conversation: String) : JenCoreRoute
+
     /** MeshCore (JenCore) settings of Nexus nodes; [nodeNum] as for [NexusConfig]. */
     @Serializable data class NexusJenCore(val nodeNum: Int = 0) : JenCoreRoute
 

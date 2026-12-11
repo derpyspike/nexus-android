@@ -107,8 +107,9 @@ import org.meshtastic.core.ui.icon.Send
 internal fun CompanionChatPage(
     viewModel: CompanionViewModel,
     conversation: String,
-    onManage: (String) -> Unit = {},
-    onTrace: (String) -> Unit = {},
+    onManage: ((String) -> Unit)? = {},
+    onTrace: ((String) -> Unit)? = {},
+    onBack: () -> Unit = { viewModel.openConversation(null) },
 ) {
     var showInfo by rememberSaveable(conversation) { mutableStateOf(false) }
     val data by viewModel.data.collectAsStateWithLifecycle()
@@ -122,14 +123,14 @@ internal fun CompanionChatPage(
     val messages = remember(data.messages, conversation) { data.messages.filter { it.conversation == conversation } }
     val starts = remember(messages) { runStarts(messages) }
     val back = rememberNavigationEventState(NavigationEventInfo.None)
-    NavigationBackHandler(state = back, isBackEnabled = true, onBackCompleted = { viewModel.openConversation(null) })
+    NavigationBackHandler(state = back, isBackEnabled = true, onBackCompleted = onBack)
     LaunchedEffect(messages.size) { viewModel.markRead(conversation) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         ChatHeader(
             title = contact?.name ?: channel?.name ?: conversation,
             subtitle = contact?.let { routeText(it) },
-            onBack = { viewModel.openConversation(null) },
+            onBack = onBack,
             onInfo = contact?.let { { showInfo = !showInfo } },
         )
         ConversationRegion(contact, channel, data.profile.regionScope, regions, viewModel)
@@ -351,7 +352,7 @@ private fun ChatInput(onSend: (String) -> Unit) {
 
 /** Who the contact is: key, type, route, when it was last heard and where it said it is, with its tools. */
 @Composable
-private fun ContactInfoCard(contact: CompanionContact, onManage: (String) -> Unit, onTrace: (String) -> Unit) {
+private fun ContactInfoCard(contact: CompanionContact, onManage: ((String) -> Unit)?, onTrace: ((String) -> Unit)?) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -388,7 +389,9 @@ private fun ContactInfoCard(contact: CompanionContact, onManage: (String) -> Uni
                 )
                 CopyIconButton(valueToCopy = contact.publicKeyHex)
             }
-            if (contact.nodeType == MeshCoreNodeType.REPEATER || contact.nodeType == MeshCoreNodeType.ROOM) {
+            val infrastructure =
+                contact.nodeType == MeshCoreNodeType.REPEATER || contact.nodeType == MeshCoreNodeType.ROOM
+            if (infrastructure && onManage != null && onTrace != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onManage(contact.publicKeyHex) }) {
                         Text(stringResource(Res.string.meshcore_admin_manage))

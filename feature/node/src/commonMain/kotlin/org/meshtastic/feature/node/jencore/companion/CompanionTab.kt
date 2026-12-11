@@ -146,7 +146,7 @@ internal fun CompanionTab(
     }
 }
 
-private fun totalUnread(data: CompanionData): Int =
+internal fun totalUnread(data: CompanionData): Int =
     data.messages.map { it.conversation }.distinct().sumOf { data.unread(it) }
 
 @Composable
@@ -228,8 +228,31 @@ internal fun chatRows(data: CompanionData): List<ChatRowData> = data.messages
     }
     .sortedWith(compareByDescending<ChatRowData> { it.favourite }.thenByDescending { it.at })
 
+/** [chatRows], then the joined channels nobody has written in yet, by name; those rows carry no time. */
+internal fun chatAndChannelRows(data: CompanionData): List<ChatRowData> {
+    val chats = chatRows(data)
+    val listed = chats.map { it.conversation }.toSet()
+    val quiet =
+        data.channels
+            .map { it to CompanionConversation.channel(it.keyHex) }
+            .filter { (_, conversation) -> conversation !in listed }
+            .map { (channel, conversation) ->
+                ChatRowData(
+                    conversation = conversation,
+                    title = channel.name,
+                    preview = "",
+                    at = 0,
+                    unread = 0,
+                    favourite = false,
+                    channel = true,
+                )
+            }
+            .sortedBy { it.title.lowercase() }
+    return chats + quiet
+}
+
 @Composable
-private fun ChatRow(row: ChatRowData, onClick: () -> Unit) {
+internal fun ChatRow(row: ChatRowData, onClick: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -252,7 +275,9 @@ private fun ChatRow(row: ChatRowData, onClick: () -> Unit) {
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(text = DateFormatter.formatRelativeTime(row.at), style = MaterialTheme.typography.labelSmall)
+                if (row.at > 0) {
+                    Text(text = DateFormatter.formatRelativeTime(row.at), style = MaterialTheme.typography.labelSmall)
+                }
                 if (row.unread > 0) Badge { Text("${row.unread}") }
             }
         }

@@ -34,15 +34,18 @@
 package org.meshtastic.feature.node.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.flow.Flow
 import org.koin.compose.viewmodel.koinViewModel
 import org.meshtastic.core.navigation.ContactsRoute
+import org.meshtastic.core.navigation.JenCoreRoute
 import org.meshtastic.core.navigation.MapRoute
 import org.meshtastic.core.navigation.NodesRoute
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.ui.component.ScrollToTopEvent
+import org.meshtastic.feature.node.jencore.companion.companionContactsPane
 import org.meshtastic.feature.node.list.NodeListScreen
 import org.meshtastic.feature.node.list.NodeListViewModel
 
@@ -57,6 +60,7 @@ fun AdaptiveNodeListScreen(
 
     NodeListScreen(
         viewModel = nodeListViewModel,
+        meshCore = remember(backStack) { companionContactsPane { backStack.add(JenCoreRoute.CompanionChat(it)) } },
         navigateToNodeDetails = { nodeId -> backStack.add(NodesRoute.NodeDetail(nodeId)) },
         navigateToMessages = { key -> backStack.add(ContactsRoute.Messages(key)) },
         scrollToTopEvents = scrollToTopEvents,

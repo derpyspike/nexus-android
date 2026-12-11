@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.feature.messaging.ui.contact
 
 import androidx.compose.foundation.background
@@ -125,6 +142,9 @@ import org.meshtastic.core.resources.unmute
 import org.meshtastic.core.resources.unmute_selected
 import org.meshtastic.core.resources.unpin_selected
 import org.meshtastic.core.ui.component.MainAppBar
+import org.meshtastic.core.ui.component.MeshCorePane
+import org.meshtastic.core.ui.component.MeshProtocolTab
+import org.meshtastic.core.ui.component.MeshProtocolTabs
 import org.meshtastic.core.ui.component.MeshtasticDialog
 import org.meshtastic.core.ui.component.MeshtasticImportFAB
 import org.meshtastic.core.ui.component.MeshtasticTextDialog
@@ -159,7 +179,10 @@ fun ContactsScreen(
     onNavigateToFilterSettings: () -> Unit,
     scrollToTopEvents: Flow<ScrollToTopEvent>?,
     activeContactKey: String?,
+    meshCore: MeshCorePane? = null,
 ) {
+    var protocolTab by rememberSaveable { mutableStateOf(MeshProtocolTab.MESHTASTIC) }
+    val showMeshCore = meshCore != null && protocolTab == MeshProtocolTab.MESHCORE
     val showToast = rememberShowToastResource()
     val scope = rememberCoroutineScope()
     val connectionState by viewModel.connectionState.collectAsStateWithLifecycle()
@@ -277,7 +300,7 @@ fun ContactsScreen(
             )
         },
         floatingActionButton = {
-            if (connectionState is ConnectionState.Connected) {
+            if (connectionState is ConnectionState.Connected && !showMeshCore) {
                 MeshtasticImportFAB(
                     onImport = { uriString ->
                         val onInvalid: () -> Unit = { scope.launch { showToast(Res.string.channel_invalid) } }
@@ -290,6 +313,17 @@ fun ContactsScreen(
         },
     ) { paddingValues ->
         Column(modifier = Modifier.padding(paddingValues)) {
+            if (meshCore != null && !isSelectionModeActive) {
+                MeshProtocolTabs(
+                    selected = protocolTab,
+                    onSelect = { protocolTab = it },
+                    meshCoreUnread = meshCore.unread(),
+                )
+            }
+            if (showMeshCore) {
+                meshCore.content()
+                return@Column
+            }
             if (isSelectionModeActive) {
                 // Display selection toolbar when in selection mode
                 SelectionToolbar(

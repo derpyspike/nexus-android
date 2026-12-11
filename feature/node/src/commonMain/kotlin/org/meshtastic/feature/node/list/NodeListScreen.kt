@@ -39,7 +39,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -69,6 +71,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,6 +108,9 @@ import org.meshtastic.core.resources.traffic_stats
 import org.meshtastic.core.ui.component.EmptyState
 import org.meshtastic.core.ui.component.ListScrollbar
 import org.meshtastic.core.ui.component.MainAppBar
+import org.meshtastic.core.ui.component.MeshCorePane
+import org.meshtastic.core.ui.component.MeshProtocolTab
+import org.meshtastic.core.ui.component.MeshProtocolTabs
 import org.meshtastic.core.ui.component.MeshtasticImportFAB
 import org.meshtastic.core.ui.component.NodeItem
 import org.meshtastic.core.ui.component.NodeItemCompact
@@ -174,7 +180,10 @@ fun NodeListScreen(
     onOpenTraceroutes: () -> Unit = {},
     onOpenTrafficStats: () -> Unit = {},
     onEditName: () -> Unit = {},
+    meshCore: MeshCorePane? = null,
 ) {
+    var protocolTab by rememberSaveable { mutableStateOf(MeshProtocolTab.MESHTASTIC) }
+    val showMeshCore = meshCore != null && protocolTab == MeshProtocolTab.MESHCORE
     val showToast = org.meshtastic.core.ui.util.rememberShowToastResource()
     val scope = rememberCoroutineScope()
     val state by viewModel.nodesUiState.collectAsStateWithLifecycle()
@@ -385,7 +394,11 @@ fun NodeListScreen(
             MeshtasticImportFAB(
                 modifier =
                 Modifier.animateFloatingActionButton(
-                    visible = !isScrollInProgress && connectionState == ConnectionState.Connected && shareCapable,
+                    visible =
+                    !showMeshCore &&
+                        !isScrollInProgress &&
+                        connectionState == ConnectionState.Connected &&
+                        shareCapable,
                     alignment = androidx.compose.ui.Alignment.BottomEnd,
                 ),
                 onImport = { uriString ->
@@ -397,109 +410,122 @@ fun NodeListScreen(
             )
         },
     ) { contentPadding ->
-        Box(modifier = Modifier.fillMaxSize().padding(contentPadding).focusable()) {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                stickyHeader {
-                    val animatedAlpha by
-                        animateFloatAsState(targetValue = if (!isScrollInProgress) 1.0f else 0f, label = "alpha")
-                    Column(
-                        modifier =
-                        Modifier.fillMaxWidth()
-                            .graphicsLayer(alpha = animatedAlpha)
-                            .background(MaterialTheme.colorScheme.surfaceDim)
-                            .padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        NodeCountSummary(
-                            onlineCount = onlineNodeCount,
-                            shownCount = nodes.size,
-                            totalCount = totalNodeCount,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                        )
-                        UnheardNodesBanner(
-                            unheardNodes = unheardNodes,
-                            onKeep = { viewModel.keepUnheardNodes(unheardNodes) },
-                            onRemoveAll = { viewModel.removeNodes(unheardNodes) },
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                        )
-                        val filterPrefs = viewModel.nodeFilterPreferences
-                        NodeFilterSearchBar(
-                            filterText = state.filter.filterText,
-                            onTextChange = { viewModel.nodeFilterText = it },
-                            currentSortOption = state.sort,
-                            onSortSelect = viewModel::setSortOption,
-                            modifier = Modifier.fillMaxWidth(),
-                            searchResults = {
-                                // The full-screen expanded bar hides the sticky header's counts.
-                                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                    item {
-                                        NodeCountSummary(
-                                            onlineCount = onlineNodeCount,
-                                            shownCount = nodes.size,
-                                            totalCount = totalNodeCount,
-                                            modifier =
-                                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                                        )
-                                    }
-                                    items(nodes, key = { it.num }, itemContent = nodeRow)
-                                }
-                            },
-                            toggles =
-                            NodeFilterToggles(
-                                includeUnknown = state.filter.includeUnknown,
-                                onToggleIncludeUnknown = filterPrefs::toggleIncludeUnknown,
-                                onlyInfrastructure = state.filter.onlyInfrastructure,
-                                onToggleOnlyInfrastructure = filterPrefs::toggleOnlyInfrastructure,
-                                onlyOnline = state.filter.onlyOnline,
-                                onToggleOnlyOnline = filterPrefs::toggleOnlyOnline,
-                                onlyDirect = state.filter.onlyDirect,
-                                onToggleOnlyDirect = filterPrefs::toggleOnlyDirect,
-                                showIgnored = state.filter.showIgnored,
-                                onToggleShowIgnored = filterPrefs::toggleShowIgnored,
-                                ignoredNodeCount = ignoredNodeCount,
-                                excludeUnheard = state.filter.excludeUnheard,
-                                onToggleExcludeUnheard = filterPrefs::toggleExcludeUnheard,
-                                excludeMqtt = state.filter.excludeMqtt,
-                                onToggleExcludeMqtt = filterPrefs::toggleExcludeMqtt,
-                                onlySigned = state.filter.onlySigned,
-                                onToggleOnlySigned = filterPrefs::toggleOnlySigned,
-                                onlyEncrypted = state.filter.onlyEncrypted,
-                                onToggleOnlyEncrypted = filterPrefs::toggleOnlyEncrypted,
-                                onlyJenCore = state.filter.onlyJenCore,
-                                onToggleOnlyJenCore = filterPrefs::toggleOnlyJenCore,
-                                excludedRoles = state.filter.excludedRoles,
-                                onToggleRole = filterPrefs::toggleRoleExcluded,
-                            ),
-                        )
-                    }
-                }
-
-                items(nodes, key = { it.num }, itemContent = nodeRow)
-                if (nodes.isEmpty() && !state.filter.isActive) {
-                    item {
-                        NodeListEmptyState(
-                            connectionState = connectionState,
-                            onNavigateToConnections = onNavigateToConnections,
-                            modifier = Modifier.fillParentMaxSize(),
-                        )
-                    }
-                }
-                if (nodes.isEmpty() && state.filter.isActive) {
-                    item {
-                        Text(
-                            text = stringResource(Res.string.node_list_no_match),
-                            modifier = Modifier.fillMaxWidth().padding(32.dp),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-                item { Spacer(modifier = Modifier.height(88.dp)) }
+        Column(modifier = Modifier.fillMaxSize().padding(contentPadding)) {
+            if (meshCore != null) {
+                MeshProtocolTabs(selected = protocolTab, onSelect = { protocolTab = it }, meshCoreUnread = 0)
             }
-            ListScrollbar(listState)
+            if (showMeshCore) meshCore.content()
+            NodeListBody(visible = !showMeshCore) {
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                    stickyHeader {
+                        val animatedAlpha by
+                            animateFloatAsState(targetValue = if (!isScrollInProgress) 1.0f else 0f, label = "alpha")
+                        Column(
+                            modifier =
+                            Modifier.fillMaxWidth()
+                                .graphicsLayer(alpha = animatedAlpha)
+                                .background(MaterialTheme.colorScheme.surfaceDim)
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            NodeCountSummary(
+                                onlineCount = onlineNodeCount,
+                                shownCount = nodes.size,
+                                totalCount = totalNodeCount,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            )
+                            UnheardNodesBanner(
+                                unheardNodes = unheardNodes,
+                                onKeep = { viewModel.keepUnheardNodes(unheardNodes) },
+                                onRemoveAll = { viewModel.removeNodes(unheardNodes) },
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            )
+                            val filterPrefs = viewModel.nodeFilterPreferences
+                            NodeFilterSearchBar(
+                                filterText = state.filter.filterText,
+                                onTextChange = { viewModel.nodeFilterText = it },
+                                currentSortOption = state.sort,
+                                onSortSelect = viewModel::setSortOption,
+                                modifier = Modifier.fillMaxWidth(),
+                                searchResults = {
+                                    // The full-screen expanded bar hides the sticky header's counts.
+                                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                        item {
+                                            NodeCountSummary(
+                                                onlineCount = onlineNodeCount,
+                                                shownCount = nodes.size,
+                                                totalCount = totalNodeCount,
+                                                modifier =
+                                                Modifier.fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            )
+                                        }
+                                        items(nodes, key = { it.num }, itemContent = nodeRow)
+                                    }
+                                },
+                                toggles =
+                                NodeFilterToggles(
+                                    includeUnknown = state.filter.includeUnknown,
+                                    onToggleIncludeUnknown = filterPrefs::toggleIncludeUnknown,
+                                    onlyInfrastructure = state.filter.onlyInfrastructure,
+                                    onToggleOnlyInfrastructure = filterPrefs::toggleOnlyInfrastructure,
+                                    onlyOnline = state.filter.onlyOnline,
+                                    onToggleOnlyOnline = filterPrefs::toggleOnlyOnline,
+                                    onlyDirect = state.filter.onlyDirect,
+                                    onToggleOnlyDirect = filterPrefs::toggleOnlyDirect,
+                                    showIgnored = state.filter.showIgnored,
+                                    onToggleShowIgnored = filterPrefs::toggleShowIgnored,
+                                    ignoredNodeCount = ignoredNodeCount,
+                                    excludeUnheard = state.filter.excludeUnheard,
+                                    onToggleExcludeUnheard = filterPrefs::toggleExcludeUnheard,
+                                    excludeMqtt = state.filter.excludeMqtt,
+                                    onToggleExcludeMqtt = filterPrefs::toggleExcludeMqtt,
+                                    onlySigned = state.filter.onlySigned,
+                                    onToggleOnlySigned = filterPrefs::toggleOnlySigned,
+                                    onlyEncrypted = state.filter.onlyEncrypted,
+                                    onToggleOnlyEncrypted = filterPrefs::toggleOnlyEncrypted,
+                                    onlyJenCore = state.filter.onlyJenCore,
+                                    onToggleOnlyJenCore = filterPrefs::toggleOnlyJenCore,
+                                    excludedRoles = state.filter.excludedRoles,
+                                    onToggleRole = filterPrefs::toggleRoleExcluded,
+                                ),
+                            )
+                        }
+                    }
+
+                    items(nodes, key = { it.num }, itemContent = nodeRow)
+                    if (nodes.isEmpty() && !state.filter.isActive) {
+                        item {
+                            NodeListEmptyState(
+                                connectionState = connectionState,
+                                onNavigateToConnections = onNavigateToConnections,
+                                modifier = Modifier.fillParentMaxSize(),
+                            )
+                        }
+                    }
+                    if (nodes.isEmpty() && state.filter.isActive) {
+                        item {
+                            Text(
+                                text = stringResource(Res.string.node_list_no_match),
+                                modifier = Modifier.fillMaxWidth().padding(32.dp),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                    item { Spacer(modifier = Modifier.height(88.dp)) }
+                }
+                ListScrollbar(listState)
+            }
         }
     }
+}
+
+/** The Meshtastic node list's own area under the protocol tabs; composed only while that tab shows. */
+@Composable
+private fun ColumnScope.NodeListBody(visible: Boolean, content: @Composable BoxScope.() -> Unit) {
+    if (visible) Box(modifier = Modifier.weight(1f).fillMaxWidth().focusable(), content = content)
 }
 
 /**

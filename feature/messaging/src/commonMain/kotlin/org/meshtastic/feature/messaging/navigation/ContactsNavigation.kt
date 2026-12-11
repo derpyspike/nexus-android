@@ -50,6 +50,7 @@ import org.meshtastic.core.navigation.ContactsRoute
 import org.meshtastic.core.navigation.NodesRoute
 import org.meshtastic.core.navigation.SettingsRoute
 import org.meshtastic.core.navigation.replaceLast
+import org.meshtastic.core.ui.component.MeshCorePane
 import org.meshtastic.core.ui.component.ScrollToTopEvent
 import org.meshtastic.feature.messaging.QuickChatScreen
 import org.meshtastic.feature.messaging.QuickChatViewModel
@@ -79,12 +80,15 @@ fun EntryProviderScope<NavKey>.contactsGraph(
     // Mandatory: a no-op default can silently recreate the ownership regression by hiding a
     // missing wiring at a call site. Callers must wire the app-shell handler explicitly.
     onHandleDeepLink: (CommonUri, onInvalid: () -> Unit) -> Unit,
+    // The MeshCore side of the conversation list; null leaves the list without protocol tabs.
+    meshCore: MeshCorePane? = null,
 ) {
     entry<ContactsRoute.Contacts>(metadata = { ListDetailSceneStrategy.listPane() }) {
         ContactsEntryContent(
             backStack = backStack,
             scrollToTopEvents = scrollToTopEvents,
             onHandleDeepLink = onHandleDeepLink,
+            meshCore = meshCore,
         )
     }
 
@@ -189,10 +193,12 @@ fun ContactsEntryContent(
     backStack: NavBackStack<NavKey>,
     scrollToTopEvents: Flow<ScrollToTopEvent>,
     onHandleDeepLink: (CommonUri, onInvalid: () -> Unit) -> Unit,
+    meshCore: MeshCorePane? = null,
 ) {
     AdaptiveContactsScreen(
         backStack = backStack,
         scrollToTopEvents = scrollToTopEvents,
         onHandleDeepLink = onHandleDeepLink,
+        meshCore = meshCore,
     )
 }

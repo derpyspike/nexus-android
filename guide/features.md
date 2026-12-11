@@ -618,6 +618,18 @@ JenCore tab → **Packets**.
   now**, which works with the switch off too and shows the result in its row; a newer version there opens the
   download page on tap, also when it was skipped.
 
+#### Meshtastic and MeshCore sub tabs (2.8.525)
+
+- **Messages** and **Nodes** each have two sub tabs under the app bar: **Meshtastic** (what the tab showed before)
+  and **MeshCore** (the virtual companion).
+- **Messages → MeshCore** lists the companion's chats, rooms and channels in one list: favourites first, then the
+  newest; joined channels nobody has written in yet come last, by name. The tab shows the unread count. Tapping a
+  row opens that conversation as a page of its own; back returns to the list.
+- **Nodes → MeshCore** lists the MeshCore contacts the companion has heard, with the same search, filters and
+  sorting as in the Companion. **Message** adds the contact to the companion and opens its chat.
+- The Companion in **Nexus/Oxi/MeshCore** is unchanged and shows the same data. Channels are still added and removed
+  there, the "Me" card is there, and **Manage** and **Trace** for repeaters and rooms are only there.
+
 #### Fake position (hidden)
 
 Shown in the Nexus tab only after the hidden-features unlock. It sends `FAKEPOS <lat> <lon> <alt> [C <channel>]`:

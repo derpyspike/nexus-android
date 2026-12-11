@@ -469,7 +469,9 @@
     <string name="companion_name_hint">What other MeshCore nodes see in your adverts and channel messages</string>
     <string name="companion_need_name">Type a name on the Me tab first</string>
     <string name="companion_need_name_card">Type your name on the Me tab first: without one no advert is sent and channel messages are refused.</string>
+    <string name="companion_need_name_note">The companion has no name yet, so it cannot send. Set one in Nexus/Oxi/MeshCore → Companion → Me.</string>
     <string name="companion_no_chats">No chats yet. Open a channel, or a contact on the Contacts tab, to start one.</string>
+    <string name="companion_no_chats_or_channels">No MeshCore chats or channels yet. Contacts are in the Nodes tab under MeshCore; channels are added in Nexus/Oxi/MeshCore → Companion → Channels.</string>
     <string name="companion_no_identity">The app\'s MeshCore identity could not be loaded</string>
     <string name="companion_not_sent">The radio did not take it. Is it connected, with RAW mode on?</string>
     <string name="companion_offline_note">The companion is a MeshCore node that lives in this app, with the app\'s own identity. The connected radio is its antenna, so RAW mode must be on. While the phone is disconnected it is offline, and DMs sent to it then are lost.</string>
@@ -2831,6 +2833,8 @@
     <string name="primary_channel_feature">Periodic position and telemetry broadcast</string>
     <string name="privacy_url" translatable="false">https://meshtastic.org/docs/legal/privacy/</string>
     <string name="project_information">Project information</string>
+    <string name="protocol_tab_meshcore">MeshCore</string>
+    <string name="protocol_tab_meshtastic">Meshtastic</string>
     <string name="provide_location_to_mesh">Provide phone location to mesh</string>
     <string name="provider_name_exists">Provider name exists.</string>
     <string name="psk">PSK</string>

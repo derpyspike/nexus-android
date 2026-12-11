@@ -430,7 +430,9 @@ companion_name
 companion_name_hint
 companion_need_name
 companion_need_name_card
+companion_need_name_note
 companion_no_chats
+companion_no_chats_or_channels
 companion_no_identity
 companion_not_sent
 companion_offline_note
@@ -2756,6 +2758,8 @@ primary
 primary_channel_feature
 privacy_url
 project_information
+protocol_tab_meshcore
+protocol_tab_meshtastic
 provide_location_to_mesh
 provider_name_exists
 psk
