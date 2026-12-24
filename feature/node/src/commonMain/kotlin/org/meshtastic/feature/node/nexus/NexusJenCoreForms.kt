@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.meshtastic.core.model.meshCoreNodeTypeName
 import org.meshtastic.core.resources.Res
@@ -54,7 +55,16 @@ import org.meshtastic.core.resources.nexus_jc_advert_flood
 import org.meshtastic.core.resources.nexus_jc_advert_local
 import org.meshtastic.core.resources.nexus_jc_advert_now_flood
 import org.meshtastic.core.resources.nexus_jc_advert_now_local
+import org.meshtastic.core.resources.nexus_jc_advert_tag
+import org.meshtastic.core.resources.nexus_jc_advert_tag_now
+import org.meshtastic.core.resources.nexus_jc_advert_tag_read
+import org.meshtastic.core.resources.nexus_jc_advert_tag_text
 import org.meshtastic.core.resources.nexus_jc_advert_text
+import org.meshtastic.core.resources.nexus_jc_advert_type
+import org.meshtastic.core.resources.nexus_jc_advert_type_auto
+import org.meshtastic.core.resources.nexus_jc_advert_type_companion
+import org.meshtastic.core.resources.nexus_jc_advert_type_repeater
+import org.meshtastic.core.resources.nexus_jc_advert_type_text
 import org.meshtastic.core.resources.nexus_jc_adverts
 import org.meshtastic.core.resources.nexus_jc_channel_name
 import org.meshtastic.core.resources.nexus_jc_channels
@@ -97,12 +107,12 @@ import org.meshtastic.feature.node.model.JENCORE_MAX_ADVERT_MINUTES
 import org.meshtastic.feature.node.model.JENCORE_MAX_FLOOD
 import org.meshtastic.feature.node.model.JENCORE_MAX_REGIONS
 import org.meshtastic.feature.node.model.JENCORE_PATH_SIZES
+import org.meshtastic.feature.node.model.JenCoreAdvertType
 import org.meshtastic.feature.node.model.JenCoreCommands
 import org.meshtastic.feature.node.model.JenCoreFloodLimits
 import org.meshtastic.feature.node.model.JenCoreIdentity
 import org.meshtastic.feature.node.model.JenCoreReading
 import org.meshtastic.feature.node.model.JenCoreRegions
-import org.meshtastic.feature.node.model.JenCoreStatus
 import org.meshtastic.feature.node.model.jenCoreAdvertNameOrNull
 import org.meshtastic.feature.node.model.jenCoreRegionNameOrNull
 
@@ -203,9 +213,15 @@ private fun FloodForm(
     }
 }
 
-/** How often the node adverts on its own, and an advert right now. */
+/** How often the node adverts on its own, an advert right now, and what its adverts say it is. */
 @Composable
-internal fun JenCoreAdvertsCard(status: JenCoreStatus?, ready: Boolean, onCommand: (NexusPendingCommand) -> Unit) {
+internal fun JenCoreAdvertsCard(
+    state: NexusJenCoreUiState,
+    ready: Boolean,
+    onRead: (String) -> Unit,
+    onCommand: (NexusPendingCommand) -> Unit,
+) {
+    val status = state.status
     var local by
         rememberSaveable(status?.advertLocalMinutes) {
             mutableStateOf((status?.advertLocalMinutes ?: 0).toString())
@@ -242,8 +258,69 @@ internal fun JenCoreAdvertsCard(status: JenCoreStatus?, ready: Boolean, onComman
                 Text(stringResource(Res.string.nexus_jc_advert_now_flood))
             }
         }
+        // Nexus answers neither; its status, once read, has no bridge field.
+        if (status == null || status.bridge != null) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            AdvertContents(state, ready, onRead, onCommand)
+        }
     }
 }
+
+/** OxiMesh's two settings for what an advert carries: the node type and the firmware tag. */
+@Composable
+private fun AdvertContents(
+    state: NexusJenCoreUiState,
+    ready: Boolean,
+    onRead: (String) -> Unit,
+    onCommand: (NexusPendingCommand) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(Res.string.nexus_jc_advert_type),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            TextButton(onClick = { onRead(JenCoreCommands.ADVERT_TYPE) }, enabled = ready) {
+                Text(stringResource(Res.string.nexus_jc_read))
+            }
+        }
+        NexusNote(stringResource(Res.string.nexus_jc_advert_type_text))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            JenCoreAdvertType.entries.forEach { type ->
+                FilterChip(
+                    selected = state.advertType?.value == type,
+                    onClick = { onCommand(NexusPendingCommand(JenCoreCommands.advertType(type))) },
+                    enabled = ready,
+                    label = { Text(stringResource(type.labelRes)) },
+                )
+            }
+        }
+        val tag = state.advertTag?.value
+        ToggleRow(
+            title = stringResource(Res.string.nexus_jc_advert_tag),
+            text = stringResource(Res.string.nexus_jc_advert_tag_text),
+            state = tag?.on,
+            enabled = ready,
+        ) {
+            onCommand(NexusPendingCommand(JenCoreCommands.advertTag(it)))
+        }
+        tag?.firmware?.let { NexusNote(stringResource(Res.string.nexus_jc_advert_tag_now, it)) }
+        if (tag == null) {
+            TextButton(onClick = { onRead(JenCoreCommands.ADVERT_TAG) }, enabled = ready) {
+                Text(stringResource(Res.string.nexus_jc_advert_tag_read))
+            }
+        }
+    }
+}
+
+private val JenCoreAdvertType.labelRes: StringResource
+    get() =
+        when (this) {
+            JenCoreAdvertType.AUTO -> Res.string.nexus_jc_advert_type_auto
+            JenCoreAdvertType.COMPANION -> Res.string.nexus_jc_advert_type_companion
+            JenCoreAdvertType.REPEATER -> Res.string.nexus_jc_advert_type_repeater
+        }
 
 /** The region names, which one is home, plain floods, and the way to add, remove or drop them all. */
 @Composable

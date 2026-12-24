@@ -59,6 +59,8 @@ enum class NexusMaskKind(
             NexusMaskBit(2, "DISABLE_AGC_RESET", NexusBitGroup.FEATURES),
             NexusMaskBit(3, "LATEBASE", NexusBitGroup.FEATURES),
             NexusMaskBit(4, "RAW_TUNNEL_TO_PHONE", NexusBitGroup.FEATURES),
+            NexusMaskBit(5, "BASEFILL", NexusBitGroup.FEATURES),
+            NexusMaskBit(6, "BASEEARLY", NexusBitGroup.FEATURES),
         ),
     ),
     DROPS(

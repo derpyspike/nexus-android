@@ -64,6 +64,9 @@ import org.meshtastic.core.repository.NotificationPrefs
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.RadioController
 import org.meshtastic.core.repository.UiPrefs
+import org.meshtastic.core.ui.theme.AppPalette
+import org.meshtastic.core.ui.theme.MODE_DYNAMIC
+import org.meshtastic.core.ui.theme.MODE_SYSTEM
 import org.meshtastic.core.ui.viewmodel.safeLaunch
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 import org.meshtastic.proto.LocalConfig
@@ -181,6 +184,19 @@ class SettingsViewModel(
 
     fun setTheme(theme: Int) {
         uiPrefs.setTheme(theme)
+    }
+
+    val theme = uiPrefs.theme
+
+    val colorTheme = uiPrefs.colorTheme
+
+    /**
+     * Picks a colour theme. Wallpaper colours would cover it, so a theme other than the app's own moves the Dynamic
+     * mode to following the system.
+     */
+    fun setColorTheme(palette: AppPalette) {
+        uiPrefs.setColorTheme(palette.id)
+        if (palette != AppPalette.JENTASTIC && uiPrefs.theme.value == MODE_DYNAMIC) uiPrefs.setTheme(MODE_SYSTEM)
     }
 
     val unitsOverride = uiPrefs.unitsOverride

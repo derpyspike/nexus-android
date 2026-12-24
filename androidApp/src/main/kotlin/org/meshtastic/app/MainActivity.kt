@@ -93,6 +93,7 @@ import org.meshtastic.core.resources.map_layer_too_large
 import org.meshtastic.core.service.MeshService
 import org.meshtastic.core.service.ServiceStartTrigger
 import org.meshtastic.core.service.startService
+import org.meshtastic.core.ui.theme.AppPalette
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.EventFontResolver
 import org.meshtastic.core.ui.theme.EventTheme
@@ -170,6 +171,7 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val theme by model.theme.collectAsStateWithLifecycle()
             val dynamic = theme == MODE_DYNAMIC
+            val palette = AppPalette.fromId(model.colorTheme.collectAsStateWithLifecycle().value)
             val dark =
                 when (theme) {
                     AppCompatDelegate.MODE_NIGHT_YES -> true
@@ -186,7 +188,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             AppCompositionLocals {
-                AppTheme(dynamicColor = dynamic, darkTheme = dark) {
+                AppTheme(dynamicColor = dynamic, darkTheme = dark, palette = palette) {
                     val appIntroCompleted by model.appIntroCompleted.collectAsStateWithLifecycle()
 
                     // Signal to the system that the initial UI is "fully drawn"

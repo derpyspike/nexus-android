@@ -274,6 +274,7 @@ class AirQualityChartReproTest {
                     meshCoreCompanion =
                     lazy { mock<org.meshtastic.core.repository.MeshCoreCompanionRepository>(MockMode.autofill) },
                     scope = backgroundScope.asServiceScope(),
+                    mqttBridge = lazy { org.meshtastic.core.repository.NoopMqttBridge },
                 )
 
             // Arrives before MyNodeInfo resolves -> buffered, NOT written to the log table (so not orphaned in the DB).

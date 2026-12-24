@@ -99,6 +99,7 @@ data class PacketEntity(
             relays = data.relays,
             filtered = filtered,
             transportMechanism = data.transportMechanism,
+            payload = data.bytes,
             xeddsaSigned = data.xeddsaSigned,
             ackProofStatus = data.ackProofStatus,
             translatedText = translatedText,

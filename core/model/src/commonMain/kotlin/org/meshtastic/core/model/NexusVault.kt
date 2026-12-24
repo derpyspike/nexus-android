@@ -251,31 +251,31 @@ object NexusVaultParser {
         val jcRelay = reader.u8()
         val jcPath = reader.u8()
         reader.u8()
-        add("JenCore", "RNode", "mode $rnodeMode tcp ${bool(rnodeTcp)} ble ${bool(rnodeBle)} SF$rnodeSf")
-        add("JenCore", "JenCore", "enabled ${bool(jcEnabled)} relay ${bool(jcRelay)} path hash $jcPath")
+        add("OxiCore", "RNode", "mode $rnodeMode tcp ${bool(rnodeTcp)} ble ${bool(rnodeBle)} SF$rnodeSf")
+        add("OxiCore", "OxiCore", "enabled ${bool(jcEnabled)} relay ${bool(jcRelay)} path hash $jcPath")
         val regionCount = reader.u8()
         val home = reader.u8()
         val unscoped = reader.u8()
         reader.u8()
         val regionNames = (0 until 4).map { reader.cstring(24) }
         add(
-            "JenCore",
+            "OxiCore",
             "Regions",
             "$regionCount home $home unscoped ${bool(unscoped)}: ${regionNames.filter {
                 it.isNotEmpty()
             }.joinToString(", ")}",
         )
         val tierCount = reader.u8()
-        add("JenCore", "Tier channels", "$tierCount configured")
+        add("OxiCore", "Tier channels", "$tierCount configured")
         reader.bytes(3)
         repeat(8) {
             val channel = reader.u8()
             val sf = reader.u8()
             reader.bytes(2)
-            add("JenCore", "Tier channel ${it + 1}", "ch $channel SF$sf")
+            add("OxiCore", "Tier channel ${it + 1}", "ch $channel SF$sf")
         }
-        add("JenCore", "ADVERT", "local ${reader.u16()} min, flood ${reader.u16()} min")
-        add("JenCore", "Flood", "max ${reader.u8()} unscoped ${reader.u8()} advert ${reader.u8()}")
+        add("OxiCore", "ADVERT", "local ${reader.u16()} min, flood ${reader.u16()} min")
+        add("OxiCore", "Flood", "max ${reader.u8()} unscoped ${reader.u8()} advert ${reader.u8()}")
         reader.u8()
         reader.u32() // trailing CRC, already reported above
 
@@ -311,6 +311,8 @@ object NexusVaultParser {
             if (mask and (1L shl 2) != 0L) add("DISABLE_AGC_RESET")
             if (mask and (1L shl 3) != 0L) add("LATEBASE")
             if (mask and (1L shl 4) != 0L) add("RAW_TUNNEL")
+            if (mask and (1L shl 5) != 0L) add("BASEFILL")
+            if (mask and (1L shl 6) != 0L) add("BASEEARLY")
         }
         return "${hex64(mask)} (${if (names.isEmpty()) "none" else names.joinToString(", ")})"
     }

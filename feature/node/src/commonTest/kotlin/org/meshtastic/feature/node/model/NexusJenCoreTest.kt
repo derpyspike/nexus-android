@@ -167,4 +167,35 @@ class NexusJenCoreTest {
         )
             .forEach { assertNull(jenCoreRefreshFor(it), it) }
     }
+
+    @Test
+    fun theOxiCoreStatusIsReadWithItsBridge() {
+        val text =
+            "OM OXICORE: OFF relay=ON path=3B reg=0\n adv=0/0min hybrid=ON (0x14B4) bridge=OFF\n" +
+                " rx=0 dup=0 tx=0 contacts=0\n name=OxiMesh alert=OFF block=t0p0d0"
+        for (label in listOf("OXICORE", "JENCORE")) {
+            val read = assertNotNull(parseJenCoreStatus("🔴 " + text.replace("OXICORE", label)))
+            assertEquals("ON (0x14B4)", read.hybrid)
+            assertEquals(false, read.bridge)
+            assertEquals("OxiMesh", read.name)
+        }
+        assertNull(parseJenCoreStatus(status)?.bridge)
+    }
+
+    @Test
+    fun advertTypeAndTagAreRead() {
+        assertEquals(
+            JenCoreAdvertType.AUTO,
+            parseJenCoreAdvertType("OM OXICORE: AdvType = AUTO (by the Meshtastic role)"),
+        )
+        assertEquals(JenCoreAdvertType.REPEATER, parseJenCoreAdvertType("OM JENCORE: AdvType = REPEATER"))
+        assertNull(parseJenCoreAdvertType("OM OXICORE: ADVTYPE must be AUTO, COMPANION or REPEATER"))
+        assertEquals(
+            JenCoreAdvertTag(true, "OxiCore 0.3.0"),
+            parseJenCoreAdvertTag("OM OXICORE: AdvTag = ON (0x4F30: OxiCore 0.3.0 in the adverts)"),
+        )
+        assertEquals(JenCoreAdvertTag(false, null), parseJenCoreAdvertTag("OM OXICORE: AdvTag = OFF"))
+        assertEquals(JenCoreCommands.STATUS, jenCoreRefreshFor(JenCoreCommands.bridge(true)))
+        assertNull(jenCoreRefreshFor(JenCoreCommands.advertType(JenCoreAdvertType.COMPANION)))
+    }
 }

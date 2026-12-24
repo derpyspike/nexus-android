@@ -21,6 +21,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.InjectedParam
@@ -40,10 +42,14 @@ import org.meshtastic.feature.node.model.NexusExchange
 import org.meshtastic.feature.node.model.NexusFleetDifference
 import org.meshtastic.feature.node.model.NexusMaskKind
 import org.meshtastic.feature.node.model.NexusMaskReading
+import org.meshtastic.feature.node.model.NexusPresetScanReading
 import org.meshtastic.feature.node.model.NexusReportKind
+import org.meshtastic.feature.node.model.NexusSleepState
 import org.meshtastic.feature.node.model.NexusTarget
+import org.meshtastic.feature.node.model.NexusTeleDiaMessage
+import org.meshtastic.feature.node.model.NexusTeleDiaReading
 import org.meshtastic.feature.node.model.NexusTierAnswer
-import org.meshtastic.feature.node.model.NexusTierChannelOverride
+import org.meshtastic.feature.node.model.NexusTierOverrides
 import org.meshtastic.feature.node.model.NexusTierReading
 import org.meshtastic.feature.node.model.NexusTierStatus
 import org.meshtastic.feature.node.model.dispatchPrefix
@@ -53,6 +59,12 @@ import org.meshtastic.feature.node.model.nexusMaskChanges
 import org.meshtastic.feature.node.model.nexusMaskExchanges
 import org.meshtastic.feature.node.model.nexusMaskReadings
 import org.meshtastic.feature.node.model.nexusReportAnswers
+import org.meshtastic.feature.node.model.nexusScanExchanges
+import org.meshtastic.feature.node.model.nexusScanReadings
+import org.meshtastic.feature.node.model.nexusSleepExchanges
+import org.meshtastic.feature.node.model.nexusSleepState
+import org.meshtastic.feature.node.model.nexusTeleDiaExchanges
+import org.meshtastic.feature.node.model.nexusTeleDiaReadings
 import org.meshtastic.feature.node.model.nexusTierExchanges
 import org.meshtastic.feature.node.model.nexusTierOverrides
 import org.meshtastic.feature.node.model.nexusTierReadings
@@ -60,14 +72,17 @@ import org.meshtastic.feature.node.model.parseFirewallStats
 import org.meshtastic.feature.node.model.withBit
 
 /**
- * The pages of the Nexus config screen: the three masks, which share a screen with tabs, and the LR2021 tier table,
- * which is a screen of its own.
+ * The pages of the Nexus config screen: the three masks, which share a screen with tabs, and the LR2021 tier table and
+ * the daily telemetry, which are screens of their own.
  */
 enum class NexusConfigPage(val kind: NexusMaskKind?) {
     FEATURES(NexusMaskKind.FEATURES),
     DROPS(NexusMaskKind.DROPS),
     OUT_DROPS(NexusMaskKind.OUT_DROPS),
     TIER(null),
+    TELEDIA(null),
+    SCAN(null),
+    SLEEP(null),
     ;
 
     companion object {
@@ -104,7 +119,13 @@ data class NexusConfigUiState(
     /** Each node's newest tier table for the target, newest first. */
     val tier: List<NexusTierReading> = emptyList(),
     /** The newest per-channel TX list a node reported, or null when none was read. */
-    val tierOverrides: List<NexusTierChannelOverride>? = null,
+    val tierOverrides: NexusTierOverrides? = null,
+    /** Each node's newest daily telemetry status for the target, newest first. */
+    val teleDia: List<NexusTeleDiaReading> = emptyList(),
+    /** The preset scan results still in the conversation, newest first. */
+    val scans: List<NexusPresetScanReading> = emptyList(),
+    /** The sleep settings of the one node that answered, or null. */
+    val sleep: NexusSleepState? = null,
 ) {
     /** The table the tier editor checks choices against: only when exactly one node answered with one. */
     val tierReference: NexusTierStatus?
@@ -160,16 +181,33 @@ class NexusConfigViewModel(
                 fleet = nexusFleetDifferences(state.kind, readings),
                 tier = nexusTierReadings(exchanges, state.target),
                 tierOverrides = nexusTierOverrides(exchanges, state.target),
+                teleDia = nexusTeleDiaReadings(exchanges, state.target),
+                scans = nexusScanReadings(exchanges, state.target),
+                sleep = nexusSleepState(exchanges, state.target),
                 exchanges =
-                if (state.page == NexusConfigPage.TIER) {
-                    nexusTierExchanges(exchanges, state.target)
-                } else {
-                    nexusMaskExchanges(exchanges, state.target, state.kind)
-                }
-                    .take(RECENT_EXCHANGES),
+                when (state.page) {
+                    NexusConfigPage.TIER -> nexusTierExchanges(exchanges, state.target)
+                    NexusConfigPage.TELEDIA -> nexusTeleDiaExchanges(exchanges, state.target)
+                    NexusConfigPage.SCAN -> nexusScanExchanges(exchanges, state.target)
+                    NexusConfigPage.SLEEP -> nexusSleepExchanges(exchanges, state.target)
+                    else -> nexusMaskExchanges(exchanges, state.target, state.kind)
+                }.take(RECENT_EXCHANGES),
             )
         }
             .stateInWhileSubscribed(initialValue = selection.value)
+
+    /**
+     * The TELEDIA messages decoded from the Nexus channel, newest first: from the chosen node only when the target is
+     * one node, from everyone otherwise.
+     */
+    val teleDiaData: StateFlow<List<NexusTeleDiaMessage>> =
+        combine(selection.map { it.target }.distinctUntilChanged(), observeNexusExchanges.teleDia()) {
+                target,
+                messages,
+            ->
+            if (target is NexusTarget.Device) messages.filter { it.senderNum == target.num } else messages
+        }
+            .stateInWhileSubscribed(initialValue = emptyList())
 
     /** Nodes to aim at: those that sent a message on the Nexus channel, most recent first. */
     val nodes: StateFlow<List<Node>> =
@@ -182,8 +220,8 @@ class NexusConfigViewModel(
         it.copy(page = page, kind = page.kind ?: it.kind, base = null, draft = null)
     }
 
-    /** Sends one `TIER` command to the target. */
-    fun sendTier(command: String) = send("${selection.value.target.dispatchPrefix()} $command")
+    /** Sends one command (a `TIER` or `TELEDIA` one) to the target, as it is. */
+    fun sendCommand(command: String) = send("${selection.value.target.dispatchPrefix()} $command")
 
     fun edit(reading: NexusMaskReading) = selection.update { it.copy(base = reading.mask, draft = reading.mask) }
 

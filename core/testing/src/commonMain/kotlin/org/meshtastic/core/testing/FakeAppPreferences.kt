@@ -121,6 +121,12 @@ class FakeUiPrefs : UiPrefs {
         theme.value = value
     }
 
+    override val colorTheme = MutableStateFlow("")
+
+    override fun setColorTheme(id: String) {
+        colorTheme.value = id
+    }
+
     override val unitsOverride = MutableStateFlow(0)
 
     override fun setUnitsOverride(value: Int) {

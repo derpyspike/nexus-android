@@ -89,4 +89,13 @@ class NexusCommandCatalogTest {
         assertEquals(names.size, names.toSet().size)
         assertTrue(names.all { it == it.uppercase() })
     }
+
+    @Test
+    fun `the OxiMesh commands and the sf prefix are offered`() {
+        assertEquals("TIER", nexusCompletions("/nexus TIE").single().label)
+        assertTrue(nexusCompletions("/nexus PRESETS").map { it.label }.containsAll(listOf("PRESETSCAN", "PRESETSWEEP")))
+        assertEquals("/sf ", nexusCompletions("/s").single().insert)
+        assertEquals("", nexusCompletions("/sf ").single().insert)
+        assertTrue(nexusCompletions("/sf 7 hello").isEmpty())
+    }
 }

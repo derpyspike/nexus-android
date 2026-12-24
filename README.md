@@ -4,9 +4,9 @@
 
 # Jentastic
 
-**An unofficial Android and desktop client for Meshtastic® off-grid mesh radios,<br/>with extra diagnostics for Nexus firmware and JenCore/MeshCore bridging.**
+**An unofficial Android and desktop client for Meshtastic® off-grid mesh radios,<br/>with extra diagnostics for Nexus firmware and OxiCore/MeshCore bridging.**
 
-[![Version](https://img.shields.io/badge/version-2.8.525-b39ddb?style=flat-square)](https://github.com/derpyspike/nexus-android/releases)
+[![Version](https://img.shields.io/badge/version-2.8.529-b39ddb?style=flat-square)](https://github.com/derpyspike/nexus-android/releases)
 [![License: GPL v3+](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square)](LICENSE)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3ddc84?style=flat-square&logo=android&logoColor=white)](#install)
 [![Desktop](https://img.shields.io/badge/desktop-Linux%20(Compose)-4285f4?style=flat-square&logo=linux&logoColor=white)](guide/desktop.md)
@@ -21,7 +21,7 @@
 
 Jentastic is a fork of [Meshtastic-Android](https://github.com/meshtastic/Meshtastic-Android), maintained by
 **derpyspike**. It works with stock Meshtastic firmware and shows more when the radio runs **Nexus** firmware.
-Version **2.8.525**, Android 8.0+ (API 26), application ID `com.derpyspike.jentastic`.
+Version **2.8.529**, Android 8.0+ (API 26), application ID `com.derpyspike.jentastic`.
 
 > [!NOTE]
 > Meshtastic® is a registered trademark of Meshtastic LLC. Jentastic is an independent community project. It is
@@ -33,12 +33,12 @@ Version **2.8.525**, Android 8.0+ (API 26), application ID `com.derpyspike.jenta
 | | Area | What you get |
 | :-: | :--- | :--- |
 | 💬 | **Chat** | RSSI/SNR, relay, hops, frequency error and coding rate on every received message, plus the full ACK relay list. |
-| 📡 | **Nodes** | Relay and signal details, firmware badges, infrastructure and JenCore filters, packet counts. |
+| 📡 | **Nodes** | Relay and signal details, firmware badges, infrastructure and OxiCore filters, packet counts. |
 | 📊 | **Traffic** | Channels, Ports, Nodes and Relays tabs, with per-`relay_node` RSSI, SNR and frequency error. |
 | 🧭 | **Requests** | Zero-hop broadcast traceroute, and traceroute or position requests on a channel you pick. |
-| 🛰️ | **JenCore** | Command console, trace/ping, raw packet log and a filterable MeshCore contact list. |
+| 🛰️ | **OxiCore** | Command console, trace/ping, raw packet log and a filterable MeshCore contact list. |
 | 📁 | **Files and vault** | XModem transfers and a `/nexus.bin` vault viewer. |
-| 🗺️ | **Map** | All nodes / Meshtastic / JenCore filter. |
+| 🗺️ | **Map** | All nodes / Meshtastic / OxiCore filter. |
 | 🖥️ | **Desktop** | The same app for Linux, with tray, notifications and a status bridge for bars. |
 
 Details for each: **[feature guide](guide/features.md)**.

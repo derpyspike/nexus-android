@@ -64,6 +64,9 @@ import org.meshtastic.core.resources.nexus_jc_block_ping
 import org.meshtastic.core.resources.nexus_jc_block_ping_text
 import org.meshtastic.core.resources.nexus_jc_block_trace
 import org.meshtastic.core.resources.nexus_jc_block_trace_text
+import org.meshtastic.core.resources.nexus_jc_bridge
+import org.meshtastic.core.resources.nexus_jc_bridge_off_note
+import org.meshtastic.core.resources.nexus_jc_bridge_text
 import org.meshtastic.core.resources.nexus_jc_contacts
 import org.meshtastic.core.resources.nexus_jc_duplicates
 import org.meshtastic.core.resources.nexus_jc_enabled
@@ -99,9 +102,10 @@ import org.meshtastic.feature.node.model.JenCoreReading
 import org.meshtastic.feature.node.model.JenCoreStatus
 
 /**
- * A node's MeshCore (JenCore) settings, for the connected radio, one node, a group or everyone: what it is doing, its
- * switches, path and flood limits, adverts, regions, identity and channels. A change to one node goes out at once, as a
- * tap on a switch should; one that many nodes would run, or that is hard to take back, is confirmed first.
+ * A node's MeshCore (OxiCore, or JenCore on Nexus) settings, for the connected radio, one node, a group or everyone:
+ * what it is doing, its switches, path and flood limits, adverts, regions, identity and channels. A change to one node
+ * goes out at once, as a tap on a switch should; one that many nodes would run, or that is hard to take back, is
+ * confirmed first.
  */
 @Composable
 fun NexusJenCoreScreen(viewModel: NexusJenCoreViewModel, onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
@@ -146,9 +150,11 @@ fun NexusJenCoreScreen(viewModel: NexusJenCoreViewModel, onNavigateUp: () -> Uni
             }
             item(key = "switches") { SwitchesCard(status = state.status, ready = ready, onCommand = onCommand) }
             item(key = "paths") { JenCorePathsCard(state, ready, viewModel::send, onCommand) }
-            item(key = "adverts") { JenCoreAdvertsCard(state.status, ready, onCommand) }
+            item(key = "adverts") { JenCoreAdvertsCard(state, ready, viewModel::send, onCommand) }
             item(key = "regions") { JenCoreRegionsCard(state.regions, ready, viewModel::send, onCommand) }
             item(key = "identity") { JenCoreIdentityCard(state.identity, ready, viewModel::send, onCommand) }
+            item(key = "access") { JenCoreAccessCard(state, ready, viewModel::send, onCommand) }
+            item(key = "room") { JenCoreRoomCard(state, ready, viewModel::send, onCommand) }
             item(key = "channels") { JenCoreChannelsCard(ready, onCommand) }
             if (state.exchanges.isNotEmpty()) item(key = "replies") { NexusRepliesSection(state.exchanges) }
         }
@@ -169,7 +175,7 @@ fun NexusJenCoreScreen(viewModel: NexusJenCoreViewModel, onNavigateUp: () -> Uni
 
 /** Stays at the bottom: most of what this screen changes sits in the node's memory until the vault is written. */
 @Composable
-private fun SaveBar(ready: Boolean, onSave: () -> Unit) {
+internal fun SaveBar(ready: Boolean, onSave: () -> Unit) {
     Surface(tonalElevation = 3.dp) {
         Row(
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -237,6 +243,7 @@ private fun StatusBody(status: JenCoreStatus) {
         }
         NexusNote(stringResource(Res.string.nexus_jc_advert_name_line, status.name))
         NexusNote(stringResource(Res.string.nexus_jc_hybrid_line, status.hybrid))
+        if (status.bridge == false) NexusNote(stringResource(Res.string.nexus_jc_bridge_off_note), error = true)
     }
 }
 
@@ -300,6 +307,18 @@ private fun SwitchesCard(status: JenCoreStatus?, ready: Boolean, onCommand: (Nex
         ) {
             plain(JenCoreCommands.relay(it))
         }
+        // Nexus has no bridge switch: its status does not name one.
+        if (status == null || status.bridge != null) {
+            ToggleDivider()
+            ToggleRow(
+                stringResource(Res.string.nexus_jc_bridge),
+                stringResource(Res.string.nexus_jc_bridge_text),
+                status?.bridge,
+                ready,
+            ) {
+                plain(JenCoreCommands.bridge(it))
+            }
+        }
         // A radio that said it has no hybrid syncword gets no switch for it; an unread one still does.
         if (status == null || status.hybridOn != null) {
             ToggleDivider()
@@ -321,6 +340,14 @@ private fun SwitchesCard(status: JenCoreStatus?, ready: Boolean, onCommand: (Nex
         ) {
             plain(JenCoreCommands.traceAlert(it))
         }
+        BlockSwitches(status, ready, ::plain)
+    }
+}
+
+/** Which MeshCore requests the node leaves unanswered. */
+@Composable
+private fun BlockSwitches(status: JenCoreStatus?, ready: Boolean, onCommand: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ToggleDivider()
         ToggleRow(
             stringResource(Res.string.nexus_jc_block_trace),
@@ -328,7 +355,7 @@ private fun SwitchesCard(status: JenCoreStatus?, ready: Boolean, onCommand: (Nex
             status?.blockTrace,
             ready,
         ) {
-            plain(JenCoreCommands.block("TRACE", it))
+            onCommand(JenCoreCommands.block("TRACE", it))
         }
         ToggleDivider()
         ToggleRow(
@@ -337,7 +364,7 @@ private fun SwitchesCard(status: JenCoreStatus?, ready: Boolean, onCommand: (Nex
             status?.blockPing,
             ready,
         ) {
-            plain(JenCoreCommands.block("PING", it))
+            onCommand(JenCoreCommands.block("PING", it))
         }
         ToggleDivider()
         ToggleRow(
@@ -346,7 +373,7 @@ private fun SwitchesCard(status: JenCoreStatus?, ready: Boolean, onCommand: (Nex
             status?.blockDiscovery,
             ready,
         ) {
-            plain(JenCoreCommands.block("DISC", it))
+            onCommand(JenCoreCommands.block("DISC", it))
         }
     }
 }

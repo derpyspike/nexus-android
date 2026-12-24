@@ -14,10 +14,29 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.data.manager
 
 import okio.ByteString
 import okio.ByteString.Companion.EMPTY
+import okio.ByteString.Companion.encodeUtf8
+import org.meshtastic.core.model.nexus.nexusSecretCommand
 import org.meshtastic.proto.AdminMessage
 import org.meshtastic.proto.Channel
 import org.meshtastic.proto.ClientNotification
@@ -48,18 +67,24 @@ internal fun FromRadio.redactedForLog(): FromRadio = newBuilder()
 
 /**
  * Returns a copy of this packet that is safe to persist in the log. An admin payload is decoded, cleared and
- * re-encoded; one that cannot be decoded is logged with an empty payload rather than its raw bytes.
+ * re-encoded; one that cannot be decoded is logged with an empty payload rather than its raw bytes. A Nexus text
+ * command that sets a password is logged with the password masked.
  */
 internal fun MeshPacket.redactedForLog(): MeshPacket {
     val data = decoded
-    if (data == null || data.portnum != PortNum.ADMIN_APP) return this
-    val redactedPayload = runCatching {
-        AdminMessage.ADAPTER.decode(data.payload)
-    }
-        .map { AdminMessage.ADAPTER.encodeByteString(it.redactedForLog()) }
-        .getOrDefault(EMPTY)
+    val redactedPayload =
+        when (data?.portnum) {
+            PortNum.ADMIN_APP ->
+                runCatching { AdminMessage.ADAPTER.decode(data.payload) }
+                    .map { AdminMessage.ADAPTER.encodeByteString(it.redactedForLog()) }
+                    .getOrDefault(EMPTY)
+
+            PortNum.TEXT_MESSAGE_APP -> nexusSecretCommand(data.payload.utf8())?.masked?.encodeUtf8()
+
+            else -> null
+        } ?: return this
     return newBuilder()
-        .also { b -> b.decoded = data.newBuilder().also { it.payload = redactedPayload }.build() }
+        .also { b -> b.decoded = data?.newBuilder()?.also { it.payload = redactedPayload }?.build() }
         .build()
 }
 

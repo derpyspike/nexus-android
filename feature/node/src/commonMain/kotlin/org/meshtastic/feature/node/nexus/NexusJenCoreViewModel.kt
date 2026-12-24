@@ -36,10 +36,15 @@ import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 import org.meshtastic.feature.node.domain.usecase.NexusCommandSendResult
 import org.meshtastic.feature.node.domain.usecase.ObserveNexusExchangesUseCase
 import org.meshtastic.feature.node.domain.usecase.SendNexusCommandUseCase
+import org.meshtastic.feature.node.model.JenCoreAdvertTag
+import org.meshtastic.feature.node.model.JenCoreAdvertType
 import org.meshtastic.feature.node.model.JenCoreFloodLimits
 import org.meshtastic.feature.node.model.JenCoreIdentity
+import org.meshtastic.feature.node.model.JenCorePart
 import org.meshtastic.feature.node.model.JenCoreReading
 import org.meshtastic.feature.node.model.JenCoreRegions
+import org.meshtastic.feature.node.model.JenCoreRemoteAccess
+import org.meshtastic.feature.node.model.JenCoreRoom
 import org.meshtastic.feature.node.model.JenCoreStatus
 import org.meshtastic.feature.node.model.NexusExchange
 import org.meshtastic.feature.node.model.NexusTarget
@@ -47,9 +52,13 @@ import org.meshtastic.feature.node.model.dispatchPrefix
 import org.meshtastic.feature.node.model.jenCoreExchanges
 import org.meshtastic.feature.node.model.jenCoreReadings
 import org.meshtastic.feature.node.model.jenCoreRefreshFor
+import org.meshtastic.feature.node.model.parseJenCoreAccess
+import org.meshtastic.feature.node.model.parseJenCoreAdvertTag
+import org.meshtastic.feature.node.model.parseJenCoreAdvertType
 import org.meshtastic.feature.node.model.parseJenCoreFloodLimits
 import org.meshtastic.feature.node.model.parseJenCoreIdentity
 import org.meshtastic.feature.node.model.parseJenCoreRegions
+import org.meshtastic.feature.node.model.parseJenCoreRoom
 import org.meshtastic.feature.node.model.parseJenCoreStatus
 
 /**
@@ -62,6 +71,10 @@ data class NexusJenCoreUiState(
     val regions: JenCoreReading<JenCoreRegions>? = null,
     val identity: JenCoreReading<JenCoreIdentity>? = null,
     val flood: JenCoreReading<JenCoreFloodLimits>? = null,
+    val advertType: JenCoreReading<JenCoreAdvertType>? = null,
+    val advertTag: JenCoreReading<JenCoreAdvertTag>? = null,
+    val access: JenCoreReading<JenCorePart<JenCoreRemoteAccess>>? = null,
+    val room: JenCoreReading<JenCorePart<JenCoreRoom>>? = null,
     /** The newest `JENCORE` commands for the target with their raw replies, so an unreadable answer is still seen. */
     val exchanges: List<NexusExchange> = emptyList(),
 ) {
@@ -74,7 +87,7 @@ data class NexusJenCoreUiState(
         get() = target is NexusTarget.Group || target == NexusTarget.Broadcast
 }
 
-/** Reads and changes a node's MeshCore (JenCore) settings through Nexus text commands. */
+/** Reads and changes a node's MeshCore (OxiCore/JenCore) settings through Nexus text commands. */
 @KoinViewModel
 class NexusJenCoreViewModel(
     private val sendNexusCommandUseCase: SendNexusCommandUseCase,
@@ -95,6 +108,10 @@ class NexusJenCoreViewModel(
                 regions = jenCoreReadings(exchanges, target, ::parseJenCoreRegions).singleOrNull(),
                 identity = jenCoreReadings(exchanges, target, ::parseJenCoreIdentity).singleOrNull(),
                 flood = jenCoreReadings(exchanges, target, ::parseJenCoreFloodLimits).singleOrNull(),
+                advertType = jenCoreReadings(exchanges, target, ::parseJenCoreAdvertType).singleOrNull(),
+                advertTag = jenCoreReadings(exchanges, target, ::parseJenCoreAdvertTag).singleOrNull(),
+                access = jenCoreReadings(exchanges, target, ::parseJenCoreAccess).singleOrNull(),
+                room = jenCoreReadings(exchanges, target, ::parseJenCoreRoom).singleOrNull(),
                 exchanges = jenCoreExchanges(exchanges, target).take(RECENT_EXCHANGES),
             )
         }

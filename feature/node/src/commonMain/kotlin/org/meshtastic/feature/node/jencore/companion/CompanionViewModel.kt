@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import okio.ByteString
+import okio.ByteString.Companion.toByteString
 import org.jetbrains.compose.resources.StringResource
 import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.model.CompanionConversation
@@ -146,7 +146,7 @@ class CompanionViewModel(
             when {
                 keyHex.isNotBlank() -> keyHex.trim()
                 trimmed.startsWith("#") -> MeshCoreChannel.hashtag(trimmed).key.hex()
-                else -> platformRandomBytes(CHANNEL_KEY_SIZE).let { ByteString.of(*it).hex() }
+                else -> platformRandomBytes(CHANNEL_KEY_SIZE).toByteString().hex()
             }
         viewModelScope.launch {
             if (companion.addChannel(trimmed, key)) {

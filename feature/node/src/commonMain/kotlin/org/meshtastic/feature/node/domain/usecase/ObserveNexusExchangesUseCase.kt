@@ -24,15 +24,20 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.koin.core.annotation.Single
+import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.Node
+import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.nexus.nexusChannelIndex
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.feature.node.model.NexusExchange
+import org.meshtastic.feature.node.model.NexusTeleDiaMessage
+import org.meshtastic.feature.node.model.NexusTeleDiaReceivedPart
 import org.meshtastic.feature.node.model.buildNexusExchanges
 import org.meshtastic.feature.node.model.nexusChannelSenders
+import org.meshtastic.feature.node.model.nexusTeleDiaMessages
 
 /**
  * The Nexus commands sent on the Nexus channel with their replies, newest first.
@@ -51,15 +56,29 @@ open class ObserveNexusExchangesUseCase(
         if (channelIndex < 0) {
             flowOf(emptyList())
         } else {
-            packetRepository
-                .getMessagesFrom(
-                    contact = "$channelIndex^all",
-                    limit = RECENT_MESSAGES,
-                    getNode = { userId -> nodeRepository.getNode(userId.orEmpty()) },
-                )
-                .map(::buildNexusExchanges)
+            combine(recentMessages("$channelIndex^all"), ownNodeMessages(channelIndex)) { channel, own ->
+                buildNexusExchanges(channel + own)
+            }
         }
     }
+
+    private fun recentMessages(contact: String): Flow<List<Message>> = packetRepository.getMessagesFrom(
+        contact = contact,
+        limit = RECENT_MESSAGES,
+        getNode = { userId -> nodeRepository.getNode(userId.orEmpty()) },
+    )
+
+    /**
+     * What the connected radio said to itself. A command with a password is addressed to the radio's own node, not to
+     * the channel, and so is the answer to it.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun ownNodeMessages(channelIndex: Int): Flow<List<Message>> = nodeRepository.ourNodeInfo
+        .map { it?.user?.id.orEmpty() }
+        .distinctUntilChanged()
+        .flatMapLatest { ownId ->
+            if (ownId.isEmpty()) flowOf(emptyList()) else recentMessages("$channelIndex$ownId")
+        }
 
     /**
      * The nodes that sent a message on the Nexus channel, most recent first, read from a longer stretch of the
@@ -80,6 +99,40 @@ open class ObserveNexusExchangesUseCase(
             ) { messages, ourNodeNum ->
                 nexusChannelSenders(messages, ourNodeNum)
             }
+        }
+    }
+
+    /**
+     * The daily telemetry (TELEDIA) messages nodes broadcast on the Nexus channel, joined from their parts and decoded,
+     * newest first. Reads the same long stretch of the conversation as [senders]: one message a day per node.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    open fun teleDia(): Flow<List<NexusTeleDiaMessage>> = channelIndex().flatMapLatest { channelIndex ->
+        if (channelIndex < 0) {
+            flowOf(emptyList())
+        } else {
+            packetRepository
+                .getMessagesFrom(
+                    contact = "$channelIndex^all",
+                    limit = SENDER_MESSAGES,
+                    getNode = { userId -> nodeRepository.getNode(userId.orEmpty()) },
+                )
+                .map { messages ->
+                    nexusTeleDiaMessages(
+                        messages.mapNotNull { message ->
+                            message.teleDiaPart?.let { part ->
+                                NexusTeleDiaReceivedPart(
+                                    senderNum = message.node.num,
+                                    senderName =
+                                    message.node.effectiveLongName.ifEmpty { message.node.user.short_name },
+                                    time = message.receivedTime,
+                                    part = part,
+                                )
+                            }
+                        },
+                    )
+                }
+                .distinctUntilChanged()
         }
     }
 

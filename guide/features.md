@@ -31,7 +31,7 @@ bounds-checked and every failure path returns “absent”, so stock firmware, t
 frames cannot break the receive pipeline.
 
 - Chat shows `Δf -123 Hz` and `CR 7` only when present.
-- With Nexus 2.8.301 or later, chat, the node list, traceroutes, the signal screen and the JenCore packet log
+- With Nexus 2.8.301 or later, chat, the node list, traceroutes, the signal screen and the OxiCore packet log
   also show the **spreading factor and TIER detector** a packet arrived on: `SF7`, or `SF8 · tier 3` on a TIER
   side detector. A value outside SF5-12 or tier 0-3 is shown as its raw byte in red. Wardrive stores it too,
   exports it (`rx_sf_tier`, `sf`, `tier`) and adds an **SF/tier filter** to the session map.
@@ -71,10 +71,10 @@ The chat bubble includes the same detail inline; the delivery popup shows it ove
 > firmware keeps a real forward-path list internally in `PacketHistory.relayed_by`, but does not expose it to
 > the phone.
 
-#### JenCore metadata
+#### OxiCore metadata
 
-When Nexus bridges a JenCore/MeshCore frame, the chat diagnostics row adds an **MC** marker and the
-JenCore fields the firmware carries: route (`flood`/`direct`/`T-flood`/`T-direct`), hash width (`1B`/`2B`/`3B`),
+When Nexus bridges an OxiCore/MeshCore frame, the chat diagnostics row adds an **MC** marker and the
+OxiCore fields the firmware carries: route (`flood`/`direct`/`T-flood`/`T-direct`), hash width (`1B`/`2B`/`3B`),
 path hops, region slot when known, relay (`0xAB12` or the last path hash), payload type, and the path tail
 as whole public-key prefixes (marked with `…` when the firmware truncated it). RSSI, SNR, Δf and CR keep
 showing alongside them.
@@ -82,7 +82,7 @@ showing alongside them.
 #### Meshview packet lookup
 
 - A **View on Meshview** action opens `https://meshview.meshtastic.es/packet/<packet id>` for a chat message
-  (message actions sheet) and for every Meshtastic packet row in the debug log. Bridged JenCore messages and
+  (message actions sheet) and for every Meshtastic packet row in the debug log. Bridged OxiCore messages and
   raw tunnel frames do not get the action, because a Meshtastic Meshview has no entry for them.
 - The instance is configurable in the debug panel's settings (gear icon): enter any `http`/`https` root, and the
   app appends `/packet/<id>`. A blank or invalid URL hides both actions.
@@ -100,10 +100,10 @@ showing alongside them.
 - The infrastructure filter is **“Only infrastructure”** (replacing upstream's “Exclude infrastructure”).
 - Unknown nodes use `No NodeInfo XXXX` names.
 - Recent Wi-Fi/network devices keep **8** entries instead of 3.
-- Filters include **Only JenCore nodes** and a per-role filter (uncheck a role to hide it).
+- Filters include **Only OxiCore nodes** and a per-role filter (uncheck a role to hide it).
 - Each node keeps a lifetime **packet count** and a **today** count (resets at UTC midnight), shown in the
   node row and available as **Total packets** / **Packets today** sort orders.
-- **Settings → Node list → Reset packet counters** zeroes those counts for every node (the JenCore flag is kept).
+- **Settings → Node list → Reset packet counters** zeroes those counts for every node (the OxiCore flag is kept).
 - Node rows and node details show a **`2.8+` / `2.7` firmware badge** beside the `!nodeid` from firmware
   metadata, or `2.8+` when the node number matches the `crc32(public_key)` canonical rule before metadata arrives.
 - Node detail shows total/today packets plus **pie charts** for per-port and per-channel counts, and position
@@ -190,23 +190,23 @@ the SNR this node measured and the SNR the other one measured, where known.
 </details>
 
 <details>
-<summary><b>🛰️ JenCore, files and vault</b></summary>
+<summary><b>🛰️ OxiCore, files and vault</b></summary>
 
 The **Nexus/Oxi/MeshCore** tab in the bottom navigation (called JenCore before 2.8.507) has these parts:
 
 - **RAW mode** (top of Commands): **Check RAW mode** sends `/nexus-local FEATURES` and shows whether the radio
   passes raw frames to the app, with the time of the answer. If the radio says RAW is off, a dialog offers
   `/nexus-local FEATURES RAW ON`, and `/nexus-local SAVE` (ticked by default) so it survives a reboot. SAVE writes
-  every current Nexus setting, not only RAW. Nothing is sent until you confirm. RAW also needs JenCore on.
+  every current Nexus setting, not only RAW. Nothing is sent until you confirm. RAW also needs OxiCore on.
 - When no raw frame has arrived for 15 minutes, or none ever, **Packets** and **Contacts** show a notice with
   the same check button.
 - **Commands** runs local commands on the radio via `/nexus-local JC ...`: Status, Identity, Stats, Discover,
   Neighbors and Contacts. **Trace / Ping** takes a 1-, 2- or 4-byte trace and a typed hex hash/path. **Pick from
   contacts** opens a searchable list of the MeshCore contacts heard through the raw tunnel (newest first), plus
-  any node of the node list marked JenCore that has a key, and fills in the key prefix at the chosen size. Input
+  any node of the node list marked OxiCore that has a key, and fills in the key prefix at the chosen size. Input
   that is not valid hex is rejected instead of being cleaned up. Replies arrive in the Nexus channel
   conversation.
-- **Packets** merges converted-to-Meshtastic JenCore packets with the firmware's raw `JRAW` tunnel frames
+- **Packets** merges converted-to-Meshtastic OxiCore packets with the firmware's raw `JRAW` tunnel frames
   (enable with **Check RAW mode**, or `/nexus FEATURES RAW_TUNNEL ON` on the radio). JRAW frames are only
   accepted from the connected radio itself. Each card shows:
   - the packet type as a coloured badge, where it came from (Converted, Raw MeshCore, Raw RNode) and the time;
@@ -235,7 +235,7 @@ The **Nexus/Oxi/MeshCore** tab in the bottom navigation (called JenCore before 2
 - **OxiMesh nodes** answer the same commands with `OM` where Nexus writes `JT` (`OM UPTIME: ...`). The app reads
   both, so fleet rows, masks, RAW mode, lists, groups and reports work for OxiMesh nodes too, and each OxiMesh answer
   is labelled "OxiMesh". The reply text is shown exactly as it arrived.
-- In the channel conversation, a bridged JenCore message's path shows each hash with its name when exactly one known
+- In the channel conversation, a bridged OxiCore message's path shows each hash with its name when exactly one known
   key fits it (`path 1a2b Hill → 3c4d`); the relay hash gets its name the same way.
 - When the raw tunnel also heard a bridged channel message (same text, within 2 minutes), the chat row uses the raw
   copy: the **whole path** instead of the firmware's tail, its hash width, the **region name** when it is a known one,
@@ -289,7 +289,7 @@ The **Nexus/Oxi/MeshCore** tab in the bottom navigation (called JenCore before 2
   16- or 32-byte key.
 - **Files** lists the radio's file manifest, downloads files over XModem, and uploads a phone file to a remote
   path. The **Vault** card downloads or opens `/nexus.bin` and shows the decoded Nexus vault: version, CRC,
-  feature and filter masks, rate limits, aliases, macros, split/multi-SF, RNode/JenCore settings, regions and
+  feature and filter masks, rate limits, aliases, macros, split/multi-SF, RNode/OxiCore settings, regions and
   flood limits. Secrets are shown only as set/not set, never printed.
 
 #### Wardrive: walk test
@@ -353,7 +353,7 @@ the payload; the firmware's own security/authorisation rules still apply.
 
 #### Reply cards
 
-Commands and their replies always stay in the Nexus channel conversation. Node details and the JenCore
+Commands and their replies always stay in the Nexus channel conversation. Node details and the OxiCore
 **Commands** tab also show them as **Nexus replies** cards: the command, when it was sent, and what came back.
 
 - A reply is matched to the command it quotes. A message that quotes nothing joins the newest command its sender
@@ -390,7 +390,7 @@ Open it from the **Nexus** tab, or from **Nexus config** in a node's Nexus comma
 
 #### Nexus tab
 
-The last tab of the JenCore screen gathers everything Nexus:
+The last tab of the OxiCore screen gathers everything Nexus:
 
 - **Channel in use.** Commands go out on the channel chosen under Settings → **Nexus channel**. "Automatic" is the
   first channel named Jenny, else Nexus. A chosen channel the radio does not have is reported, never replaced.
@@ -461,7 +461,7 @@ the phone; the screen warns when the node says it is off and offers to turn it o
 
 #### Virtual MeshCore companion
 
-JenCore tab → **Companion**. A MeshCore chat node that lives in the app, with the app's own MeshCore identity (the
+OxiCore tab → **Companion**. A MeshCore chat node that lives in the app, with the app's own MeshCore identity (the
 same one remote admin uses). The connected radio is only its antenna through the raw tunnel, so RAW mode must be on;
 while the phone is disconnected the companion is offline and DMs sent to it then are lost.
 
@@ -496,7 +496,7 @@ while the phone is disconnected the companion is offline and DMs sent to it then
 
 #### Packets: protocols, views and details
 
-JenCore tab → **Packets**.
+OxiCore tab → **Packets**.
 
 - **Protocol switch:** All, Meshtastic (ordinary packets from the packet log), MeshCore (converted and raw) or RNode.
   Type chips follow the protocol: MeshCore payload types, Reticulum packet types or Meshtastic ports.
@@ -521,7 +521,7 @@ JenCore tab → **Packets**.
 - Messages: a hint on an empty conversation list, and "Not connected: connect a radio to send" over a greyed-out box.
 - Nexus home groups its tools (Monitor, Configure, Automate, Other); a command's "waiting" turns into "no reply" by
   itself; reports with a table or chart hide the raw text behind **Show raw**.
-- The JenCore tab row scrolls. Companion: a card points to the Me tab until a name is set; failed DMs get
+- The OxiCore tab row scrolls. Companion: a card points to the Me tab until a name is set; failed DMs get
   **Send again**.
 
 #### Interface polish (2.8.519)
@@ -580,14 +580,14 @@ JenCore tab → **Packets**.
 
 #### MeshCore settings, no Commands tab, new Files view (2.8.523)
 
-- **JenCore screen tabs** are now Companion, Packets, Files, Nexus. The Commands tab is gone:
+- **OxiCore screen tabs** are now Companion, Packets, Files, Nexus. The Commands tab is gone:
   - What the app's own companion does (discovery, contacts, traces) stays in **Companion**. **Trace a path** (hashes
     typed by hand) moved there, next to the two discovery buttons.
   - The firmware's `JC PING`, `DISCOVER`, `NEIGHBORS` and `CONTACTS` buttons were dropped; the Nexus command line
     still sends them.
   - The RAW mode card was dropped. The "no raw frames lately" notice with its **Check** button is still shown above
     Companion and Packets, and RAW is a switch in **Nexus → Features**.
-- **Nexus → Configure → MeshCore** reads and changes a node's JenCore settings (`/nexus JENCORE …`), for the connected
+- **Nexus → Configure → MeshCore** reads and changes a node's OxiCore settings (`/nexus JENCORE …`), for the connected
   radio, one node, a group or everyone:
   - **Status:** on/off, counters (heard, duplicates, relayed, contacts), advert name, hybrid syncword.
   - **Switches:** MeshCore, Relay, Hybrid syncword, Trace alert, Block traces / pings / discovery. With one status
@@ -629,6 +629,114 @@ JenCore tab → **Packets**.
   sorting as in the Companion. **Message** adds the contact to the companion and opens its chat.
 - The Companion in **Nexus/Oxi/MeshCore** is unchanged and shows the same data. Channels are still added and removed
   there, the "Me" card is there, and **Manage** and **Trace** for repeaters and rooms are only there.
+
+#### Daily telemetry (TELEDIA) and colour themes (2.8.526)
+
+- **Nexus tab → Daily telemetry** configures the firmware's `TELEDIA` command (Nexus firmware 2.8.302 and later,
+  ESP32 with PSRAM). The node samples up to 12 series, each at its own interval, keeps 8 days and once a day
+  broadcasts yesterday on the Nexus channel as one compressed message. Nodes that hear it relay it and write it to
+  their log as `TELEDIA part ...` lines for a PC.
+- **Received days**: parts that do reach the phone (on the Text port, through a node that passes them on) are joined
+  and decoded in the app, from the Nexus channel's last 3000 messages, the old ones included. Each message is a card:
+  sender, when it arrived, message id, parts and bytes, then per day the date and UTC offset and per series a small
+  line chart over the day with min, average and max. A message with parts missing says which, in red; one whose
+  parts are all there but do not decode (CRC or format) says so in red. The decoder is a port of the firmware's
+  `NexusTeleDiaCodec.cpp` (formats 4 to 6) and is checked against the firmware's own on-air test vector. Old `TD:`
+  (basE91) parts are read too. Aimed at one node, the screen shows only that node's days.
+- **In the chat** a TELEDIA part no longer shows as garbled characters: the bubble reads "📊 TELEDIA part 1/2 ·
+  message 00a3". The conversation list and notifications still show the raw text.
+- **Status** (`TELEDIA`): on/off, where the temperature comes from, whether the clock is set (red when not: nothing
+  is sampled without the time), when this node sends and the time it was set to (each node goes 0-19 minutes later, by
+  node number mod 20), the last send and the part counters. The firmware's status line is longer than the 200 bytes a
+  Nexus reply can carry, so its end is often missing; the screen shows what arrived and says in red that the rest was
+  cut off. A firmware without sampling answers "not in this firmware", shown in red.
+- **Series**: temperature, INA current/voltage/energy on channels 1-3 (2 and 3 need an INA3221), channel use and own
+  TX airtime. Tap a row to set the minutes between samples (1-1440) or turn it off: one `TELEDIA <SERIES> <min|OFF>`
+  per change. The node saves every change by itself; there is no apply or save step.
+- **Daily send**: the time (`TELEDIA TIME hh:mm`), **Also send the day before** (`REPEAT ON|OFF`) and the port
+  (`PORT TEXT|PRIVATE`; text passes stock relays that only repeat core ports, private stays off phones).
+- **Send now**: today so far and yesterday (`TELEDIA SEND`), or one day 0-7 days back (`TELEDIA SEND <n>`). **Stop
+  and erase**: `TELEDIA OFF` (keeps the samples) and `TELEDIA CLEAR` (erases them). Every change is confirmed first,
+  and a group or everyone gets the usual extra warning.
+- **Settings → App settings → Colours**: Jentastic (the app's own colours, the default), Catppuccin (Latte/Mocha),
+  Tokyo Night (Day/Night), Dracula (Alucard/Dracula), Nord, Gruvbox, Solarized, Rosé Pine (Dawn/Main) and Everforest
+  (medium). **Theme** still picks light, dark or the system's choice, and each colour theme has both sides. Dynamic
+  takes the wallpaper's colours instead, so choosing a colour theme while Dynamic is on switches it to the system
+  setting. The values come from each project's published palette; Solarized and Rosé Pine Dawn needed one extra
+  surface shade, which the app picks.
+
+#### MQTT bridge, the Muxtastic way (2.8.527)
+
+- **Settings → MQTT bridge (Muxtastic)** gives the phone its own MQTT connection, separate from the node's MQTT
+  module and the client proxy, that publishes the same topics and payloads as Muxtastic's `[mqtt_bridge]`. A
+  Muxtastic web UI (`[web.mqtt]`) or anything else reading those topics can take the phone as one more gateway. It
+  only publishes: nothing is subscribed and nothing goes back to the radio.
+- **Broker**: address (a host name, or a full `tcp://`, `ssl://`, `ws://` or `wss://` URL), port, TLS, username,
+  password, client name and keepalive. The client id is `jen-v{version}-{name}-{node}` with a name, or
+  `jen-v{version}-{node}-{random}` without (Muxtastic's are `mux-v…`). The bridge connects only once a radio has
+  told the app its node number.
+- **Topics**: root (`msh`), raw gateway root (`raw`), region (empty: the region in the node's proxy topics, then the
+  node's LoRa region, then `EU_868`), and one root per JRAW feed (`jencore`, `jenrnode`, `adsb`).
+- **What to publish**, each with Muxtastic's rules:
+  - *Proxy relay*: the node's MQTT client proxy messages, topic and payload as they are (needs Proxy to client on
+    the node). Held back when the channel's uplink is off.
+  - *Raw gateway*: every packet heard over LoRa (transports 1-4, not via MQTT) as a `ServiceEnvelope` with the phone's
+    node as `gateway_id`, on `raw/{region}/!{sender}`. Scope: everything, or only packets the node's proxy did not
+    publish. Each packet id once per minute.
+  - *Standard mirror*: known channels on `msh/{region}/2/e/{channel}/!{gateway}` with `channel_id` set. Auto mirrors
+    only when the node's own broker is a different one.
+  - *OK to MQTT*: the sender's bit is respected on every path (the node's own packets always pass, an encrypted
+    proxy copy follows its decoded copy). **Ignore OK to MQTT** turns all of it off, for a private broker.
+  - *Nexus raw feeds*: reassembled JRAW frames (MeshCore, Reticulum, ADS-B batches) as raw bytes on
+    `{root}/{region}/!{gateway}`.
+- **Status** shows the connection, the client id, the region used and Muxtastic's counters: published per path and
+  held back (OK to MQTT off, uplink off, not connected, loop guard). A refused login shows in red and stops retrying.
+- The password is stored apart from the other settings and is never part of a settings backup.
+- Differences from Muxtastic: one broker (no `broker2`), no downlink, and the standard mirror names a channel with no
+  name the way the firmware does (`LongFast` and so on) where Muxtastic skips it. Muxtastic's web UI recognises the
+  JRAW feeds only under their default roots.
+
+#### OxiCore and the new TIER options (2.8.528)
+
+JenCore is called **OxiCore** on OxiMesh, so the app says OxiCore everywhere. Nexus nodes still answer as JenCore; the
+app reads both names, and keeps sending `JENCORE`, which both firmwares understand.
+
+- **Nexus → Configure → MeshCore**, OxiMesh only: **Meshtastic bridge** (`JC BRIDGE`), **Advertise as** (`JC ADVTYPE`)
+  and **Firmware tag** (`JC ADVTAG`). The bridge is off by default, also on a node that updates from 0.2.1 or older:
+  `JC:` channels and `(JC)` nodes then stop reaching the Meshtastic chats. The status card says so in red.
+- **Nexus → TIER** reads both the one-line table of Nexus and the several lines of OxiMesh. On an OxiMesh node it adds:
+  - Meshtastic sending on the main tier (`TIER TX MAIN`)
+  - a coding rate and a power per tier, inside each row's form (`TIER CR`, `TIER PWR`)
+  - the tier MeshCore goes out on (`TIER MCTX`)
+  - relaying between two tiers, for Meshtastic and for MeshCore (`TIER SPLIT`, `TIER BRIDGE`)
+  - the `MADTEST1` to `MADTEST4` presets
+- The node cuts a table reply at 199 bytes without saying so. When a reply is that long the app says in red that its
+  last lines may be missing; the relay lines are the last ones.
+- **Save** on the TIER screen sends `SAVE`. OxiMesh answers `TIER SAVE` without saving anything.
+- **Feature switches**: `BASEFILL` and `BASEEARLY`.
+- **Typing help** knows `TIER`, `PRESETSCAN`, `PRESETSWEEP`, `SDS`, `BATSLEEP`, `WINTER`, `FAKEHW`, `OXIOTA`,
+  `CONVOLUTIONAL` and the chat prefix `/sf <5-12> <text>`, which an OxiMesh radio sends on that spreading factor.
+
+#### Remote login, room server, preset scans and sleep (2.8.529)
+
+All of this is for OxiMesh nodes; Nexus does not have these commands.
+
+- **Nexus → Configure → MeshCore → Remote login** (`JC ADMIN`, `JC GUEST`, `JC READONLY`): who may log in to the node
+  from a MeshCore app. **Room server** (`JC ROOM`): a MeshCore room on the node, with its passwords, name, posts and
+  adverts. The node saves each change by itself.
+- **Passwords** go to the connected radio only:
+  - The command is addressed to the radio's own node, so a radio that does not know it keeps it and never transmits it.
+  - It is sent right away or not at all, and never waits in the send queue.
+  - The chat, the debug log and the command history never hold the password. The chat shows
+    `•••••••• (hidden by the app)` in its place.
+  - The same holds for such a `/nexus-local` command typed in a chat or on the Nexus tab. For another node, the Nexus tab
+    refuses it. A chat does not: a password typed there for another node goes over the mesh and stays in the chat.
+    **Send later** in a chat stores the text as typed until it is sent.
+  - The radio's answer to a password command is in the conversation with your own node, and under the raw replies.
+- **Nexus → Preset scan** (`PRESETSCAN`, `PRESETSWEEP`): the node listens on another preset for 1 to 60 minutes and
+  reports noise and packets by protocol. It is off its own mesh meanwhile.
+- **Nexus → Deep sleep** (`WINTER`, `BATSLEEP`, `SDS`): a daily window, a flat battery, or now. The first two need
+  **Save** to survive a reboot.
 
 #### Fake position (hidden)
 
@@ -714,8 +822,8 @@ and is not sent late; one up to five minutes late is still sent.
 <details>
 <summary><b>🗺️ Map</b></summary>
 
-- **JenCore nodes** draw with a green halo on both map engines so they stand apart from Meshtastic nodes.
-- The map filter sheet's node section has **All nodes / Meshtastic / JenCore** chips; choosing one hides the other
+- **OxiCore nodes** draw with a green halo on both map engines so they stand apart from Meshtastic nodes.
+- The map filter sheet's node section has **All nodes / Meshtastic / OxiCore** chips; choosing one hides the other
   mesh from the map (and the camera mesh view).
 
 </details>

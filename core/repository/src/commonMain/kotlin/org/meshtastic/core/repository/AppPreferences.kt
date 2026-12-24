@@ -130,6 +130,11 @@ interface UiPrefs {
 
     fun setTheme(value: Int)
 
+    /** The colour theme's id (`org.meshtastic.core.ui.theme.AppPalette`); empty for the app's own colours. */
+    val colorTheme: StateFlow<String>
+
+    fun setColorTheme(id: String)
+
     /** The in-app units choice as a [org.meshtastic.core.common.util.UnitsOverride] value; 0 follows the OS locale. */
     val unitsOverride: StateFlow<Int>
 

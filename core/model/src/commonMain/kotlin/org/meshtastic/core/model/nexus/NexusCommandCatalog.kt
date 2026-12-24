@@ -50,6 +50,10 @@ val NEXUS_DISPATCH_PREFIXES: List<Pair<String, String>> =
         "/nexus-mac" to "MAC suffix: one node",
     )
 
+/** What an OxiMesh radio takes in any chat: the message goes out on that spreading factor, without the prefix. */
+private const val SF_PREFIX = "/sf"
+private const val SF_USAGE = "<5-12> <text>"
+
 private fun command(category: NexusCommandCategory, name: String, usage: String = "", vararg aliases: String) =
     NexusCommandInfo(name, category, usage, aliases.toList())
 
@@ -89,7 +93,12 @@ val NEXUS_COMMANDS: List<NexusCommandInfo> =
         command(NexusCommandCategory.SYSTEM, "MCUINFO"),
         command(NexusCommandCategory.SYSTEM, "SENSORS"),
         command(NexusCommandCategory.SYSTEM, "LORA-STATUS", "", "LRS"),
-        command(NexusCommandCategory.SYSTEM, "JC", "<JenCore command>"),
+        command(NexusCommandCategory.SYSTEM, "JC", "<OxiCore command>", "JENCORE", "OC"),
+        command(NexusCommandCategory.SYSTEM, "SDS", "[seconds]: OxiMesh, deep sleep now"),
+        command(NexusCommandCategory.SYSTEM, "BATSLEEP", "[ON|OFF]"),
+        command(NexusCommandCategory.SYSTEM, "WINTER", "[hh:mm-hh:mm|OFF]"),
+        command(NexusCommandCategory.SYSTEM, "FAKEHW", "[<model 0-254>]"),
+        command(NexusCommandCategory.SYSTEM, "OXIOTA", "[OFFER [ch]|QUERY [ch]|STOP]"),
         command(NexusCommandCategory.FIREWALL, "FEATURES", "[LIST|OFF|<hex>|<NAME> [ON|OFF]]"),
         command(NexusCommandCategory.FIREWALL, "FIREWALL", "[DROPS|OUTDROPS|INVALIDS|PRALLOW|PRBLOCK]", "FW"),
         command(NexusCommandCategory.FIREWALL, "FIREWALLSTATS", "", "FWS"),
@@ -114,6 +123,8 @@ val NEXUS_COMMANDS: List<NexusCommandInfo> =
         command(NexusCommandCategory.SIGINT, "NETSCAN"),
         command(NexusCommandCategory.SIGINT, "CLIENTSCAN", "[!id]"),
         command(NexusCommandCategory.SIGINT, "FREQSCAN", "<MHz> <BW>"),
+        command(NexusCommandCategory.SIGINT, "PRESETSCAN", "<preset> [minutes] | CANCEL"),
+        command(NexusCommandCategory.SIGINT, "PRESETSWEEP", "[minutes] | CANCEL"),
         command(NexusCommandCategory.SIGINT, "NOISE"),
         command(NexusCommandCategory.SIGINT, "PPING"),
         command(NexusCommandCategory.SIGINT, "CHASH"),
@@ -156,6 +167,12 @@ val NEXUS_COMMANDS: List<NexusCommandInfo> =
             "[LIST|STATUS] | <1..4> OFF | <1..4> <V> <HIGH|LOW> <CMD|HIB|WAKE> ...",
         ),
         command(NexusCommandCategory.ADMIN, "SPLIT"),
+        command(
+            NexusCommandCategory.ADMIN,
+            "TIER",
+            "[STATUS|MADRID|CAT|EU868|MADTEST<1-4>|APPLY|OFF|CLEAR|MAIN|SIDE|TX|TXCHANNEL|CR|PWR|MCTX|SPLIT|BRIDGE]",
+        ),
+        command(NexusCommandCategory.ADMIN, "CONVOLUTIONAL", "[ON [8|9]|OFF]", "CONV"),
         command(NexusCommandCategory.ADMIN, "APC"),
         command(NexusCommandCategory.ADMIN, "SETPOWER", "<dBm>"),
         command(NexusCommandCategory.ADMIN, "OKTOMQTT"),
@@ -202,15 +219,18 @@ fun nexusCompletions(text: String, limit: Int = DEFAULT_LIMIT): List<NexusComple
     return when {
         !text.startsWith("/") || '\n' in text -> emptyList()
         firstSpace < 0 -> dispatchMatches(text.lowercase(), limit)
+        text.equals("$SF_PREFIX ", ignoreCase = true) -> listOf(NexusCompletion(SF_PREFIX, SF_USAGE, text.length, ""))
         else -> commandWordStart(text, firstSpace)?.let { commandCompletions(text, it, limit) }.orEmpty()
     }
 }
 
-private fun dispatchMatches(typed: String, limit: Int): List<NexusCompletion> = NEXUS_DISPATCH_PREFIXES.filter {
-    it.first.startsWith(typed) && it.first != typed
-}
-    .take(limit)
-    .map { NexusCompletion(it.first, it.second, 0, "${it.first} ") }
+private fun dispatchMatches(typed: String, limit: Int): List<NexusCompletion> =
+    (NEXUS_DISPATCH_PREFIXES + (SF_PREFIX to "$SF_USAGE: send on that spreading factor (OxiMesh only)"))
+        .filter {
+            it.first.startsWith(typed) && it.first != typed
+        }
+        .take(limit)
+        .map { NexusCompletion(it.first, it.second, 0, "${it.first} ") }
 
 /** Where the command word starts, past the dispatch word and its selector; null while those are not finished. */
 private fun commandWordStart(text: String, firstSpace: Int): Int? {

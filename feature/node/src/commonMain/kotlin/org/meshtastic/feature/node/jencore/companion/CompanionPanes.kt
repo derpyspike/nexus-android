@@ -27,7 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -89,7 +89,7 @@ private fun CompanionContactList(onOpenChat: (String) -> Unit, viewModel: Compan
     val opened by viewModel.open.collectAsStateWithLifecycle()
     val openChat by rememberUpdatedState(onOpenChat)
     // "Message" adds the contact and then names its conversation; here that conversation is a page of its own.
-    LaunchedEffect(opened) {
+    SideEffect(opened) {
         opened?.let {
             viewModel.openConversation(null)
             openChat(it)

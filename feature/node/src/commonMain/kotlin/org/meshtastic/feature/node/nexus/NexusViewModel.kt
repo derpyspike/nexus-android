@@ -30,6 +30,7 @@ import org.koin.core.annotation.KoinViewModel
 import org.meshtastic.core.common.util.CommonUri
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.effectiveLongName
+import org.meshtastic.core.model.nexus.nexusSecretCommand
 import org.meshtastic.core.model.schedule.ScheduledSend
 import org.meshtastic.core.repository.FileService
 import org.meshtastic.core.repository.NodeRepository
@@ -43,6 +44,8 @@ import org.meshtastic.core.resources.nexus_command_refused
 import org.meshtastic.core.resources.nexus_command_sent
 import org.meshtastic.core.resources.nexus_report_save_failed
 import org.meshtastic.core.resources.nexus_report_saved
+import org.meshtastic.core.resources.nexus_secret_local_only
+import org.meshtastic.core.resources.nexus_secret_not_stored
 import org.meshtastic.core.ui.util.SnackbarManager
 import org.meshtastic.core.ui.viewmodel.stateInWhileSubscribed
 import org.meshtastic.feature.node.domain.usecase.NexusCommandSendResult
@@ -131,19 +134,39 @@ class NexusViewModel(
     /** Commands the user starred. */
     val favourites: StateFlow<List<String>> = uiPrefs.nexusFavouriteCommands
 
-    fun setFavourite(command: String, favourite: Boolean) = uiPrefs.setNexusFavouriteCommand(command, favourite)
+    /** Stars [command], unless it holds a password: starred commands are stored as they are. */
+    fun setFavourite(command: String, favourite: Boolean) {
+        if (favourite && holdsPassword(command)) {
+            viewModelScope.launch { notify(Res.string.nexus_secret_not_stored) }
+        } else {
+            uiPrefs.setNexusFavouriteCommand(command, favourite)
+        }
+    }
+
+    private fun holdsPassword(command: String) = nexusSecretCommand("/nexus $command") != null
 
     /** Texts held for sending later, messages and commands alike. */
     val scheduled: StateFlow<List<ScheduledSend>> = scheduledSendManager.items
 
-    /** Sends a command the user typed, and remembers it. */
+    /**
+     * Sends a command the user typed, and remembers it. One with a password is not remembered, nor sent over the mesh.
+     */
     fun sendTyped(command: String) {
-        uiPrefs.addNexusCommandHistory(command)
+        val secret = holdsPassword(command)
+        if (secret && _target.value != NexusTarget.Local) {
+            viewModelScope.launch { notify(Res.string.nexus_secret_local_only) }
+            return
+        }
+        if (!secret) uiPrefs.addNexusCommandHistory(command)
         send(command)
     }
 
-    /** Holds [command] for the chosen target until [dueAt] (epoch milliseconds). */
+    /** Holds [command] for the chosen target until [dueAt] (epoch milliseconds). One with a password is not held. */
     fun sendLater(command: String, dueAt: Long) {
+        if (holdsPassword(command)) {
+            viewModelScope.launch { notify(Res.string.nexus_secret_not_stored) }
+            return
+        }
         uiPrefs.addNexusCommandHistory(command)
         scheduledSendManager.schedule("${_target.value.dispatchPrefix()} ${command.trim()}", null, dueAt)
     }

@@ -75,10 +75,13 @@ class NexusTierTest {
     @Test
     fun channelOverridesAreListedAndAnEmptyListIsEmpty() {
         assertEquals(
-            listOf(NexusTierChannelOverride(1, "Madrid", 7), NexusTierChannelOverride(3, "?", 6)),
+            NexusTierOverrides(
+                2,
+                listOf(NexusTierChannelOverride(1, "Madrid", 7), NexusTierChannelOverride(3, "?", 6)),
+            ),
             parseNexusTierOverrides("JT TIER: TXCHANNEL 2 | ch1(Madrid)=SF7, ch3(?)=SF6"),
         )
-        assertEquals(emptyList(), parseNexusTierOverrides("JT TIER: TXCHANNEL 0"))
+        assertEquals(NexusTierOverrides(0, emptyList()), parseNexusTierOverrides("JT TIER: TXCHANNEL 0"))
         assertNull(parseNexusTierOverrides(madrid))
     }
 
@@ -134,5 +137,97 @@ class NexusTierTest {
         val one = status.copy(sides = status.sides.take(1))
         assertEquals(NexusTierSideProblem.OUT_OF_ORDER, nexusTierSideProblem(one, 3, 8))
         assertNull(nexusTierSideProblem(one, 2, 8))
+    }
+
+    // ---------- OxiMesh: one line per tier. The texts are from crates/oximesh-nexus/src/commands/radio/tier.rs
+    // ----------
+
+    private val bridged =
+        "OM TIER: ON [OK]\nmain=SF5/TRIPLESHARED:0x12\nsides=3 tx=2 mctx=3 txch=0\n1:SF6/MESHTASTIC:0x2B\n" +
+            "2:SF7/MESHTASTIC:0x2B\n3:SF8/MESHCORE:0x12/CR8\nMT BRIDGE 6-7\nMC BRIDGE 5-8"
+
+    @Test
+    fun theOxiMeshTableIsReadOverItsLines() {
+        val status = table("🔒 $bridged")
+        assertTrue(status.enabled && status.valid && status.extended)
+        assertEquals(false, status.cut)
+        assertEquals(NexusTierDetector(5, NexusTierProtocol.TRIPLESHARED, 0x12), status.main)
+        assertEquals(NexusTierDetector(8, NexusTierProtocol.MESHCORE, 0x12, codingRate = 8), status.sides[2])
+        assertEquals(2, status.txSlot)
+        assertEquals(3, status.meshCoreTx)
+        assertEquals(
+            mapOf(
+                NexusTierNetwork.MESHTASTIC to NexusTierRelay(NexusTierRelayMode.BRIDGE, 6, 7, active = true),
+                NexusTierNetwork.MESHCORE to NexusTierRelay(NexusTierRelayMode.BRIDGE, 5, 8, active = true),
+            ),
+            status.relays,
+        )
+        assertEquals(listOf(0, 1, 2), status.tiersFor(NexusTierNetwork.MESHTASTIC).map { it.first })
+        assertEquals(listOf(0, 3), status.tiersFor(NexusTierNetwork.MESHCORE).map { it.first })
+    }
+
+    @Test
+    fun transmitOnMainPowerAndAnUnusedSplitAreRead() {
+        val status =
+            table(
+                "OM TIER: ON [OK]\nmain=SF5/TRIPLESHARED:0x1B/CR5/-9dBm\nsides=1 tx=main mctx=main txch=1\n" +
+                    "1:SF6/MESHTASTIC:0x2B/22dBm\nMC SPLIT 5-8(no tier)",
+            )
+        assertTrue(status.txOnMain)
+        assertEquals(0, status.txSlot)
+        assertEquals(0, status.meshCoreTx)
+        assertEquals(5, status.main.codingRate)
+        assertEquals(-9, status.main.powerDbm)
+        assertNull(status.sides[0].codingRate)
+        assertEquals(22, status.sides[0].powerDbm)
+        assertEquals(false, status.relays.getValue(NexusTierNetwork.MESHCORE).active)
+    }
+
+    @Test
+    fun anOxiMeshTableThatIsOffOrRejectedKeepsItsState() {
+        val off = table("OM TIER: OFF\nmain=SF11/NONE:0x00\nsides=0 tx=0 txch=0")
+        assertEquals(false, off.enabled)
+        assertNull(off.verdict)
+        val bad =
+            table(
+                "OM TIER: ON [SF spread must be <= 4]\nmain=SF7/MESHTASTIC:0x2B\nsides=1 tx=1 txch=0\n1:SF12/RNODE:0x12",
+            )
+        assertEquals("SF spread must be <= 4", bad.verdict)
+        assertNull(parseNexusTierStatus("OM TIER: OFF (side detectors cleared; main LoRa config unchanged)."))
+        assertNull(parseNexusTierStatus("OM TIER: ON [OK]\nmain=SF5/RNODE:0x12\nsides=2 tx=1 txch=0\n1:SF6/RNODE:0x12"))
+    }
+
+    @Test
+    fun aFullMessageIsMarkedAsPossiblyCut() {
+        val full =
+            "🔴 OM TIER: ON [OK]\nmain=SF5/TRIPLESHARED:0x12/CR12/22dBm\nsides=3 tx=main mctx=3 txch=1\n" +
+                "1:SF6/MESHTASTIC:0x2B/CR12/22dBm\n2:SF7/MESHTASTIC:0x2B/CR12/22dBm\n3:SF8/MESHCORE:0x12/CR12/22dBm\n" +
+                "MT BRIDGE 6-7\nMC BRIDGE 5-8"
+        assertTrue(full.encodeToByteArray().size > 199)
+        val status = table(full.encodeToByteArray().copyOf(199).decodeToString())
+        assertTrue(status.cut)
+        assertEquals(3, status.sides.size)
+        assertNull(status.relays[NexusTierNetwork.MESHCORE])
+    }
+
+    @Test
+    fun oxiMeshChannelOverridesAreReadAndMissingOnesCounted() {
+        val read = parseNexusTierOverrides("OM TIER: TXCHANNEL 2\nch1(Madrid)=SF7\nch3(?)=SF6")
+        assertEquals(listOf(1, 3), read?.entries?.map { it.channel })
+        assertEquals(0, read?.unread)
+        assertEquals(1, parseNexusTierOverrides("OM TIER: TXCHANNEL 2\nch1(Madrid)=SF7\nch3(Va")?.unread)
+    }
+
+    @Test
+    fun oxiMeshTierCommands() {
+        assertEquals("SAVE", NexusTierCommands.SAVE)
+        assertEquals("TIER CR MAIN 12", NexusTierCommands.codingRate(0, 12))
+        assertEquals("TIER CR 3 OFF", NexusTierCommands.codingRate(3, null))
+        assertEquals("TIER PWR 2 -9", NexusTierCommands.power(2, -9))
+        assertEquals("TIER MCTX MAIN", NexusTierCommands.meshCoreTx(0))
+        assertEquals("TIER MCTX AUTO", NexusTierCommands.meshCoreTx(null))
+        val split = NexusTierCommands.relay(NexusTierNetwork.MESHTASTIC, NexusTierRelayMode.SPLIT, 6, 7)
+        assertEquals("TIER SPLIT MT 6 7", split)
+        assertEquals("TIER SPLIT MC OFF", NexusTierCommands.relayOff(NexusTierNetwork.MESHCORE))
     }
 }

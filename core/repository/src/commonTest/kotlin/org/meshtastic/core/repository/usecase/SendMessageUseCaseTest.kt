@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.repository.usecase
 
 import dev.mokkery.MockMode
@@ -31,13 +48,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.core.model.ContactKey
 import org.meshtastic.core.model.DataPacket
+import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.repository.MessageQueue
+import org.meshtastic.core.repository.PacketQueueRejectedException
 import org.meshtastic.core.repository.PacketRepository
 import org.meshtastic.core.repository.PersistedPacketId
 import org.meshtastic.core.repository.PlatformAnalytics
 import org.meshtastic.core.testing.FakeAppPreferences
+import org.meshtastic.core.testing.FakeCommandSender
 import org.meshtastic.core.testing.FakeNodeRepository
 import org.meshtastic.core.testing.FakeRadioController
 import org.meshtastic.proto.Config
@@ -56,6 +76,7 @@ class SendMessageUseCaseTest {
     private lateinit var appPreferences: FakeAppPreferences
     private lateinit var messageQueue: MessageQueue
     private lateinit var analytics: PlatformAnalytics
+    private lateinit var commandSender: FakeCommandSender
     private lateinit var useCase: SendMessageUseCase
 
     @BeforeTest
@@ -66,6 +87,7 @@ class SendMessageUseCaseTest {
         appPreferences = FakeAppPreferences()
         messageQueue = mock(MockMode.autofill)
         analytics = mock(MockMode.autofill)
+        commandSender = FakeCommandSender()
         everySuspend { packetRepository.savePacket(any(), any(), any(), any(), any(), any()) } returns
             PersistedPacketId(myNodeNum = 1, uuid = 10L)
         everySuspend { messageQueue.enqueue(any()) } returns Unit
@@ -78,6 +100,7 @@ class SendMessageUseCaseTest {
                 homoglyphEncodingPrefs = appPreferences.homoglyph,
                 messageQueue = messageQueue,
                 analytics = analytics,
+                commandSender = commandSender,
             )
     }
 
@@ -422,5 +445,44 @@ class SendMessageUseCaseTest {
         // Assert — PKI DMs should not trigger legacy favoriting (that's only for channel==null)
         radioController.sentSharedContacts.size shouldBe 0
         radioController.favoritedNodes.size shouldBe 0
+    }
+
+    @Test
+    fun `a password command goes to the own node only and is stored without the password`() = runTest {
+        nodeRepository.setOurNode(Node(num = 1, user = User.Builder().also { wb -> wb.id = "!1234" }.build()))
+        var savedPacket: DataPacket? = null
+        everySuspend { packetRepository.savePacket(any(), any(), any(), any(), any(), any()) } calls
+            { call ->
+                savedPacket = call.arg<DataPacket>(2)
+                PersistedPacketId(myNodeNum = 1, uuid = 10L)
+            }
+
+        val outcome = useCase("/nexus-local JC ADMIN PW hunter2", "2${NodeAddress.ID_BROADCAST}", null)
+
+        val sent = commandSender.sentPackets.single()
+        sent.to shouldBe "!1234"
+        sent.channel shouldBe 2
+        sent.text shouldBe "/nexus-local JC ADMIN PW hunter2"
+        savedPacket?.id shouldBe sent.id
+        savedPacket?.text?.contains("hunter2") shouldBe false
+        // A queued row would be sent again from the database, mask and all.
+        savedPacket?.status shouldBe MessageStatus.DELIVERED
+        assertIs<SendMessageOutcome.Queued>(outcome)
+        verifySuspend(VerifyMode.not) { messageQueue.enqueue(any()) }
+    }
+
+    @Test
+    fun `a password command that cannot be sent now is refused and leaves nothing behind`() = runTest {
+        // Without our own node there is no address that keeps it off the air.
+        useCase("/nexus-local JC ADMIN PW hunter2", "2${NodeAddress.ID_BROADCAST}", null) shouldBe
+            SendMessageOutcome.Refused
+
+        nodeRepository.setOurNode(Node(num = 1, user = User.Builder().also { wb -> wb.id = "!1234" }.build()))
+        commandSender.sendDataFailure = PacketQueueRejectedException("Data packet")
+        useCase("/nexus-local JC ADMIN PW hunter2", "2${NodeAddress.ID_BROADCAST}", null) shouldBe
+            SendMessageOutcome.Refused
+
+        verifySuspend(VerifyMode.not) { packetRepository.savePacket(any(), any(), any(), any(), any(), any()) }
+        verifySuspend(VerifyMode.not) { messageQueue.enqueue(any()) }
     }
 }

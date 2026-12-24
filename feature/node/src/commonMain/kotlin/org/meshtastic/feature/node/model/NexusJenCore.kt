@@ -19,8 +19,10 @@
 package org.meshtastic.feature.node.model
 
 /**
- * A node's `JENCORE STATUS`: the MeshCore side of the firmware. [hybrid] is the firmware's own text for the hybrid RX
- * syncword (`ON (0x14B4)`, `OFF (...)`, or `N/A` on a radio without it).
+ * A node's `JENCORE STATUS`: the MeshCore side of the firmware (JenCore on Nexus, OxiCore on OxiMesh). [hybrid] is the
+ * firmware's own text for the hybrid RX syncword (`ON (0x14B4)`, `OFF (...)`, or `N/A` on a radio without it). [bridge]
+ * is whether MeshCore texts, DMs and nodes reach the Meshtastic app; null on Nexus, which has no such switch and always
+ * bridges.
  */
 data class JenCoreStatus(
     val enabled: Boolean,
@@ -39,6 +41,7 @@ data class JenCoreStatus(
     val blockTrace: Boolean,
     val blockPing: Boolean,
     val blockDiscovery: Boolean,
+    val bridge: Boolean? = null,
 ) {
     /** Whether the hybrid syncword is on, or null when this radio has none to switch. */
     val hybridOn: Boolean?
@@ -59,6 +62,16 @@ data class JenCoreIdentity(val id: String, val nodeType: Int, val name: String, 
 /** A node's `JENCORE FLOODMAX`: the hop limits for general, unscoped and advert floods. */
 data class JenCoreFloodLimits(val general: Int, val unscoped: Int, val advert: Int)
 
+/** What an OxiMesh node's adverts say it is; `AUTO` follows the Meshtastic role. */
+enum class JenCoreAdvertType {
+    AUTO,
+    COMPANION,
+    REPEATER,
+}
+
+/** Whether an OxiMesh node's adverts name its firmware, and [firmware] as they would name it. */
+data class JenCoreAdvertTag(val on: Boolean, val firmware: String?)
+
 /** One node's newest answer of one kind. */
 data class JenCoreReading<T>(val senderNum: Int, val senderName: String, val value: T, val time: Long)
 
@@ -68,23 +81,29 @@ const val JENCORE_MAX_ADVERT_MINUTES = 10_080
 const val JENCORE_MAX_NAME_BYTES = 31
 val JENCORE_PATH_SIZES = 1..3
 
-private const val LABEL = "JT JENCORE:"
+/** Nexus and older OxiMesh say `JENCORE`, newer OxiMesh says `OXICORE`. */
+private val LABEL = Regex("JT (?:JENCORE|OXICORE):")
 private const val NONE = "none"
 
 private val STATUS =
     Regex(
-        """^(ON|OFF) relay=(ON|OFF) path=(\d)B reg=(\d+)\s+adv=(\d+)/(\d+)min hybrid=(.+?)\s+""" +
+        """^(ON|OFF) relay=(ON|OFF) path=(\d)B reg=(\d+)\s+adv=(\d+)/(\d+)min hybrid=(.+?)(?: bridge=(ON|OFF))?\s+""" +
             """rx=(\d+) dup=(\d+) tx=(\d+) contacts=(\d+)\s+name=(.*) alert=(ON|OFF) block=t([01])p([01])d([01])""",
     )
 private val REGIONS = Regex("""^regions=(\d+) home=(.+?) unscoped=(ON|OFF)(?: \| (.*))?$""")
 private val IDENTITY = Regex("""^id=([0-9a-f]{8}) type=(\d+) name=(.*)\s+pub=([0-9a-f]{64})$""")
+private val ADVERT_TYPE = Regex("""^AdvType = (AUTO|COMPANION|REPEATER)\b.*$""")
+private val ADVERT_TAG = Regex("""^AdvTag = (ON|OFF)(?: \(0x[0-9A-Fa-f]+: (.+) in the adverts\))?$""")
 private val FLOOD = Regex("""^flood_max=(\d+) unscoped=(\d+) advert=(\d+)$""")
 
-/** What follows `JT JENCORE:` in [reply], over as many lines as the reply has, or null when it has no such label. */
-private fun jenCoreText(reply: String): String? {
+/**
+ * What follows the `JT JENCORE:` or `JT OXICORE:` label in [reply], over as many lines as the reply has, or null when
+ * it has no such label.
+ */
+internal fun jenCoreText(reply: String): String? {
     val text = reply.withNexusTag()
-    val at = text.indexOf(LABEL)
-    return if (at < 0) null else text.substring(at + LABEL.length).trim()
+    val label = LABEL.find(text) ?: return null
+    return text.substring(label.range.last + 1).trim()
 }
 
 private fun on(text: String) = text == "ON"
@@ -101,6 +120,7 @@ fun parseJenCoreStatus(reply: String): JenCoreStatus? {
         advertLocalMinutes = groups[at++].toInt(),
         advertFloodMinutes = groups[at++].toInt(),
         hybrid = groups[at++].trim(),
+        bridge = groups[at++].ifEmpty { null }?.let(::on),
         received = groups[at++].toLong(),
         duplicates = groups[at++].toLong(),
         relayed = groups[at++].toLong(),
@@ -144,7 +164,16 @@ fun parseJenCoreFloodLimits(reply: String): JenCoreFloodLimits? {
     return JenCoreFloodLimits(groups[1].toInt(), groups[2].toInt(), groups[3].toInt())
 }
 
-private val JENCORE_WORDS = setOf("JENCORE", "JC", "MC", "JEN_CORE", "MESHCORE", "MCORE")
+/** The advert type in a `JENCORE ADVTYPE` reply, or null for anything else. */
+fun parseJenCoreAdvertType(reply: String): JenCoreAdvertType? =
+    jenCoreText(reply)?.let { ADVERT_TYPE.matchEntire(it) }?.let { JenCoreAdvertType.valueOf(it.groupValues[1]) }
+
+/** The firmware tag setting in a `JENCORE ADVTAG` reply, or null for anything else. */
+fun parseJenCoreAdvertTag(reply: String): JenCoreAdvertTag? = jenCoreText(reply)
+    ?.let { ADVERT_TAG.matchEntire(it) }
+    ?.let { JenCoreAdvertTag(on(it.groupValues[1]), it.groupValues[2].ifEmpty { null }) }
+
+private val JENCORE_WORDS = setOf("JENCORE", "JC", "OC", "MC", "JEN_CORE", "MESHCORE", "MCORE")
 
 /** The `JENCORE` commands aimed at [target] with whatever came back, newest first. */
 fun jenCoreExchanges(exchanges: List<NexusExchange>, target: NexusTarget): List<NexusExchange> = exchanges.filter {
@@ -169,7 +198,8 @@ fun <T : Any> jenCoreReadings(
 /**
  * What to read again after [command] changed something, so the screen shows what the node now holds: the region list
  * after a region command, the hop limits after `FLOODMAX`, the status after everything else that the status carries.
- * Null for commands whose effect no reading shows (saving, adverts sent now, channels) and for the reads themselves.
+ * Null for commands whose effect no reading shows (saving, adverts sent now, channels), for those whose own reply is
+ * the reading (`ADVTYPE`, `ADVTAG`), and for the reads themselves.
  */
 fun jenCoreRefreshFor(command: String): String? {
     val words = command.trim().uppercase().split(' ').filter { it.isNotEmpty() }
@@ -178,9 +208,11 @@ fun jenCoreRefreshFor(command: String): String? {
         words.firstOrNull() != "JENCORE" -> null
         words.size == 2 && (sub == "ON" || sub == "OFF") -> JenCoreCommands.STATUS
         words.size < CHANGE_WORDS -> null
+        sub in setOf("ADMIN", "GUEST", "READONLY") -> JenCoreAccessCommands.ACCESS
+        sub == "ROOM" -> JenCoreAccessCommands.ROOM.takeIf { words[2] != "ADVERT" }
         sub == "REGION" -> JenCoreCommands.REGIONS.takeIf { words[2] != "STATUS" }
         sub == "FLOODMAX" -> JenCoreCommands.FLOOD
-        sub == "CHANNELS" -> null
+        sub in setOf("CHANNELS", "ADVTYPE", "ADVTAG") -> null
         sub == "ADVERT" -> JenCoreCommands.STATUS.takeIf { words[2] == "INTERVAL" }
         else -> JenCoreCommands.STATUS
     }
@@ -206,6 +238,8 @@ object JenCoreCommands {
     const val REGIONS = "JENCORE REGION STATUS"
     const val FLOOD = "JENCORE FLOODMAX"
     const val STATS = "JENCORE STATS"
+    const val ADVERT_TYPE = "JENCORE ADVTYPE"
+    const val ADVERT_TAG = "JENCORE ADVTAG"
     const val REGIONS_OFF = "JENCORE REGION OFF"
     const val NAME_OFF = "JENCORE NAME OFF"
     const val CHANNELS_SEED = "JENCORE CHANNELS"
@@ -218,6 +252,13 @@ object JenCoreCommands {
     fun enabled(on: Boolean) = "JENCORE ${onOff(on)}"
 
     fun relay(on: Boolean) = "JENCORE RELAY ${onOff(on)}"
+
+    /** OxiMesh only, like [advertType] and [advertTag]. */
+    fun bridge(on: Boolean) = "JENCORE BRIDGE ${onOff(on)}"
+
+    fun advertType(type: JenCoreAdvertType) = "$ADVERT_TYPE ${type.name}"
+
+    fun advertTag(on: Boolean) = "$ADVERT_TAG ${onOff(on)}"
 
     fun hybrid(on: Boolean) = "JENCORE HYBRID ${onOff(on)}"
 

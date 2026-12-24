@@ -66,6 +66,8 @@ import org.meshtastic.core.resources.discovery_local_mesh
 import org.meshtastic.core.resources.fr_HT
 import org.meshtastic.core.resources.help_and_documentation
 import org.meshtastic.core.resources.info
+import org.meshtastic.core.resources.mqtt_bridge
+import org.meshtastic.core.resources.mqtt_bridge_summary
 import org.meshtastic.core.resources.node_layout_section_title
 import org.meshtastic.core.resources.preferences_language
 import org.meshtastic.core.resources.preferences_system_default
@@ -79,6 +81,7 @@ import org.meshtastic.core.resources.zh_TW
 import org.meshtastic.core.ui.component.ListItem
 import org.meshtastic.core.ui.component.MeshtasticDialog
 import org.meshtastic.core.ui.icon.ChevronRight
+import org.meshtastic.core.ui.icon.CloudUpload
 import org.meshtastic.core.ui.icon.Device
 import org.meshtastic.core.ui.icon.Distance
 import org.meshtastic.core.ui.icon.FormatPaint
@@ -89,9 +92,13 @@ import org.meshtastic.core.ui.icon.List
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.PermScanWifi
 import org.meshtastic.core.ui.icon.Wifi
+import org.meshtastic.core.ui.theme.AppPalette
+import org.meshtastic.core.ui.theme.isDarkTheme
 import org.meshtastic.core.ui.util.rememberNotificationPermissionState
 import org.meshtastic.feature.settings.component.AppVersionRows
 import org.meshtastic.feature.settings.component.CacheLimitPreference
+import org.meshtastic.feature.settings.component.ColorThemePickerDialog
+import org.meshtastic.feature.settings.component.ColorThemeRow
 import org.meshtastic.feature.settings.component.ExpressiveSection
 import org.meshtastic.feature.settings.component.FullMessageTimestampsSetting
 import org.meshtastic.feature.settings.component.HomoglyphSetting
@@ -151,6 +158,17 @@ fun DesktopSettingsScreen(
         ThemePickerDialog(
             onClickTheme = { settingsViewModel.setTheme(it) },
             onDismiss = { showThemePickerDialog = false },
+        )
+    }
+    val themeMode by settingsViewModel.theme.collectAsStateWithLifecycle()
+    val colorTheme = AppPalette.fromId(settingsViewModel.colorTheme.collectAsStateWithLifecycle().value)
+    var showColorThemePicker by remember { mutableStateOf(false) }
+    if (showColorThemePicker) {
+        ColorThemePickerDialog(
+            current = colorTheme,
+            dark = isDarkTheme(themeMode),
+            onPick = settingsViewModel::setColorTheme,
+            onDismiss = { showColorThemePicker = false },
         )
     }
 
@@ -217,6 +235,12 @@ fun DesktopSettingsScreen(
                         showThemePickerDialog = true
                     }
 
+                    ColorThemeRow(
+                        current = colorTheme,
+                        dynamicActive = false,
+                        onClick = { showColorThemePicker = true },
+                    )
+
                     ListItem(
                         text = stringResource(Res.string.preferences_language),
                         leadingIcon = MeshtasticIcons.Language,
@@ -275,6 +299,16 @@ fun DesktopSettingsScreen(
                         ) {
                             onNavigate(DiscoveryRoute.DiscoveryGraph)
                         }
+                    }
+                }
+
+                ExpressiveSection(title = stringResource(Res.string.mqtt_bridge)) {
+                    ListItem(
+                        text = stringResource(Res.string.mqtt_bridge),
+                        supportingText = stringResource(Res.string.mqtt_bridge_summary),
+                        leadingIcon = MeshtasticIcons.CloudUpload,
+                    ) {
+                        onNavigate(SettingsRoute.MqttBridge)
                     }
                 }
 

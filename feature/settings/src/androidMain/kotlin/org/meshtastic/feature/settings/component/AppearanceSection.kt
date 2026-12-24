@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.feature.settings.component
 
 import android.content.Intent
@@ -38,6 +55,7 @@ import org.meshtastic.core.ui.icon.Distance
 import org.meshtastic.core.ui.icon.FormatPaint
 import org.meshtastic.core.ui.icon.Language
 import org.meshtastic.core.ui.icon.MeshtasticIcons
+import org.meshtastic.core.ui.theme.AppPalette
 import org.meshtastic.core.ui.theme.AppTheme
 
 /** Section for app appearance settings like language and theme. */
@@ -47,6 +65,9 @@ internal fun ColumnScope.AppearanceSettingsContent(
     onShowFullMessageTimestampsChange: (Boolean) -> Unit,
     onShowLanguagePicker: () -> Unit,
     onShowThemePicker: () -> Unit,
+    colorTheme: AppPalette,
+    dynamicColors: Boolean,
+    onShowColorThemePicker: () -> Unit,
     unitsSummary: String,
     onShowUnitsPicker: () -> Unit,
 ) {
@@ -80,6 +101,8 @@ internal fun ColumnScope.AppearanceSettingsContent(
         onShowThemePicker()
     }
 
+    ColorThemeRow(current = colorTheme, dynamicActive = dynamicColors, onClick = onShowColorThemePicker)
+
     ListItem(
         text = stringResource(Res.string.units),
         supportingText = unitsSummary,
@@ -105,6 +128,9 @@ fun AppearanceSectionPreview() {
                 onShowFullMessageTimestampsChange = {},
                 onShowLanguagePicker = {},
                 onShowThemePicker = {},
+                colorTheme = AppPalette.JENTASTIC,
+                dynamicColors = false,
+                onShowColorThemePicker = {},
                 unitsSummary = "System default",
                 onShowUnitsPicker = {},
             )

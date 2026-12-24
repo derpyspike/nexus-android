@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.ui.icon
 
 import androidx.compose.runtime.Composable
@@ -31,6 +48,7 @@ import org.meshtastic.core.resources.ic_info
 import org.meshtastic.core.resources.ic_language
 import org.meshtastic.core.resources.ic_list
 import org.meshtastic.core.resources.ic_notifications
+import org.meshtastic.core.resources.ic_palette
 import org.meshtastic.core.resources.ic_perm_scan_wifi
 import org.meshtastic.core.resources.ic_sensors
 import org.meshtastic.core.resources.ic_settings
@@ -49,6 +67,8 @@ val MeshtasticIcons.CleaningServices: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_cleaning_services)
 val MeshtasticIcons.FormatPaint: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_format_paint)
+val MeshtasticIcons.Palette: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_palette)
 val MeshtasticIcons.Language: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_language)
 val MeshtasticIcons.WavingHand: ImageVector

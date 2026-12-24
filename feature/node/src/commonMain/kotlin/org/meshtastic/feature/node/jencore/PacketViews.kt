@@ -104,7 +104,6 @@ internal fun JenCorePacketRow.toText(names: MeshCoreHashNames): String = toNode?
 private const val DESTINATION_CHARS = 8
 private const val HEX_RADIX = 16
 
-@Composable
 internal fun protocolShort(source: PacketSource): String = when (source) {
     PacketSource.MESHTASTIC -> "MT"
     PacketSource.MESHCORE -> "MC"

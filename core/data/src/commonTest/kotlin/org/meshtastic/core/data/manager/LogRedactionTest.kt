@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.data.manager
 
 import okio.ByteString
@@ -512,5 +529,28 @@ class LogRedactionTest {
         assertEquals(ByteString.EMPTY, beacon.broadcast_offer_channel!!.psk)
         assertEquals("Offer", beacon.broadcast_offer_channel!!.name)
         assertEquals("hello", beacon.broadcast_message)
+    }
+
+    @Test
+    fun `a password in a Nexus command is masked and other texts stay`() {
+        fun logged(text: String) = MeshPacket.Builder()
+            .also { p ->
+                p.decoded =
+                    Data.Builder()
+                        .also {
+                            it.portnum = PortNum.TEXT_MESSAGE_APP
+                            it.payload = text.encodeUtf8()
+                        }
+                        .build()
+            }
+            .build()
+            .redactedForLog()
+            .decoded!!
+            .payload
+            .utf8()
+
+        assertTrue("hunter2" !in logged("/nexus-local JC ADMIN PW hunter2"))
+        assertTrue("hunter2" !in logged("/nexus-device !a1b2c3d4 JC ROOM PW hunter2"))
+        assertEquals("hello PW hunter2", logged("hello PW hunter2"))
     }
 }

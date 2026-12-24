@@ -255,10 +255,8 @@ private fun ContactDetails(
         if (admin || chat) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (chat) {
-                    onMessage?.let { message ->
-                        OutlinedButton(onClick = { message(contact) }) {
-                            Text(stringResource(Res.string.companion_message))
-                        }
+                    OutlinedButton(onClick = { onMessage(contact) }) {
+                        Text(stringResource(Res.string.companion_message))
                     }
                 }
                 if (admin) {

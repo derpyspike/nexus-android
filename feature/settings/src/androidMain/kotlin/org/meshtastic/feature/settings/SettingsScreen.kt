@@ -79,11 +79,14 @@ import org.meshtastic.core.resources.export_configuration
 import org.meshtastic.core.resources.filter_settings
 import org.meshtastic.core.resources.help_and_documentation
 import org.meshtastic.core.resources.import_configuration
+import org.meshtastic.core.resources.mqtt_bridge
+import org.meshtastic.core.resources.mqtt_bridge_summary
 import org.meshtastic.core.resources.node_layout_section_title
 import org.meshtastic.core.resources.preferences_language
 import org.meshtastic.core.resources.wifi_devices
 import org.meshtastic.core.ui.component.ListItem
 import org.meshtastic.core.ui.component.MeshtasticDialog
+import org.meshtastic.core.ui.icon.CloudUpload
 import org.meshtastic.core.ui.icon.Device
 import org.meshtastic.core.ui.icon.FilterList
 import org.meshtastic.core.ui.icon.HelpOutline
@@ -91,9 +94,13 @@ import org.meshtastic.core.ui.icon.List
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.SettingsRemote
 import org.meshtastic.core.ui.icon.Wifi
+import org.meshtastic.core.ui.theme.AppPalette
+import org.meshtastic.core.ui.theme.MODE_DYNAMIC
+import org.meshtastic.core.ui.theme.isDarkTheme
 import org.meshtastic.core.ui.util.isBluetoothSupported
 import org.meshtastic.feature.settings.component.AppInfoSection
 import org.meshtastic.feature.settings.component.AppearanceSettingsContent
+import org.meshtastic.feature.settings.component.ColorThemePickerDialog
 import org.meshtastic.feature.settings.component.ExpressiveSection
 import org.meshtastic.feature.settings.component.NexusChannelSetting
 import org.meshtastic.feature.settings.component.PermissionsSettingsContent
@@ -227,6 +234,17 @@ fun SettingsScreen(
             onDismiss = { showThemePickerDialog = false },
         )
     }
+    val themeMode by settingsViewModel.theme.collectAsStateWithLifecycle()
+    val colorTheme = AppPalette.fromId(settingsViewModel.colorTheme.collectAsStateWithLifecycle().value)
+    var showColorThemePicker by rememberSaveable { mutableStateOf(false) }
+    if (showColorThemePicker) {
+        ColorThemePickerDialog(
+            current = colorTheme,
+            dark = isDarkTheme(themeMode),
+            onPick = settingsViewModel::setColorTheme,
+            onDismiss = { showColorThemePicker = false },
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -319,6 +337,9 @@ fun SettingsScreen(
                         onShowFullMessageTimestampsChange = settingsViewModel::setShowFullMessageTimestamps,
                         onShowLanguagePicker = { showLanguagePickerDialog = true },
                         onShowThemePicker = { showThemePickerDialog = true },
+                        colorTheme = colorTheme,
+                        dynamicColors = themeMode == MODE_DYNAMIC,
+                        onShowColorThemePicker = { showColorThemePicker = true },
                         unitsSummary = stringResource(UnitsOption.entries.first { it.override == unitsOverride }.label),
                         onShowUnitsPicker = { showUnitsPickerDialog = true },
                     )
@@ -347,6 +368,13 @@ fun SettingsScreen(
                         leadingIcon = MeshtasticIcons.FilterList,
                     ) {
                         onNavigate(SettingsRoute.FilterSettings)
+                    }
+                    ListItem(
+                        text = stringResource(Res.string.mqtt_bridge),
+                        supportingText = stringResource(Res.string.mqtt_bridge_summary),
+                        leadingIcon = MeshtasticIcons.CloudUpload,
+                    ) {
+                        onNavigate(SettingsRoute.MqttBridge)
                     }
                     if (appFunctionsAvailable) {
                         ListItem(

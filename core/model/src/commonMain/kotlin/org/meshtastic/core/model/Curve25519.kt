@@ -18,6 +18,8 @@
 
 package org.meshtastic.core.model
 
+import okio.ByteString.Companion.toByteString
+
 /**
  * The Curve25519 arithmetic MeshCore identities need, in plain Kotlin for common code: an Ed25519 public key from a
  * private key, and MeshCore's key exchange (the peer's Ed25519 key turned into a Montgomery `u`, then X25519).
@@ -488,7 +490,7 @@ internal object Curve25519 {
         return packPoint(p).contentEquals(signature.copyOfRange(0, 32))
     }
 
-    private fun sha512(bytes: ByteArray): ByteArray = okio.ByteString.of(*bytes).sha512().toByteArray()
+    private fun sha512(bytes: ByteArray): ByteArray = bytes.toByteString().sha512().toByteArray()
 
     /** True when every byte is zero, which a key exchange with a broken or hostile public key can produce. */
     fun isAllZero(bytes: ByteArray): Boolean = bytes.fold(0) { acc, b -> acc or b.toInt() } == 0

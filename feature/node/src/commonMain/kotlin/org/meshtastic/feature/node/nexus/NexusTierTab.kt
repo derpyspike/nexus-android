@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,6 +53,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.nexus_tier_actions
 import org.meshtastic.core.resources.nexus_tier_clear
 import org.meshtastic.core.resources.nexus_tier_clear_text
+import org.meshtastic.core.resources.nexus_tier_cut
 import org.meshtastic.core.resources.nexus_tier_detectors
 import org.meshtastic.core.resources.nexus_tier_empty
 import org.meshtastic.core.resources.nexus_tier_load
@@ -65,6 +67,14 @@ import org.meshtastic.core.resources.nexus_tier_preset_eu868
 import org.meshtastic.core.resources.nexus_tier_preset_eu868_text
 import org.meshtastic.core.resources.nexus_tier_preset_madrid
 import org.meshtastic.core.resources.nexus_tier_preset_madrid_text
+import org.meshtastic.core.resources.nexus_tier_preset_madtest1
+import org.meshtastic.core.resources.nexus_tier_preset_madtest1_text
+import org.meshtastic.core.resources.nexus_tier_preset_madtest2
+import org.meshtastic.core.resources.nexus_tier_preset_madtest2_text
+import org.meshtastic.core.resources.nexus_tier_preset_madtest3
+import org.meshtastic.core.resources.nexus_tier_preset_madtest3_text
+import org.meshtastic.core.resources.nexus_tier_preset_madtest4
+import org.meshtastic.core.resources.nexus_tier_preset_madtest4_text
 import org.meshtastic.core.resources.nexus_tier_presets
 import org.meshtastic.core.resources.nexus_tier_proto_double
 import org.meshtastic.core.resources.nexus_tier_proto_meshcore
@@ -118,6 +128,10 @@ private val NexusTierPreset.titleRes: StringResource
             NexusTierPreset.MADRID -> Res.string.nexus_tier_preset_madrid
             NexusTierPreset.CATALONIA -> Res.string.nexus_tier_preset_cat
             NexusTierPreset.EU868 -> Res.string.nexus_tier_preset_eu868
+            NexusTierPreset.MADTEST1 -> Res.string.nexus_tier_preset_madtest1
+            NexusTierPreset.MADTEST2 -> Res.string.nexus_tier_preset_madtest2
+            NexusTierPreset.MADTEST3 -> Res.string.nexus_tier_preset_madtest3
+            NexusTierPreset.MADTEST4 -> Res.string.nexus_tier_preset_madtest4
         }
 
 private val NexusTierPreset.textRes: StringResource
@@ -126,6 +140,10 @@ private val NexusTierPreset.textRes: StringResource
             NexusTierPreset.MADRID -> Res.string.nexus_tier_preset_madrid_text
             NexusTierPreset.CATALONIA -> Res.string.nexus_tier_preset_cat_text
             NexusTierPreset.EU868 -> Res.string.nexus_tier_preset_eu868_text
+            NexusTierPreset.MADTEST1 -> Res.string.nexus_tier_preset_madtest1_text
+            NexusTierPreset.MADTEST2 -> Res.string.nexus_tier_preset_madtest2_text
+            NexusTierPreset.MADTEST3 -> Res.string.nexus_tier_preset_madtest3_text
+            NexusTierPreset.MADTEST4 -> Res.string.nexus_tier_preset_madtest4_text
         }
 
 /**
@@ -154,7 +172,13 @@ internal fun LazyListScope.nexusTierItems(
         )
     }
     item(key = "tier-tx") { NexusTierTransmitCard(reference, state.tierOverrides, ready, onRead, onCommand) }
-    item(key = "tier-presets") { TierPresetsCard(ready = ready, onCommand = onCommand) }
+    if (reference != null && reference.extended && reference.enabled) {
+        item(key = "tier-mctx") { NexusTierMeshCoreCard(reference, ready, onCommand) }
+        item(key = "tier-relay") { NexusTierRelayCard(reference, ready, onCommand) }
+    }
+    item(key = "tier-presets") {
+        TierPresetsCard(oxiMesh = reference?.extended == true, ready = ready, onCommand = onCommand)
+    }
     item(key = "tier-whole") { TierWholeTableCard(ready = ready, onCommand = onCommand) }
     if (state.exchanges.isNotEmpty()) item(key = "tier-replies") { NexusRepliesSection(state.exchanges) }
 }
@@ -169,9 +193,10 @@ private fun StatePill(enabled: Boolean) {
     )
 }
 
-/** What the firmware's own check said about the table: valid, or its reason in red. */
+/** What the firmware's own check said about the table: valid, or its reason in red; and whether the reply was cut. */
 @Composable
 private fun VerdictLine(status: NexusTierStatus) {
+    if (status.cut) NexusNote(stringResource(Res.string.nexus_tier_cut), error = true)
     val verdict = status.verdict ?: return
     Text(
         text =
@@ -211,7 +236,7 @@ private fun TierTableCard(
                         stringResource(Res.string.nexus_tier_side, slot)
                     },
                     detector = if (slot == 0) reference?.main else reference?.sides?.getOrNull(slot - 1),
-                    transmits = slot > 0 && reference?.txSlot == slot,
+                    transmits = if (slot == 0) reference?.txOnMain == true else reference?.txSlot == slot,
                     known = reference != null,
                     expanded = open == slot,
                     onClick = { open = if (open == slot) NONE_OPEN else slot },
@@ -250,7 +275,7 @@ private fun TierReadingCard(reading: NexusTierReading) {
             NexusNote(stringResource(Res.string.nexus_tier_no_radio), error = true)
         } else {
             Column {
-                TierRow(stringResource(Res.string.nexus_tier_main), status.main, transmits = false, known = true)
+                TierRow(stringResource(Res.string.nexus_tier_main), status.main, status.txOnMain, known = true)
                 status.sides.forEachIndexed { index, side ->
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     TierRow(
@@ -272,6 +297,7 @@ private fun TierReadingCard(reading: NexusTierReading) {
 }
 
 @Composable
+@ReadOnlyComposable
 private fun protocolColors(protocol: NexusTierProtocol?): Pair<Color, Color> {
     val scheme = MaterialTheme.colorScheme
     return when (protocol) {
@@ -312,34 +338,15 @@ private fun TierRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(label, modifier = Modifier.width(LABEL_WIDTH.dp), style = MaterialTheme.typography.labelLarge)
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (detector == null) {
-                Text(
-                    text = stringResource(if (known) Res.string.nexus_tier_empty else Res.string.nexus_tier_not_read),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant,
-                )
-            } else {
-                val (container, content) = protocolColors(detector.protocol)
-                NexusPill("SF${detector.spreadingFactor}", scheme.surfaceVariant, scheme.onSurfaceVariant)
-                NexusPill(
-                    stringResource(detector.protocol.labelRes),
-                    container,
-                    content,
-                    Modifier.weight(1f, fill = false),
-                )
-                Text(
-                    formatNexusSyncword(detector.syncword),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontFamily = FontFamily.Monospace,
-                    color = scheme.onSurfaceVariant,
-                )
-                if (transmits) NexusPill(stringResource(Res.string.nexus_tier_tx), scheme.error, scheme.onError)
-            }
+        if (detector == null) {
+            Text(
+                text = stringResource(if (known) Res.string.nexus_tier_empty else Res.string.nexus_tier_not_read),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+            )
+        } else {
+            TierDetector(detector, transmits, Modifier.weight(1f))
         }
         if (onClick != null) {
             Icon(
@@ -356,25 +363,58 @@ private fun TierRow(
     }
 }
 
+/** What a detector listens for, and under it the coding rate and power of its own, when it has them. */
 @Composable
-private fun TierPresetsCard(ready: Boolean, onCommand: (NexusPendingCommand) -> Unit) {
+private fun TierDetector(detector: NexusTierDetector, transmits: Boolean, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val (container, content) = protocolColors(detector.protocol)
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NexusPill("SF${detector.spreadingFactor}", scheme.surfaceVariant, scheme.onSurfaceVariant)
+            NexusPill(
+                stringResource(detector.protocol.labelRes),
+                container,
+                content,
+                Modifier.weight(1f, fill = false),
+            )
+            Text(
+                formatNexusSyncword(detector.syncword),
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily.Monospace,
+                color = scheme.onSurfaceVariant,
+            )
+            if (transmits) NexusPill(stringResource(Res.string.nexus_tier_tx), scheme.error, scheme.onError)
+        }
+        val own = listOfNotNull(detector.codingRate?.let { "CR$it" }, detector.powerDbm?.let { "$it dBm" })
+        if (own.isNotEmpty()) NexusNote(own.joinToString(" · "))
+    }
+}
+
+/** [oxiMesh] adds the presets only that firmware has. */
+@Composable
+private fun TierPresetsCard(oxiMesh: Boolean, ready: Boolean, onCommand: (NexusPendingCommand) -> Unit) {
     val warning = stringResource(Res.string.nexus_tier_warn_preset)
     NexusConfigCard(title = stringResource(Res.string.nexus_tier_presets)) {
-        NexusTierPreset.entries.forEachIndexed { index, preset ->
-            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(preset.titleRes), style = MaterialTheme.typography.titleSmall)
-                    NexusNote(stringResource(preset.textRes))
-                }
-                FilledTonalButton(
-                    onClick = { onCommand(NexusPendingCommand(preset.command, listOf(warning))) },
-                    enabled = ready,
+        NexusTierPreset.entries
+            .filter { oxiMesh || !it.oxiMeshOnly }
+            .forEachIndexed { index, preset ->
+                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(stringResource(Res.string.nexus_tier_load))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(preset.titleRes), style = MaterialTheme.typography.titleSmall)
+                        NexusNote(stringResource(preset.textRes))
+                    }
+                    FilledTonalButton(
+                        onClick = { onCommand(NexusPendingCommand(preset.command, listOf(warning))) },
+                        enabled = ready,
+                    ) {
+                        Text(stringResource(Res.string.nexus_tier_load))
+                    }
                 }
             }
-        }
     }
 }
 

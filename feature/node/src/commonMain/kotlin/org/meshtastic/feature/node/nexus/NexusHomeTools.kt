@@ -50,10 +50,16 @@ import org.meshtastic.core.resources.nexus_report_firewall_stats_desc
 import org.meshtastic.core.resources.nexus_report_heap_desc
 import org.meshtastic.core.resources.nexus_report_hop_matrix_desc
 import org.meshtastic.core.resources.nexus_report_rl_buckets_desc
+import org.meshtastic.core.resources.nexus_scan
+import org.meshtastic.core.resources.nexus_scan_desc
+import org.meshtastic.core.resources.nexus_sleep
+import org.meshtastic.core.resources.nexus_sleep_desc
 import org.meshtastic.core.resources.nexus_tool_features
 import org.meshtastic.core.resources.nexus_tool_features_desc
 import org.meshtastic.core.resources.nexus_tool_firewall
 import org.meshtastic.core.resources.nexus_tool_firewall_desc
+import org.meshtastic.core.resources.nexus_tool_teledia
+import org.meshtastic.core.resources.nexus_tool_teledia_desc
 import org.meshtastic.core.resources.nexus_tool_tier
 import org.meshtastic.core.resources.nexus_tool_tier_desc
 import org.meshtastic.core.resources.send_later
@@ -63,6 +69,7 @@ import org.meshtastic.core.ui.icon.ChannelUtilization
 import org.meshtastic.core.ui.icon.Code
 import org.meshtastic.core.ui.icon.ConfigChannels
 import org.meshtastic.core.ui.icon.DataArray
+import org.meshtastic.core.ui.icon.DeviceSleep
 import org.meshtastic.core.ui.icon.Groups
 import org.meshtastic.core.ui.icon.HopCount
 import org.meshtastic.core.ui.icon.Layers
@@ -73,6 +80,7 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.NearMe
 import org.meshtastic.core.ui.icon.Nodes
 import org.meshtastic.core.ui.icon.PinDrop
+import org.meshtastic.core.ui.icon.Search
 import org.meshtastic.core.ui.icon.SecurityShield
 import org.meshtastic.core.ui.icon.ShieldCheck
 import org.meshtastic.core.ui.icon.Speed
@@ -110,6 +118,17 @@ private val CONFIGURE_TOOLS =
         HomeTool("tier", Res.string.nexus_tool_tier, Res.string.nexus_tool_tier_desc, { MeshtasticIcons.Layers }) {
             JenCoreRoute.NexusConfig(it, NexusConfigPage.TIER.name)
         },
+        HomeTool(
+            "teledia",
+            Res.string.nexus_tool_teledia,
+            Res.string.nexus_tool_teledia_desc,
+            { MeshtasticIcons.ChannelUtilization },
+        ) {
+            JenCoreRoute.NexusConfig(it, NexusConfigPage.TELEDIA.name)
+        },
+        HomeTool("sleep", Res.string.nexus_sleep, Res.string.nexus_sleep_desc, { MeshtasticIcons.DeviceSleep }) {
+            JenCoreRoute.NexusConfig(it, NexusConfigPage.SLEEP.name)
+        },
         HomeTool("jencore", Res.string.nexus_jc_title, Res.string.nexus_jc_desc, { MeshtasticIcons.MeshRadio }) {
             JenCoreRoute.NexusJenCore(it)
         },
@@ -137,6 +156,9 @@ private val MONITOR_TOOLS =
     listOf(
         HomeTool("fleet", Res.string.nexus_fleet_title, Res.string.nexus_fleet_desc, { MeshtasticIcons.MeshHub }) {
             JenCoreRoute.NexusFleet(it)
+        },
+        HomeTool("scan", Res.string.nexus_scan, Res.string.nexus_scan_desc, { MeshtasticIcons.Search }) {
+            JenCoreRoute.NexusConfig(it, NexusConfigPage.SCAN.name)
         },
         reportTool(NexusReportKind.FIREWALL_STATS, Res.string.nexus_report_firewall_stats_desc) {
             MeshtasticIcons.ShieldCheck

@@ -39,6 +39,7 @@ import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ApplicationCoroutineScope
 import org.meshtastic.core.common.di.ServiceScope
 import org.meshtastic.core.common.util.nowMillis
+import org.meshtastic.core.repository.CommandSender
 import org.meshtastic.core.repository.FirmwareUpdateStatusRepository
 import org.meshtastic.core.repository.HomoglyphPrefs
 import org.meshtastic.core.repository.MeshBeaconPrefs
@@ -80,6 +81,7 @@ class CoreRepositoryModule {
         @Provided homoglyphEncodingPrefs: HomoglyphPrefs,
         @Provided messageQueue: MessageQueue,
         @Provided analytics: PlatformAnalytics,
+        @Provided commandSender: CommandSender,
     ): SendMessageUseCase = SendMessageUseCaseImpl(
         nodeRepository,
         packetRepository,
@@ -87,6 +89,7 @@ class CoreRepositoryModule {
         homoglyphEncodingPrefs,
         messageQueue,
         analytics,
+        commandSender,
     )
 
     @Single

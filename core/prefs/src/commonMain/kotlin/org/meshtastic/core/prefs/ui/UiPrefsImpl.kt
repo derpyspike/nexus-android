@@ -80,6 +80,14 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
         scope.launch { dataStore.edit { it[KEY_THEME] = value } }
     }
 
+    // Eagerly, like the theme mode would want: the first frame should already have the chosen colours.
+    override val colorTheme: StateFlow<String> =
+        dataStore.data.map { it[KEY_COLOR_THEME] ?: "" }.stateIn(scope, SharingStarted.Eagerly, "")
+
+    override fun setColorTheme(id: String) {
+        scope.launch { dataStore.edit { it[KEY_COLOR_THEME] = id } }
+    }
+
     // Eagerly, unlike most prefs here: LocaleUnitsProvider folds this into every unit the app renders, so the window
     // in which a fresh process shows OS units to a user who overrode them should close as early as possible.
     override val unitsOverride: StateFlow<Int> =
@@ -501,6 +509,7 @@ class UiPrefsImpl(private val dataStore: UiDataStore, dispatchers: CoroutineDisp
 
         val KEY_APP_INTRO_COMPLETED = booleanPrefsKey("app_intro_completed")
         val KEY_THEME = intPrefsKey("theme")
+        val KEY_COLOR_THEME = stringPrefsKey("color-theme")
         private val KEY_UNITS_OVERRIDE = intPrefsKey("units_override")
         val KEY_LOCALE = stringPrefsKey("locale")
         val KEY_NODE_SORT = intPrefsKey("node-sort-option")

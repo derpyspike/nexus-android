@@ -102,7 +102,7 @@ data class NexusExchange(
                 }
 
     val isJenCore: Boolean
-        get() = command.startsWith("JC ", ignoreCase = true) || command.equals("JC", ignoreCase = true)
+        get() = command.substringBefore(' ').uppercase() in setOf("JC", "OC")
 }
 
 /** One line of a reply: a `key: value` pair the UI can lay out as a row, or free text. */

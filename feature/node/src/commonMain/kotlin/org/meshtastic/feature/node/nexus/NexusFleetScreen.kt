@@ -76,10 +76,6 @@ import org.meshtastic.feature.node.model.nexusFleetRows
 import org.meshtastic.feature.node.model.nexusRollCall
 
 private const val MS_PER_SECOND = 1000f
-private const val PERCENT = 100f
-private const val SECONDS_PER_DAY = 86_400L
-private const val SECONDS_PER_HOUR = 3_600L
-private const val SECONDS_PER_MINUTE = 60L
 
 /**
  * Every Nexus node that answered, side by side: a roll call, the firmware versions, and uptime, heap and drop share.
@@ -266,11 +262,4 @@ private fun VersionsCard(rows: List<NexusFleetRow>) {
             NexusNote(members.joinToString(", ") { it.name })
         }
     }
-}
-
-private fun uptimeText(seconds: Long): String {
-    val days = seconds / SECONDS_PER_DAY
-    val hours = seconds % SECONDS_PER_DAY / SECONDS_PER_HOUR
-    val minutes = seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
-    return "${days}d ${hours}h ${minutes}m"
 }

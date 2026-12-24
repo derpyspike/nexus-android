@@ -83,14 +83,18 @@ import org.meshtastic.core.resources.nexus_fleet
 import org.meshtastic.core.resources.nexus_fleet_off
 import org.meshtastic.core.resources.nexus_fleet_on
 import org.meshtastic.core.resources.nexus_fleet_same
+import org.meshtastic.core.resources.nexus_scan
+import org.meshtastic.core.resources.nexus_sleep
 import org.meshtastic.core.resources.nexus_tier_apply
 import org.meshtastic.core.resources.nexus_tier_bar_note
 import org.meshtastic.core.resources.nexus_tier_save
+import org.meshtastic.core.resources.nexus_tool_teledia
 import org.meshtastic.core.resources.nexus_tool_tier
 import org.meshtastic.core.ui.component.MainAppBar
 import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.core.ui.icon.Search
 import org.meshtastic.feature.node.component.NexusRepliesSection
+import org.meshtastic.feature.node.model.JenCoreCommands
 import org.meshtastic.feature.node.model.NexusFleetDifference
 import org.meshtastic.feature.node.model.NexusMaskKind
 import org.meshtastic.feature.node.model.NexusMaskReading
@@ -106,6 +110,9 @@ private val NexusConfigPage.tabRes: StringResource
             NexusConfigPage.DROPS -> Res.string.nexus_config_tab_drops
             NexusConfigPage.OUT_DROPS -> Res.string.nexus_config_tab_out_drops
             NexusConfigPage.TIER -> Res.string.nexus_tool_tier
+            NexusConfigPage.TELEDIA -> Res.string.nexus_tool_teledia
+            NexusConfigPage.SCAN -> Res.string.nexus_scan
+            NexusConfigPage.SLEEP -> Res.string.nexus_sleep
         }
 
 private val NexusMaskKind.aboutRes: StringResource
@@ -122,7 +129,8 @@ internal val NexusTarget.isReady: Boolean
 
 /**
  * A node's Nexus settings, for the connected radio, one node, a group or everyone: the feature and firewall masks as
- * switches, and the LR2021 tier table. Nothing that changes a node is sent without the confirmation dialog.
+ * switches, the LR2021 tier table, preset scans and sleep. Nothing that changes a node is sent without the confirmation
+ * dialog.
  */
 @Suppress("ViewModelForwarding")
 @Composable
@@ -138,11 +146,7 @@ fun NexusConfigScreen(viewModel: NexusConfigViewModel, onNavigateUp: () -> Unit,
             MainAppBar(
                 title =
                 stringResource(
-                    if (state.page == NexusConfigPage.TIER) {
-                        Res.string.nexus_tool_tier
-                    } else {
-                        Res.string.nexus_config_masks_title
-                    },
+                    if (state.page.kind == null) state.page.tabRes else Res.string.nexus_config_masks_title,
                 ),
                 ourNode = null,
                 showNodeChip = false,
@@ -155,7 +159,12 @@ fun NexusConfigScreen(viewModel: NexusConfigViewModel, onNavigateUp: () -> Unit,
         bottomBar = {
             if (state.page == NexusConfigPage.TIER) {
                 TierBar(ready = state.target.isReady, onCommand = { pending = it })
-            } else if (state.draft != null) {
+            } else if (state.page == NexusConfigPage.SLEEP) {
+                SaveBar(
+                    ready = state.target.isReady,
+                    onSave = { pending = NexusPendingCommand(JenCoreCommands.SAVE) },
+                )
+            } else if (state.page.kind != null && state.draft != null) {
                 ReviewBar(state = state, onReview = { confirming = true }, onDiscard = viewModel::discard)
             }
         },
@@ -180,14 +189,14 @@ fun NexusConfigScreen(viewModel: NexusConfigViewModel, onNavigateUp: () -> Unit,
             nodes = nodes,
             onConfirm = {
                 pending = null
-                viewModel.sendTier(command.command)
+                viewModel.sendCommand(command.command)
             },
             onDismiss = { pending = null },
         )
     }
 }
 
-/** The mask tabs (the tier table is a screen of its own and has none) and the page under them. */
+/** The mask tabs (the tier table and the daily telemetry are screens of their own, without tabs) and the page. */
 @Suppress("ViewModelForwarding")
 @Composable
 private fun ConfigPages(
@@ -197,8 +206,14 @@ private fun ConfigPages(
     onPending: (NexusPendingCommand) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val teleDiaData =
+        if (state.page == NexusConfigPage.TELEDIA) {
+            viewModel.teleDiaData.collectAsStateWithLifecycle().value
+        } else {
+            emptyList()
+        }
     Column(modifier = modifier.fillMaxSize()) {
-        if (state.page != NexusConfigPage.TIER) {
+        if (state.page.kind != null) {
             PrimaryTabRow(selectedTabIndex = NexusConfigPage.masks.indexOf(state.page)) {
                 NexusConfigPage.masks.forEach { page ->
                     Tab(
@@ -219,17 +234,32 @@ private fun ConfigPages(
                     NexusTargetPicker(target = state.target, nodes = nodes, onTarget = viewModel::setTarget)
                 }
             }
-            if (state.page == NexusConfigPage.TIER) {
-                nexusTierItems(state = state, onRead = viewModel::sendTier, onCommand = onPending)
-            } else {
-                maskItems(
-                    state = state,
-                    onRequest = viewModel::request,
-                    onRequestStats = viewModel::requestStats,
-                    onEdit = viewModel::edit,
-                    onStartEmpty = viewModel::startEmpty,
-                    onToggle = viewModel::toggle,
-                )
+            when (state.page) {
+                NexusConfigPage.TIER ->
+                    nexusTierItems(state = state, onRead = viewModel::sendCommand, onCommand = onPending)
+
+                NexusConfigPage.TELEDIA ->
+                    nexusTeleDiaItems(
+                        state = state,
+                        data = teleDiaData,
+                        onRead = viewModel::sendCommand,
+                        onCommand = onPending,
+                    )
+
+                NexusConfigPage.SCAN -> nexusScanItems(state = state, onCommand = onPending)
+
+                NexusConfigPage.SLEEP ->
+                    nexusSleepItems(state = state, onRead = viewModel::sendCommand, onCommand = onPending)
+
+                else ->
+                    maskItems(
+                        state = state,
+                        onRequest = viewModel::request,
+                        onRequestStats = viewModel::requestStats,
+                        onEdit = viewModel::edit,
+                        onStartEmpty = viewModel::startEmpty,
+                        onToggle = viewModel::toggle,
+                    )
             }
         }
     }

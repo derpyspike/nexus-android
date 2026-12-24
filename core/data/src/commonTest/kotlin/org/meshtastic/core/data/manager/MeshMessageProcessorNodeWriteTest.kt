@@ -133,6 +133,7 @@ class MeshMessageProcessorNodeWriteTest {
                 meshCoreCompanion =
                 lazy { mock<org.meshtastic.core.repository.MeshCoreCompanionRepository>(MockMode.autofill) },
                 scope = scope.asServiceScope(),
+                mqttBridge = lazy { org.meshtastic.core.repository.NoopMqttBridge },
             )
 
         val session: RadioSessionContext

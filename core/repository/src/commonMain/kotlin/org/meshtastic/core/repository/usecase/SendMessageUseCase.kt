@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.repository.usecase
 
 import co.touchlab.kermit.Logger
@@ -26,6 +43,9 @@ import org.meshtastic.core.model.DataPacket
 import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.model.nexus.NexusSecretCommand
+import org.meshtastic.core.model.nexus.nexusSecretCommand
+import org.meshtastic.core.repository.CommandSender
 import org.meshtastic.core.repository.HomoglyphPrefs
 import org.meshtastic.core.repository.MessageQueue
 import org.meshtastic.core.repository.NodeRepository
@@ -82,6 +102,7 @@ class SendMessageUseCaseImpl(
     private val homoglyphEncodingPrefs: HomoglyphPrefs,
     private val messageQueue: MessageQueue,
     private val analytics: PlatformAnalytics,
+    private val commandSender: CommandSender,
 ) : SendMessageUseCase {
 
     /**
@@ -91,7 +112,6 @@ class SendMessageUseCaseImpl(
      * @param contactKey The identifier of the target contact or channel (e.g., "0!ffffffff" for broadcast).
      * @param replyId Optional ID of a message being replied to.
      */
-    @Suppress("NestedBlockDepth", "LongMethod", "CyclomaticComplexMethod")
     override suspend operator fun invoke(text: String, contactKey: String, replyId: Int?): SendMessageOutcome {
         val parsedKey = ContactKey(contactKey)
         // A retired conversation's channel is no longer on the radio, so there is no slot to send on. Without this
@@ -100,10 +120,25 @@ class SendMessageUseCaseImpl(
             Logger.w { "Refusing to send to a retired conversation" }
             return SendMessageOutcome.Refused
         }
+        val ourNode = nodeRepository.ourNodeInfo.value
+        val secret = nexusSecretCommand(text)?.takeIf { it.local }
+        return if (secret != null) {
+            sendSecret(text, secret, contactKey, ourNode)
+        } else {
+            sendQueued(text, contactKey, replyId, ourNode)
+        }
+    }
+
+    @Suppress("NestedBlockDepth", "LongMethod", "CyclomaticComplexMethod")
+    private suspend fun sendQueued(
+        text: String,
+        contactKey: String,
+        replyId: Int?,
+        ourNode: Node?,
+    ): SendMessageOutcome {
+        val parsedKey = ContactKey(contactKey)
         val channel = parsedKey.channelOrNull
         val dest = parsedKey.addressString
-
-        val ourNode = nodeRepository.ourNodeInfo.value
         val fromId = ourNode?.user?.id ?: NodeAddress.ID_LOCAL
 
         sendDirectMessageSideEffects(channel, dest, ourNode)
@@ -151,6 +186,52 @@ class SendMessageUseCaseImpl(
         }
 
         return SendMessageOutcome.Queued(packetId)
+    }
+
+    /**
+     * Sends a command that sets a password on the connected radio. Three things differ from any other message:
+     * - It is addressed to the radio's own node, so a radio that does not know the command keeps it instead of sending
+     *   it on the channel.
+     * - It goes out right away or not at all. The queue sends from the database, which must not hold the password.
+     * - The conversation keeps [secret]'s masked text, under the same packet id so the radio's answer still finds it.
+     */
+    private suspend fun sendSecret(
+        text: String,
+        secret: NexusSecretCommand,
+        contactKey: String,
+        ourNode: Node?,
+    ): SendMessageOutcome {
+        val ownId = ourNode?.user?.id.orEmpty()
+        val parsedKey = ContactKey(contactKey)
+        val sentAt = nowMillis
+        val packet =
+            DataPacket(ownId, parsedKey.channelOrNull ?: 0, text).apply {
+                from = ownId
+                id = Random.nextInt(1, Int.MAX_VALUE)
+                wantAck = false
+            }
+        // Without an own node there is no address that keeps the command off the air.
+        if (ourNode == null || ownId.isEmpty() || !sendNow(packet)) return SendMessageOutcome.Refused
+        val stored =
+            DataPacket(parsedKey.addressString, parsedKey.channelOrNull ?: 0, secret.masked).apply {
+                from = ownId
+                id = packet.id
+                time = sentAt
+                // Never QUEUED: the queue would send the masked text. The radio's reply says whether it worked.
+                status = MessageStatus.DELIVERED
+            }
+        packetRepository.savePacket(ourNode.num, contactKey, stored, sentAt)
+        return SendMessageOutcome.Queued(packet.id)
+    }
+
+    private suspend fun sendNow(packet: DataPacket): Boolean = try {
+        commandSender.sendData(packet)
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (ex: Exception) {
+        Logger.w(ex) { "A command with a password was not sent" }
+        false
     }
 
     // Direct message side-effects: share the contact's public key (PKI) or favorite the node (legacy) before sending

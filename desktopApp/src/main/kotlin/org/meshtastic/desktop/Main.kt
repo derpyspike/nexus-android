@@ -113,6 +113,7 @@ import org.meshtastic.core.resources.desktop_update_available_title
 import org.meshtastic.core.resources.getStringSuspend
 import org.meshtastic.core.service.MeshLogCleanup
 import org.meshtastic.core.ui.navigation.startDestination
+import org.meshtastic.core.ui.theme.AppPalette
 import org.meshtastic.core.ui.theme.AppTheme
 import org.meshtastic.core.ui.theme.isDarkTheme
 import org.meshtastic.core.ui.util.LocalAircraftMapProvider
@@ -524,7 +525,10 @@ private fun ApplicationScope.MeshtasticWindow(
                 LocalTracerouteMapOverlayInsetsProvider provides
                     TracerouteMapOverlayInsets(overlayPadding = PaddingValues(bottom = 48.dp)),
             ) {
-                AppTheme(darkTheme = isDarkTheme) { DesktopMainScreen(uiViewModel, multiBackstack) }
+                val colorTheme by uiViewModel.colorTheme.collectAsState()
+                AppTheme(darkTheme = isDarkTheme, palette = AppPalette.fromId(colorTheme)) {
+                    DesktopMainScreen(uiViewModel, multiBackstack)
+                }
             }
         }
     }

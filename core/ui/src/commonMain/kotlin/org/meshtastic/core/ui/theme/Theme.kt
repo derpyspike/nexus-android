@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 @file:Suppress("MatchingDeclarationName")
 
 package org.meshtastic.core.ui.theme
@@ -33,7 +50,7 @@ import androidx.compose.ui.platform.LocalFontFamilyResolver
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 
-private val lightScheme =
+internal val lightScheme =
     lightColorScheme(
         primary = primaryLight,
         onPrimary = onPrimaryLight,
@@ -72,7 +89,7 @@ private val lightScheme =
         surfaceContainerHighest = surfaceContainerHighestLight,
     )
 
-private val darkScheme =
+internal val darkScheme =
     darkColorScheme(
         primary = primaryDark,
         onPrimary = onPrimaryDark,
@@ -120,6 +137,7 @@ val unspecified_scheme = ColorFamily(Color.Unspecified, Color.Unspecified, Color
 fun AppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
+    palette: AppPalette = AppPalette.JENTASTIC,
     content:
     @Composable()
     () -> Unit,
@@ -129,7 +147,7 @@ fun AppTheme(
             dynamicColorScheme(darkTheme)
         } else {
             null
-        } ?: if (darkTheme) darkScheme else lightScheme
+        } ?: palette.colorScheme(darkTheme) ?: if (darkTheme) darkScheme else lightScheme
 
     // When a device is on event firmware (and the event theme isn't opted out), swap the whole typescale to the event
     // typeface. Null everywhere else (desktop, F-Droid, non-event, opted out) → default typography.
@@ -164,6 +182,9 @@ const val MODE_DYNAMIC = 6969420
 /** The stored theme preference's light and dark values, which equal AppCompatDelegate's MODE_NIGHT_NO and _YES. */
 const val MODE_LIGHT = 1
 const val MODE_DARK = 2
+
+/** Follows the system's light or dark setting (AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM). */
+const val MODE_SYSTEM = -1
 
 /** Whether the stored theme preference [themePref] means dark; any other value follows the system. */
 @Composable

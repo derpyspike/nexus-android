@@ -306,6 +306,9 @@ sealed interface SettingsRoute : Route {
 
     @Serializable data object AppFunctionsSettings : SettingsRoute
 
+    /** The phone's own Muxtastic-style MQTT bridge (Jentastic). */
+    @Serializable data object MqttBridge : SettingsRoute
+
     // endregion
 
     // region help & documentation routes

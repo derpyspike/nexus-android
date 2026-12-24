@@ -346,6 +346,8 @@ data class Message(
     val filtered: Boolean = false,
     /** The transport mechanism this packet arrived over (see [MeshPacket.TransportMechanism]). */
     val transportMechanism: Int = 0,
+    /** The packet's payload exactly as received, for messages whose text is not really text (TELEDIA parts). */
+    val payload: ByteString? = null,
     /** True when the radio verified this broadcast's XEdDSA signature ([MeshPacket.xeddsa_signed]). */
     val xeddsaSigned: Boolean = false,
     /** The radio's verdict on the ack that delivered this message (see [MeshPacket.AckProofStatus]). */
@@ -366,6 +368,10 @@ data class Message(
     /** Parsed JenCore metadata, or null for an ordinary Meshtastic packet. */
     val jenCoreMetadata: JenCoreMetadata?
         get() = org.meshtastic.core.model.jenCoreMetadata(jenCoreFlags, jenCoreRelayNode, jenCorePath)
+
+    /** The Nexus daily telemetry part this "text" really is, or null for an ordinary message. */
+    val teleDiaPart: TeleDiaPart?
+        get() = parseTeleDiaPart(payload)
 
     /**
      * The text the UI displays (and copies): the persisted translation when [showTranslated] is set, except while

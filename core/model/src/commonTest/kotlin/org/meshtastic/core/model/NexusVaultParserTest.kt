@@ -52,7 +52,7 @@ class NexusVaultParserTest {
         assertEquals(true, parsed?.crcValid)
         assertTrue(parsed?.fields?.any { it.label == "Drop mask" && it.value == "0x1122334455667788" } == true)
         assertTrue(parsed?.fields?.any { it.label == "Feature mask" && it.value.contains("RAW_TUNNEL") } == true)
-        assertTrue(parsed?.fields?.any { it.label == "JenCore" && it.value.contains("path hash 3") } == true)
+        assertTrue(parsed?.fields?.any { it.label == "OxiCore" && it.value.contains("path hash 3") } == true)
     }
 
     @Test

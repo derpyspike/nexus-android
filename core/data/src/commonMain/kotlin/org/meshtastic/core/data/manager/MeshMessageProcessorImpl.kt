@@ -75,6 +75,7 @@ import org.meshtastic.core.repository.MeshCoreCompanionRepository
 import org.meshtastic.core.repository.MeshDataHandler
 import org.meshtastic.core.repository.MeshLogRepository
 import org.meshtastic.core.repository.MeshMessageProcessor
+import org.meshtastic.core.repository.MqttBridge
 import org.meshtastic.core.repository.NodeManager
 import org.meshtastic.core.repository.RadioInterfaceService
 import org.meshtastic.core.repository.RadioSessionContext
@@ -103,6 +104,7 @@ class MeshMessageProcessorImpl(
     private val adsbRepository: Lazy<AdsbRepository>,
     private val meshCoreCompanion: Lazy<MeshCoreCompanionRepository>,
     private val scope: ServiceScope,
+    private val mqttBridge: Lazy<MqttBridge>,
 ) : MeshMessageProcessor {
     private val rawTunnelAssembler = RawTunnelAssembler()
 
@@ -353,6 +355,7 @@ class MeshMessageProcessorImpl(
         if (decoded == null) {
             when (val assembled = rawTunnelAssembler.accept(packet, diagnostics, myNodeNum)) {
                 is RawTunnelAssembler.Result.Complete -> {
+                    mqttBridge.value.onRawTunnelFrame(assembled.frame.kind, assembled.frame.frame, myNodeNum)
                     if (assembled.frame.kind == RawTunnelKind.ADSB) {
                         receiveAdsb(assembled.frame, session)
                     } else {
@@ -363,10 +366,14 @@ class MeshMessageProcessorImpl(
 
                 RawTunnelAssembler.Result.Incomplete -> return
 
-                RawTunnelAssembler.Result.NotRaw -> logEncryptedPacket(packet, myNodeNum, session, diagnostics)
+                RawTunnelAssembler.Result.NotRaw -> {
+                    mqttBridge.value.onMeshPacket(packet, myNodeNum)
+                    logEncryptedPacket(packet, myNodeNum, session, diagnostics)
+                }
             }
             return
         }
+        mqttBridge.value.onMeshPacket(packet, myNodeNum)
         val loggedPacket = packet.redactedForLog()
         val log =
             MeshLog(

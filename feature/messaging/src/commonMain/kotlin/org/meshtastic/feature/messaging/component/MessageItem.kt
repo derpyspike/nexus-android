@@ -136,6 +136,7 @@ import org.meshtastic.core.resources.jencore_route_transport_direct
 import org.meshtastic.core.resources.jencore_route_transport_flood
 import org.meshtastic.core.resources.message_relay_node
 import org.meshtastic.core.resources.message_translated_label
+import org.meshtastic.core.resources.nexus_teledia_chat_part
 import org.meshtastic.core.resources.not_ok_to_mqtt
 import org.meshtastic.core.resources.not_ok_to_mqtt_emoji
 import org.meshtastic.core.resources.ok_to_mqtt
@@ -283,7 +284,17 @@ fun MessageItem(
     val isForgedAck = isAckProofForged(message.ackProofStatus)
     // While searching, always show the original text — FTS matches and highlights apply to it, not the translation.
     val showsTranslation = message.showTranslated && message.translatedText != null && searchQuery.isEmpty()
-    val bodyText = message.displayedText(searching = searchQuery.isNotEmpty())
+    // A Nexus TELEDIA part is binary sent as a text: say what it is instead of showing the bytes.
+    val teleDiaPart = remember(message.payload) { message.teleDiaPart }
+    val bodyText =
+        teleDiaPart?.let {
+            stringResource(
+                Res.string.nexus_teledia_chat_part,
+                it.part + 1,
+                it.partCount,
+                it.messageId.toString(TELEDIA_ID_RADIX).padStart(TELEDIA_ID_DIGITS, '0'),
+            )
+        } ?: message.displayedText(searching = searchQuery.isNotEmpty())
     if (activeSheet != null) {
         ModalBottomSheet(onDismissRequest = { activeSheet = null }, sheetState = sheetState) {
             when (activeSheet) {
@@ -1044,3 +1055,6 @@ private fun JenCoreChips(
         }
     }
 }
+
+private const val TELEDIA_ID_RADIX = 16
+private const val TELEDIA_ID_DIGITS = 4

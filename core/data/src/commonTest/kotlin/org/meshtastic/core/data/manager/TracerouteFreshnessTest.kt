@@ -186,6 +186,7 @@ class TracerouteFreshnessTest {
                 meshCoreCompanion =
                 lazy { mock<org.meshtastic.core.repository.MeshCoreCompanionRepository>(MockMode.autofill) },
                 scope = backgroundScope.asServiceScope(),
+                mqttBridge = lazy { org.meshtastic.core.repository.NoopMqttBridge },
             )
 
         val frame = FromRadio.Builder().also { wb -> wb.packet = tracerouteResponse() }.build().encode()

@@ -50,6 +50,7 @@ import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.nexus_tier_main_note
 import org.meshtastic.core.resources.nexus_tier_override_channel
 import org.meshtastic.core.resources.nexus_tier_overrides_none
+import org.meshtastic.core.resources.nexus_tier_overrides_unread
 import org.meshtastic.core.resources.nexus_tier_problem_duplicate
 import org.meshtastic.core.resources.nexus_tier_problem_main
 import org.meshtastic.core.resources.nexus_tier_problem_order
@@ -72,8 +73,8 @@ import org.meshtastic.core.ui.icon.MeshtasticIcons
 import org.meshtastic.feature.node.model.NEXUS_TIER_MAX_SF
 import org.meshtastic.feature.node.model.NEXUS_TIER_MAX_SIDES
 import org.meshtastic.feature.node.model.NEXUS_TIER_MIN_SF
-import org.meshtastic.feature.node.model.NexusTierChannelOverride
 import org.meshtastic.feature.node.model.NexusTierCommands
+import org.meshtastic.feature.node.model.NexusTierOverrides
 import org.meshtastic.feature.node.model.NexusTierProtocol
 import org.meshtastic.feature.node.model.NexusTierSideProblem
 import org.meshtastic.feature.node.model.NexusTierStatus
@@ -137,6 +138,7 @@ internal fun NexusTierMainForm(reference: NexusTierStatus?, ready: Boolean, onCo
         ) {
             Text(stringResource(Res.string.nexus_tier_set_main))
         }
+        NexusTierSendingForm(0, reference, ready, onCommand)
     }
 }
 
@@ -196,7 +198,7 @@ internal fun NexusTierSideForm(
         SpreadingFactorRow(selected = sf, mainSf = reference?.main?.spreadingFactor, onPick = { sf = it })
         ProtocolFields(protocol, syncword, onProtocol = { protocol = it }, onSyncword = { syncword = it })
         val problem = reference?.let { nexusTierSideProblem(it, slot, sf) }
-        if (problem != null && reference != null) NexusNote(sideProblemText(problem, reference), error = true)
+        if (problem != null) NexusNote(sideProblemText(problem, reference), error = true)
         val word = parseNexusSyncword(syncword)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
@@ -214,6 +216,7 @@ internal fun NexusTierSideForm(
                 Text(stringResource(Res.string.nexus_tier_remove_side, slot))
             }
         }
+        NexusTierSendingForm(slot, reference, ready, onCommand)
     }
 }
 
@@ -232,7 +235,7 @@ private fun transmitChoices(reference: NexusTierStatus?): List<Pair<Int, String>
 @Composable
 internal fun NexusTierTransmitCard(
     reference: NexusTierStatus?,
-    overrides: List<NexusTierChannelOverride>?,
+    overrides: NexusTierOverrides?,
     ready: Boolean,
     onRead: (String) -> Unit,
     onCommand: (NexusPendingCommand) -> Unit,
@@ -241,6 +244,16 @@ internal fun NexusTierTransmitCard(
     NexusConfigCard(title = stringResource(Res.string.nexus_tier_tx_title)) {
         NexusNote(stringResource(Res.string.nexus_tier_tx_note))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Only a node that prints its table the new way has this choice, and only a main tier with Meshtastic on
+            // it.
+            if (reference?.extended == true && reference.main.carriesMeshtastic) {
+                FilterChip(
+                    selected = reference.txOnMain,
+                    onClick = { onCommand(NexusPendingCommand(NexusTierCommands.TX_MAIN)) },
+                    enabled = ready,
+                    label = { Text(tierLabel(0, reference.main.spreadingFactor)) },
+                )
+            }
             choices.forEach { (slot, label) ->
                 FilterChip(
                     selected = reference?.txSlot == slot,
@@ -268,14 +281,13 @@ internal fun NexusTierTransmitCard(
 
 /** The channels that have their own side, each with the way to give it back to the table's side. */
 @Composable
-private fun ChannelOverrides(
-    overrides: List<NexusTierChannelOverride>,
-    ready: Boolean,
-    onCommand: (NexusPendingCommand) -> Unit,
-) {
+private fun ChannelOverrides(overrides: NexusTierOverrides, ready: Boolean, onCommand: (NexusPendingCommand) -> Unit) {
     Column {
-        if (overrides.isEmpty()) NexusNote(stringResource(Res.string.nexus_tier_overrides_none))
-        overrides.forEach { override ->
+        if (overrides.total == 0) NexusNote(stringResource(Res.string.nexus_tier_overrides_none))
+        if (overrides.unread > 0) {
+            NexusNote(stringResource(Res.string.nexus_tier_overrides_unread, overrides.unread), error = true)
+        }
+        overrides.entries.forEach { override ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = stringResource(Res.string.nexus_tier_override_channel, override.channel, override.name),

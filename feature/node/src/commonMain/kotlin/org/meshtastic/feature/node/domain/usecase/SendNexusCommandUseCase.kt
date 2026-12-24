@@ -19,6 +19,7 @@ package org.meshtastic.feature.node.domain.usecase
 import kotlinx.coroutines.flow.first
 import org.koin.core.annotation.Single
 import org.meshtastic.core.model.nexus.nexusChannelIndex
+import org.meshtastic.core.model.nexus.nexusSecretCommand
 import org.meshtastic.core.repository.RadioConfigRepository
 import org.meshtastic.core.repository.UiPrefs
 import org.meshtastic.core.repository.usecase.SendMessageOutcome
@@ -37,6 +38,8 @@ enum class NexusCommandSendResult {
  *
  * Nexus and JenCore both consume these as text commands. The same channel selection is shared by the node-detail
  * shortcuts and the JenCore screen so the two can never disagree about where a command goes.
+ *
+ * A command that sets a password is refused for any target but the connected radio: it would cross the mesh.
  */
 @Single
 open class SendNexusCommandUseCase(
@@ -47,10 +50,11 @@ open class SendNexusCommandUseCase(
     open suspend operator fun invoke(command: String): NexusCommandSendResult {
         val settings = radioConfigRepository.channelSetFlow.first().settings
         val channelIndex = nexusChannelIndex(settings, uiPrefs.nexusChannelName.value)
-        if (channelIndex < 0) return NexusCommandSendResult.CHANNEL_MISSING
-        return when (sendMessageUseCase(command, "$channelIndex^all")) {
-            is SendMessageOutcome.Queued -> NexusCommandSendResult.SENT
-            SendMessageOutcome.Refused -> NexusCommandSendResult.REFUSED
+        return when {
+            nexusSecretCommand(command)?.local == false -> NexusCommandSendResult.REFUSED
+            channelIndex < 0 -> NexusCommandSendResult.CHANNEL_MISSING
+            sendMessageUseCase(command, "$channelIndex^all") is SendMessageOutcome.Queued -> NexusCommandSendResult.SENT
+            else -> NexusCommandSendResult.REFUSED
         }
     }
 }

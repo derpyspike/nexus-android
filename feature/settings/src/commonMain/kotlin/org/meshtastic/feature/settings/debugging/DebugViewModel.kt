@@ -352,7 +352,7 @@ class DebugViewModel(
                 val jenCore =
                     it.jenCoreFlags?.let { flags ->
                         buildString {
-                            append("JenCore: flags=0x")
+                            append("OxiCore: flags=0x")
                                 .append(flags.toString(HEX_RADIX).padStart(JENCORE_HEX_WIDTH, '0'))
                             it.jenCoreRelayNode?.let { relay ->
                                 append(" relay=0x").append(relay.toString(HEX_RADIX).padStart(RELAY_HEX_WIDTH, '0'))

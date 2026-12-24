@@ -21,6 +21,7 @@ import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -75,5 +76,19 @@ class SendNexusCommandUseCaseTest {
             flowOf(ChannelSet.Builder().also { wb -> wb.settings = emptyList() }.build())
 
         assertEquals(NexusCommandSendResult.CHANNEL_MISSING, useCase("/nexus-local JC STATUS"))
+    }
+
+    @Test
+    fun `a password for another node is refused`() = runTest {
+        val nexus = ChannelSettings.Builder().also { wb -> wb.name = "Nexus" }.build()
+        every { radioConfigRepository.channelSetFlow } returns
+            flowOf(ChannelSet.Builder().also { wb -> wb.settings = listOf(nexus) }.build())
+        everySuspend { sendMessageUseCase.invoke(any(), any(), any()) } returns SendMessageOutcome.Queued(1)
+
+        assertEquals(NexusCommandSendResult.REFUSED, useCase("/nexus-device !a1b2c3d4 JC ADMIN PW hunter2"))
+        assertEquals(NexusCommandSendResult.REFUSED, useCase("/nexus JC ROOM PW hunter2"))
+        verifySuspend(VerifyMode.not) { sendMessageUseCase.invoke(any(), any(), any()) }
+
+        assertEquals(NexusCommandSendResult.SENT, useCase("/nexus-local JC ADMIN PW hunter2"))
     }
 }
