@@ -64,6 +64,12 @@
     <!-- This permission is required for analytics - and soon the MQTT gateway -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Voice notes. Asked for the first time the microphone button is pressed. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!--

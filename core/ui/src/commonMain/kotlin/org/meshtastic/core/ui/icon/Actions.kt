@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.ui.icon
 
 import androidx.compose.runtime.Composable
@@ -39,6 +56,7 @@ import org.meshtastic.core.resources.ic_keep
 import org.meshtastic.core.resources.ic_list
 import org.meshtastic.core.resources.ic_mark_chat_read
 import org.meshtastic.core.resources.ic_mark_chat_unread
+import org.meshtastic.core.resources.ic_mic
 import org.meshtastic.core.resources.ic_more_vert
 import org.meshtastic.core.resources.ic_offline_share
 import org.meshtastic.core.resources.ic_output
@@ -58,6 +76,7 @@ import org.meshtastic.core.resources.ic_select_all
 import org.meshtastic.core.resources.ic_send
 import org.meshtastic.core.resources.ic_share
 import org.meshtastic.core.resources.ic_sort
+import org.meshtastic.core.resources.ic_stop
 import org.meshtastic.core.resources.ic_system_update
 import org.meshtastic.core.resources.ic_thumb_up
 import org.meshtastic.core.resources.ic_translate
@@ -150,3 +169,7 @@ val MeshtasticIcons.List: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_list)
 val MeshtasticIcons.Translate: ImageVector
     @Composable get() = vectorResource(Res.drawable.ic_translate)
+val MeshtasticIcons.Mic: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_mic)
+val MeshtasticIcons.Stop: ImageVector
+    @Composable get() = vectorResource(Res.drawable.ic_stop)

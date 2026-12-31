@@ -64,6 +64,7 @@ import org.meshtastic.core.model.MeshCoreHashNames
 import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
+import org.meshtastic.core.model.VoiceNote
 import org.meshtastic.core.model.meshCoreChannelsOf
 import org.meshtastic.core.model.meshCoreRegionsWith
 import org.meshtastic.core.repository.ActiveConversationTracker
@@ -445,6 +446,12 @@ class MessageViewModel(
     fun sendMessage(str: String, contactKey: String = "0${NodeAddress.ID_BROADCAST}", replyId: Int? = null) {
         safeLaunch(errorEvents = sendErrorEvents, tag = "sendMessage") {
             sendMessageUseCase.invoke(str, contactKey, replyId)
+        }
+    }
+
+    fun sendVoiceNote(note: VoiceNote, contactKey: String, replyId: Int? = null) {
+        safeLaunch(errorEvents = sendErrorEvents, tag = "sendVoiceNote") {
+            sendMessageUseCase.invoke(note.toText(), contactKey, replyId)
         }
     }
 

@@ -90,6 +90,7 @@ import org.meshtastic.core.model.Message
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.QuickChatAction
+import org.meshtastic.core.model.readableMessageText
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.ack_relayed_by
 import org.meshtastic.core.resources.alert_bell_text
@@ -254,7 +255,7 @@ fun ReplySnippet(originalMessage: Message?, onClearReply: () -> Unit, ourNode: N
                 )
                 Text(
                     modifier = Modifier.weight(1f).semantics { isSensitiveData = true },
-                    text = message.text.ellipsize(SNIPPET_CHARACTER_LIMIT),
+                    text = readableMessageText(message.text).ellipsize(SNIPPET_CHARACTER_LIMIT),
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

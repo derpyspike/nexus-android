@@ -38,6 +38,7 @@ import co.touchlab.kermit.Severity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.firstOrNull
 import okio.ByteString
+import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 import org.koin.core.annotation.Single
 import org.meshtastic.core.common.di.ServiceScope
@@ -52,12 +53,14 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.PacketDiagnostics
 import org.meshtastic.core.model.Reaction
+import org.meshtastic.core.model.VoiceNote
 import org.meshtastic.core.model.destination
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.geofence.activeWaypointPackets
 import org.meshtastic.core.model.isBroadcast
 import org.meshtastic.core.model.isFromLocal
 import org.meshtastic.core.model.isModifiableBy
+import org.meshtastic.core.model.readableMessageText
 import org.meshtastic.core.model.source
 import org.meshtastic.core.model.textMentionsNode
 import org.meshtastic.core.model.util.MeshDataMapper
@@ -251,6 +254,8 @@ class MeshDataHandlerImpl(
             PortNum.PRIVATE_APP,
             -> {}
 
+            VoiceNote.PORT -> handleVoiceNote(dataPacket, myNodeNum, session)
+
             PortNum.RANGE_TEST_APP,
             PortNum.DETECTION_SENSOR_APP,
             -> {
@@ -263,6 +268,13 @@ class MeshDataHandlerImpl(
 
             else -> {}
         }
+    }
+
+    /** Voice notes share their ports with other data, so anything that is not one is left alone. */
+    private fun handleVoiceNote(dataPacket: DataPacket, myNodeNum: Int, session: RadioSessionContext) {
+        val note = dataPacket.bytes?.let(VoiceNote::fromWire) ?: return
+        val stored = dataPacket.copy(dataType = PortNum.TEXT_MESSAGE_APP.value, bytes = note.toText().encodeUtf8())
+        rememberDataPacket(stored, myNodeNum, session = session)
     }
 
     private fun handleRangeTest(dataPacket: DataPacket, myNodeNum: Int, session: RadioSessionContext) {
@@ -669,7 +681,7 @@ class MeshDataHandlerImpl(
                     serviceNotifications.updateMessageNotification(
                         contactKey,
                         getSenderName(dataPacket),
-                        message,
+                        readableMessageText(message),
                         isBroadcast,
                         channelName,
                         isSilent,

@@ -107,8 +107,10 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.Reaction
 import org.meshtastic.core.model.RxSfTier
+import org.meshtastic.core.model.VoiceNote
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.isAckProofForged
+import org.meshtastic.core.model.readableMessageText
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.a11y_message_from
 import org.meshtastic.core.resources.action_show_message_status
@@ -169,6 +171,7 @@ import org.meshtastic.core.ui.util.rxSfTierColor
 import org.meshtastic.core.ui.util.rxSfTierLabel
 import org.meshtastic.feature.messaging.receivedRelayNode
 import org.meshtastic.feature.messaging.showsRepeatedBy
+import org.meshtastic.feature.messaging.voice.VoiceNoteBody
 
 internal const val MESSAGE_STATUS_LABEL_TEST_TAG = "message_status_label"
 
@@ -286,6 +289,7 @@ fun MessageItem(
     val showsTranslation = message.showTranslated && message.translatedText != null && searchQuery.isEmpty()
     // A Nexus TELEDIA part is binary sent as a text: say what it is instead of showing the bytes.
     val teleDiaPart = remember(message.payload) { message.teleDiaPart }
+    val voiceNote = remember(message.text) { VoiceNote.fromText(message.text) }
     val bodyText =
         teleDiaPart?.let {
             stringResource(
@@ -294,7 +298,7 @@ fun MessageItem(
                 it.partCount,
                 it.messageId.toString(TELEDIA_ID_RADIX).padStart(TELEDIA_ID_DIGITS, '0'),
             )
-        } ?: message.displayedText(searching = searchQuery.isNotEmpty())
+        } ?: voiceNote?.label ?: message.displayedText(searching = searchQuery.isNotEmpty())
     if (activeSheet != null) {
         ModalBottomSheet(onDismissRequest = { activeSheet = null }, sheetState = sheetState) {
             when (activeSheet) {
@@ -595,7 +599,9 @@ fun MessageItem(
                 )
 
                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    if (searchQuery.isNotEmpty()) {
+                    if (voiceNote != null) {
+                        VoiceNoteBody(key = message.uuid, note = voiceNote)
+                    } else if (searchQuery.isNotEmpty()) {
                         HighlightedText(
                             text = message.text,
                             query = searchQuery,
@@ -875,7 +881,7 @@ private fun translationRowStateFor(message: Message, translationAvailable: Boole
     message.translatedText != null ->
         if (message.showTranslated) TranslationRowState.ShowOriginal else TranslationRowState.ShowTranslation
 
-    !translationAvailable || message.text.isBlank() -> null
+    !translationAvailable || message.text.isBlank() || VoiceNote.fromText(message.text) != null -> null
 
     else -> TranslationRowState.Translate
 }
@@ -927,7 +933,7 @@ private fun OriginalMessageSnippet(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = originalMessage.text,
+                    text = readableMessageText(originalMessage.text),
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

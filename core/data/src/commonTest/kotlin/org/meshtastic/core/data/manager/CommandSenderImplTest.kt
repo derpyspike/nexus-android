@@ -62,6 +62,7 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Position
+import org.meshtastic.core.model.VoiceNote
 import org.meshtastic.core.repository.AwaitedSendResult
 import org.meshtastic.core.repository.AwaitedSendStatus
 import org.meshtastic.core.repository.ConnectionStateProvider
@@ -241,6 +242,23 @@ class CommandSenderImplTest {
         val ex = assertFailsWith<IllegalStateException> { commandSender.sendData(packet) }
         assertTrue(ex.message!!.contains("Message too long"))
         assertEquals(MessageStatus.ERROR, packet.status)
+    }
+
+    @Test
+    fun sendData_sendsVoiceNoteInItsCompactFormOnACorePort() = runTest {
+        val note = VoiceNote(List(VoiceNote.MAX_CODES) { 8191 })
+        val sent = mutableListOf<MeshPacket>()
+        everySuspend { packetHandler.sendToRadio(any<MeshPacket>()) } calls
+            { (packet: MeshPacket) ->
+                sent += packet
+                true
+            }
+
+        commandSender.sendData(DataPacket(to = "^all", channel = 1, text = note.toText(), replyId = 7))
+
+        val data = sent.single().decoded
+        assertEquals(PortNum.TEXT_MESSAGE_COMPRESSED_APP, data?.portnum)
+        assertEquals(note.toWire(), data?.payload)
     }
 
     @Test

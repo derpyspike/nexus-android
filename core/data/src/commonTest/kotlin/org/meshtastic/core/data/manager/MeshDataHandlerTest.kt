@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.data.manager
 
 import dev.mokkery.MockMode
@@ -22,6 +39,7 @@ import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
+import dev.mokkery.matcher.matches
 import dev.mokkery.mock
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode.Companion.exactly
@@ -45,6 +63,7 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Reaction
+import org.meshtastic.core.model.VoiceNote
 import org.meshtastic.core.model.util.MeshDataMapper
 import org.meshtastic.core.repository.ActiveConversationTracker
 import org.meshtastic.core.repository.AdminPacketHandler
@@ -1701,6 +1720,63 @@ class MeshDataHandlerTest {
 
         // Range test should be remembered with TEXT_MESSAGE_APP dataType
         verifySuspend { packetRepository.insert(any(), 123, any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `voice note is stored as its text form`() = testScope.runTest {
+        val note = VoiceNote(listOf(1, 2, 3))
+        val packet =
+            MeshPacket.Builder()
+                .also { wb ->
+                    wb.id = 56
+                    wb.from = 456
+                    wb.decoded =
+                        Data.Builder()
+                            .also { wb ->
+                                wb.portnum = VoiceNote.PORT
+                                wb.payload = note.toWire()
+                            }
+                            .build()
+                }
+                .build()
+        val dataPacket =
+            DataPacket(
+                id = 56,
+                from = "!remote",
+                to = NodeAddress.ID_BROADCAST,
+                bytes = note.toWire(),
+                dataType = VoiceNote.PORT.value,
+            )
+        every { dataMapper.toDataPacket(packet) } returns dataPacket
+        everySuspend { packetRepository.findPacketsWithId(56) } returns emptyList()
+        everySuspend { packetRepository.getContactSettings(any()) } returns ContactSettings(contactKey = "test")
+        every { messageFilter.shouldFilter(any(), any()) } returns false
+        every { nodeManager.getNodeById("!remote") } returns
+            Node(
+                num = 456,
+                user =
+                User.Builder()
+                    .also { wb ->
+                        wb.id = "!remote"
+                        wb.long_name = "Remote User"
+                        wb.short_name = "RU"
+                    }
+                    .build(),
+            )
+
+        handler.handleReceivedData(packet, 123)
+        advanceUntilIdle()
+
+        verifySuspend {
+            packetRepository.insert(
+                matches<DataPacket> { it.text == note.toText() && it.dataType == PortNum.TEXT_MESSAGE_APP.value },
+                123,
+                any(),
+                any(),
+                any(),
+                any(),
+            )
+        }
     }
 
     // --- Admin message handling ---

@@ -43,6 +43,7 @@ kotlin {
         commonMain.dependencies {
             implementation(projects.core.common)
             implementation(projects.core.datastore)
+            implementation(projects.core.di)
             implementation(projects.core.model)
             implementation(projects.core.navigation)
             implementation(libs.meshtastic.protobufs)
@@ -61,7 +62,11 @@ kotlin {
             implementation(libs.jetbrains.compose.material3.adaptive.navigation3)
         }
 
-        androidMain.dependencies { implementation(libs.androidx.work.runtime.ktx) }
+        androidMain.dependencies {
+            implementation(libs.androidx.work.runtime.ktx)
+            // Runs the FocalCodec voice models.
+            implementation(libs.onnxruntime.android)
+        }
 
         commonTest.dependencies { implementation(libs.compose.multiplatform.ui.test) }
 

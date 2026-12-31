@@ -66,6 +66,7 @@ nix develop
 | Guide | What is in it |
 | :--- | :--- |
 | [Features](guide/features.md) | Every fork feature in detail |
+| [Voice notes](guide/voice.md) | Packet format, models and how to build with them |
 | [Building](guide/building.md) | Nix and plain Gradle builds, checks, release signing, GitHub Actions, versioning |
 | [Desktop](guide/desktop.md) | Running on Linux, tray, status bridge, Waybar, packaging state |
 | [Reference](guide/reference.md) | Database changes and known limitations |

@@ -97,3 +97,8 @@
 # Compose runtime/ui/animation/foundation/material3 keep rules now live in
 # config/proguard/shared-rules.pro so both Android (R8) and desktop (ProGuard)
 # get the same defence-in-depth coverage against CMP 1.11 optimizer folding.
+
+# ---- ONNX Runtime (voice notes) ---------------------------------------------
+# Its native code looks up classes, constructors and fields by name, and the
+# library's own consumer rules only cover its telemetry classes.
+-keep class ai.onnxruntime.** { *; }

@@ -887,3 +887,9 @@ each turn reports the previous shot (`none`/`miss`/`hit`/`sunk<len>`/`win`) and 
   release builds show **Jentastic**.
 
 </details>
+
+#### Voice notes
+
+Android only, and only in builds that include the voice models. Hold the microphone button, which is there while the
+text box is empty, talk for up to 4.8 s and let go: the note goes out as one message. Private channels and direct
+messages have it. How it works, the packet format and how to make the models: [voice notes](voice.md).

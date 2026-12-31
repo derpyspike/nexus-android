@@ -3658,6 +3658,14 @@ via_mqtt
 via_udp
 view_on_map
 view_release
+### VOICE ###
+voice_note_encoding
+voice_note_failed
+voice_note_no_model
+voice_note_play
+voice_note_record
+voice_note_recording
+voice_note_stop
 voltage
 ### WALK ###
 walk_test

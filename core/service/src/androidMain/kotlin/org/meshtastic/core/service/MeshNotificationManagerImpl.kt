@@ -14,6 +14,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+/*
+ * Modified by Jentastic contributors in 2026; the git history has the details.
+ * Copyright (c) 2026 Jentastic contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package org.meshtastic.core.service
 
 import android.app.Notification
@@ -71,6 +88,7 @@ import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.noiseFloorOrNull
+import org.meshtastic.core.model.readableMessageText
 import org.meshtastic.core.model.util.toDistanceString
 import org.meshtastic.core.navigation.NotificationDeepLinks
 import org.meshtastic.core.repository.FirmwareUpdateProgress
@@ -1141,8 +1159,10 @@ class MeshNotificationManagerImpl(
 
             val text =
                 msg.originalMessage?.let { original ->
-                    "↩️ \"${original.node.user.short_name}: ${snippet(original.text)}\": ${msg.text}"
-                } ?: msg.text
+                    "↩️ \"${original.node.user.short_name}: ${snippet(
+                        readableMessageText(original.text),
+                    )}\": ${readableMessageText(msg.text)}"
+                } ?: readableMessageText(msg.text)
 
             if (msg.read && (anyUnread || index != lastIndex)) {
                 style.addHistoricMessage(NotificationCompat.MessagingStyle.Message(text, msg.receivedTime, person))
@@ -1167,7 +1187,11 @@ class MeshNotificationManagerImpl(
                         )
                         .build()
                 style.addMessage(
-                    getStringSuspend(Res.string.notification_reaction_to, reaction.emoji, snippet(msg.text)),
+                    getStringSuspend(
+                        Res.string.notification_reaction_to,
+                        reaction.emoji,
+                        snippet(readableMessageText(msg.text)),
+                    ),
                     reaction.timestamp,
                     reactor,
                 )

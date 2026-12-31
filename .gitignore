@@ -115,3 +115,6 @@ build-scan-*.scan
 # Python bytecode from scripts/
 __pycache__/
 *.pyc
+
+# FocalCodec voice models, too large for the repository (guide/voice.md)
+*.onnx

@@ -48,6 +48,7 @@ import org.meshtastic.core.model.MessageStatus
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.Position
 import org.meshtastic.core.model.TelemetryType
+import org.meshtastic.core.model.VoiceNote
 import org.meshtastic.core.model.util.TimeConstants
 import org.meshtastic.core.model.util.isWithinSizeLimit
 import org.meshtastic.core.repository.AdminRequestRegistry
@@ -157,14 +158,21 @@ class CommandSenderImpl(
 
     override suspend fun sendData(p: DataPacket) {
         if (p.id == 0) p.id = generatePacketId()
-        val bytes = p.bytes ?: ByteString.EMPTY
+        // A voice note is kept and queued as text; only its compact form goes on the air.
+        val voiceNote = VoiceNote.fromText(p.text)
+        val bytes = voiceNote?.toWire() ?: p.bytes ?: ByteString.EMPTY
         require(p.dataType != 0) { "Port numbers must be non-zero!" }
 
         // Use Wire extension for accurate size validation
         val data =
             Data.Builder()
                 .also { wb ->
-                    wb.portnum = PortNum.fromValue(p.dataType) ?: PortNum.UNKNOWN_APP
+                    wb.portnum =
+                        if (voiceNote != null) {
+                            VoiceNote.PORT
+                        } else {
+                            PortNum.fromValue(p.dataType) ?: PortNum.UNKNOWN_APP
+                        }
                     wb.payload = bytes
                     wb.reply_id = p.replyId ?: 0
                     wb.emoji = p.emoji
@@ -179,7 +187,7 @@ class CommandSenderImpl(
             p.status = MessageStatus.QUEUED
         }
 
-        if (!sendNow(p)) {
+        if (!sendNow(p, data)) {
             p.status = MessageStatus.ERROR
             // Persistence owners treat a normal return as successful admission; throw so they can requeue or fail it.
             throw PacketQueueRejectedException("Data packet")
@@ -187,7 +195,7 @@ class CommandSenderImpl(
         p.time = nowMillis
     }
 
-    private suspend fun sendNow(p: DataPacket): Boolean {
+    private suspend fun sendNow(p: DataPacket, data: Data): Boolean {
         val meshPacket =
             buildMeshPacket(
                 to = resolveNodeNum(NodeAddress.fromString(p.to)),
@@ -195,15 +203,7 @@ class CommandSenderImpl(
                 wantAck = p.wantAck,
                 hopLimit = if (p.hopLimit > 0) p.hopLimit else computeHopLimit(),
                 channel = p.channel,
-                decoded =
-                Data.Builder()
-                    .also { wb ->
-                        wb.portnum = PortNum.fromValue(p.dataType) ?: PortNum.UNKNOWN_APP
-                        wb.payload = p.bytes ?: ByteString.EMPTY
-                        wb.reply_id = p.replyId ?: 0
-                        wb.emoji = p.emoji
-                    }
-                    .build(),
+                decoded = data,
             )
         return packetHandler.sendToRadio(meshPacket)
     }

@@ -116,6 +116,7 @@ import org.meshtastic.core.model.MENTION_TOKEN_REGEX
 import org.meshtastic.core.model.Node
 import org.meshtastic.core.model.NodeAddress
 import org.meshtastic.core.model.QuickChatAction
+import org.meshtastic.core.model.VoiceNote
 import org.meshtastic.core.model.effectiveLongName
 import org.meshtastic.core.model.nexus.nexusCompletions
 import org.meshtastic.core.model.util.getChannel
@@ -150,6 +151,13 @@ import org.meshtastic.feature.messaging.component.QuickChatRow
 import org.meshtastic.feature.messaging.component.ReplySnippet
 import org.meshtastic.feature.messaging.component.ScrollToBottomFab
 import org.meshtastic.feature.messaging.component.TranslationModelDownloadDialog
+import org.meshtastic.feature.messaging.voice.VoiceHint
+import org.meshtastic.feature.messaging.voice.VoiceNotes
+import org.meshtastic.feature.messaging.voice.VoicePhase
+import org.meshtastic.feature.messaging.voice.VoiceRecordButton
+import org.meshtastic.feature.messaging.voice.VoiceRecordingBar
+import org.meshtastic.feature.messaging.voice.canSendVoiceTo
+import org.meshtastic.feature.messaging.voice.rememberVoiceNotes
 
 private const val ROUNDED_CORNER_PERCENT = 100
 private const val MAX_LINES = 3
@@ -589,6 +597,7 @@ fun MessageScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    val voice = rememberVoiceNotes()?.takeIf { canSendVoiceTo(contactKey) }
                     MessageInput(
                         isEnabled = connectionState is ConnectionState.Connected,
                         isHomoglyphEncodingEnabled = homoglyphEncodingEnabled,
@@ -596,6 +605,11 @@ fun MessageScreen(
                         mentionCandidates = mentionCandidates,
                         onSendLater = {
                             sendLaterText = messageInputState.text.toString().trim { it.isWhitespace() }
+                        },
+                        voice = voice,
+                        onSendVoice = { note ->
+                            viewModel.sendVoiceNote(note, contactKey, replyingToPacketId)
+                            replyingToPacketId = null
                         },
                         onSendMessage = {
                             val messageText = messageInputState.text.toString().trim { it.isWhitespace() }
@@ -931,6 +945,8 @@ internal fun MessageInput(
     modifier: Modifier = Modifier,
     maxByteSize: Int = MESSAGE_CHARACTER_LIMIT_BYTES,
     onSendLater: (() -> Unit)? = null,
+    voice: VoiceNotes? = null,
+    onSendVoice: (VoiceNote) -> Unit = {},
     onSendMessage: () -> Unit,
 ) {
     val currentTextRaw = textFieldState.text.toString()
@@ -996,6 +1012,10 @@ internal fun MessageInput(
         }
 
     Column(modifier = modifier.fillMaxWidth()) {
+        if (voice != null) {
+            val voiceState by voice.state.collectAsStateWithLifecycle()
+            if (voiceState.phase == VoicePhase.IDLE) VoiceHint(voiceState) else VoiceRecordingBar(voice, voiceState)
+        }
         if (mentionActive) {
             MentionSuggestions(suggestions = suggestions, onPick = ::insertMention)
         } else {
@@ -1077,6 +1097,10 @@ internal fun MessageInput(
                 // Colour, not just enablement, carries "this will send" — a greyed-out icon reads as broken rather
                 // than as waiting for input.
                 val sendEnabled = isEnabled && (canSend || mentionActive)
+                if (voice != null && currentText.isEmpty()) {
+                    VoiceRecordButton(voice, enabled = isEnabled, onRecord = onSendVoice)
+                    return@OutlinedTextField
+                }
                 IconButton(onClick = onSendAction, enabled = sendEnabled) {
                     Icon(
                         imageVector = MeshtasticIcons.Send,

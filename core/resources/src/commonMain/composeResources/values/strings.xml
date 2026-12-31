@@ -3754,6 +3754,14 @@
     <string name="via_udp">via UDP</string>
     <string name="view_on_map">View on map</string>
     <string name="view_release">View Release</string>
+    <!-- VOICE -->
+    <string name="voice_note_encoding">Preparing voice note…</string>
+    <string name="voice_note_failed">⚠️ The voice note could not be processed</string>
+    <string name="voice_note_no_model">Voice is not available in this build</string>
+    <string name="voice_note_play">Play voice note</string>
+    <string name="voice_note_record">Hold to talk, let go to send</string>
+    <string name="voice_note_recording">Recording %1$s / %2$s s · slide away to cancel</string>
+    <string name="voice_note_stop">Stop playback</string>
     <string name="voltage">Voltage</string>
     <!-- WALK -->
     <string name="walk_test">Walk test</string>

@@ -789,4 +789,11 @@ Estos datos de ubicación pueden ser utilizados para fines como aparecer en un m
     <!-- WRITE -->
     <!-- XR -->
     <string name="you">Usted</string>
+    <string name="voice_note_encoding">Preparando la nota de voz…</string>
+    <string name="voice_note_failed">⚠️ No se pudo procesar la nota de voz</string>
+    <string name="voice_note_no_model">Esta versión no incluye la voz</string>
+    <string name="voice_note_play">Escuchar nota de voz</string>
+    <string name="voice_note_record">Mantén pulsado para hablar y suelta para enviar</string>
+    <string name="voice_note_recording">Grabando %1$s / %2$s s · desliza fuera para cancelar</string>
+    <string name="voice_note_stop">Parar</string>
 </resources>
