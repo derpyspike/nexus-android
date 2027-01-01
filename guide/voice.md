@@ -34,4 +34,7 @@ them has no microphone button and says so on received notes. To include them, pu
 - `focalcodec_25hz_encoder.onnx`: input `sig` (float, 1 × samples, 16 kHz mono), output `toks` (int64, 1 × codes)
 - `focalcodec_25hz_decoder.onnx`: input `toks`, output `sig`
 
+Ready-made: [voice-models-1](https://github.com/javialcala/nexus-android/releases/tag/voice-models-1), with checksums. The
+FocalCodec licence and notices are in `androidApp/src/main/assets/voice/` and go into every build.
+
 They are exported from `lucadellalib/focalcodec_25hz` (Apache-2.0) with `scripts/voice/export_focalcodec.py`.

@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.lerp
  * [background] in a dark variant, lighter in a light one); [layer1] and [layer2] are the raised surfaces, each further
  * from the background. Null fields are worked out from the others.
  */
+@Suppress("LongParameterList") // One colour per role; always built with named arguments.
 class PaletteSpec(
     val background: Color,
     val layer1: Color,

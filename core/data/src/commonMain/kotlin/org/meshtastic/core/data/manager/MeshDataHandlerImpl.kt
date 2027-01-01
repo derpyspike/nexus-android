@@ -605,7 +605,7 @@ class MeshDataHandlerImpl(
 
         if (dataPacket.dataType != PortNum.TEXT_MESSAGE_APP.value) return false
         val isFilteringDisabled = getContactSettings(contactKey).filteringDisabled
-        return messageFilter.shouldFilter(dataPacket.text.orEmpty(), isFilteringDisabled)
+        return messageFilter.shouldFilter(readableMessageText(dataPacket.text.orEmpty()), isFilteringDisabled)
     }
 
     private suspend fun handlePacketNotification(

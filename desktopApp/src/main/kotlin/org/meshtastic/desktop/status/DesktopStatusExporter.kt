@@ -36,6 +36,7 @@ import org.meshtastic.core.common.util.safeCatching
 import org.meshtastic.core.database.desktopDataDir
 import org.meshtastic.core.model.ConnectionState
 import org.meshtastic.core.model.ContactKey
+import org.meshtastic.core.model.readableMessageText
 import org.meshtastic.core.model.util.getChannel
 import org.meshtastic.core.repository.NodeRepository
 import org.meshtastic.core.repository.PacketRepository
@@ -194,7 +195,7 @@ class DesktopStatusExporter(
                             ChannelPreview(
                                 index = index,
                                 name = channel.name,
-                                text = message.text.take(MAX_PREVIEW_CHARS),
+                                text = readableMessageText(message.text).take(MAX_PREVIEW_CHARS),
                                 sender = senderName(message.fromLocal, message.node.user),
                                 time = formatMessageTime(message.displayTime),
                                 timestamp = message.displayTime,

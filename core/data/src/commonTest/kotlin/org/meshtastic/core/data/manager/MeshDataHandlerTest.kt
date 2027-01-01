@@ -1750,7 +1750,8 @@ class MeshDataHandlerTest {
         every { dataMapper.toDataPacket(packet) } returns dataPacket
         everySuspend { packetRepository.findPacketsWithId(56) } returns emptyList()
         everySuspend { packetRepository.getContactSettings(any()) } returns ContactSettings(contactKey = "test")
-        every { messageFilter.shouldFilter(any(), any()) } returns false
+        // Filter words are matched with what a person reads, never with the encoded audio.
+        every { messageFilter.shouldFilter(note.label, false) } returns false
         every { nodeManager.getNodeById("!remote") } returns
             Node(
                 num = 456,

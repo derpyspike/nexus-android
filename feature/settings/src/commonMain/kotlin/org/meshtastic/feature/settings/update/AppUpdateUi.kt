@@ -18,7 +18,7 @@ package org.meshtastic.feature.settings.update
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -58,7 +58,7 @@ fun AppUpdatePrompt(viewModel: AppUpdateViewModel = koinViewModel()) {
     val uriHandler = LocalUriHandler.current
     val stored = prefs ?: return
 
-    LaunchedEffect(stored.enabled) { if (stored.enabled) viewModel.checkIfDue() }
+    SideEffect(stored.enabled) { if (stored.enabled) viewModel.checkIfDue() }
 
     val release = offer
     if (!stored.asked) {

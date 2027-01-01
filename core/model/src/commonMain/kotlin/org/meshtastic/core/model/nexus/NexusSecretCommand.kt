@@ -24,12 +24,13 @@ package org.meshtastic.core.model.nexus
  */
 data class NexusSecretCommand(val masked: String, val local: Boolean)
 
+// [\s\S] rather than DOT_MATCHES_ALL, which common code does not have.
 private val SECRET =
     Regex(
-        """^\s*(/(?:nexus|jentastic|jent|jt)(?:-([a-z]+))?\s+(?:.*\s)?""" +
+        """^\s*(/(?:nexus|jentastic|jent|jt)(?:-([a-z]+))?\s+(?:[\s\S]*\s)?""" +
             """(?:JENCORE|JC|OC|MC|JEN_CORE|MESHCORE|MCORE)\s+""" +
-            """(?:ADMIN|GUEST|READONLY|ROOM(?:\s+ADMIN)?)\s+(?:PW|PASSWORD))\s+\S.*$""",
-        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+            """(?:ADMIN|GUEST|READONLY|ROOM(?:\s+ADMIN)?)\s+(?:PW|PASSWORD))\s+\S[\s\S]*$""",
+        RegexOption.IGNORE_CASE,
     )
 
 /**

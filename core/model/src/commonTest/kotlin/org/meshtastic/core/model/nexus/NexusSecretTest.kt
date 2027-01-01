@@ -64,6 +64,13 @@ class NexusSecretTest {
     }
 
     @Test
+    fun `a password with a line break is masked whole`() {
+        val command = assertNotNull(nexusSecretCommand("/nexus-local JC ADMIN PW first\nsecond"))
+        assertEquals(false, "first" in command.masked || "second" in command.masked)
+        assertEquals(true, command.local)
+    }
+
+    @Test
     fun `the mask is too long to be taken as a password`() {
         val masked = assertNotNull(nexusSecretCommand("/nexus-local JC ADMIN PW x")).masked
         assertTrue(masked.substringAfter("PW ").encodeToByteArray().size > 15)

@@ -180,7 +180,7 @@ private fun StatusCard(config: MqttBridgeConfig, status: MqttBridgeStatus, modif
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(Res.string.mqtt_bridge_status), style = MaterialTheme.typography.titleMedium)
             Text(
-                text = status.state.label() + (status.error?.let { " · $it" } ?: ""),
+                text = status.state.label() + status.error?.let { " · $it" }.orEmpty(),
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.bodyMedium,
             )
